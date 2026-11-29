@@ -16,7 +16,10 @@ use crate::{
         history::{Action, SupportChange},
         project::SupportConfig,
     },
-    interface::components::{BeingEditedExt, grid},
+    interface::{
+        components::{BeingEditedExt, grid},
+        popup::{Popup, PopupIcon},
+    },
     task::{BuildAccelerationStructures, GenerateSupports, TaskCancellationKey},
 };
 
@@ -350,6 +353,9 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
     if workspace.is_moving {
         return;
     }
+    if clicked && app.state.hovered_geometry.is_some_and(|hit| hit.support) {
+        return;
+    }
 
     let Some((pos, dir)) = app.hovered_ray() else {
         return;
@@ -389,6 +395,7 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
 
     let mut builder = MeshBuilder::new();
     let mut before = Vec::new();
+    let mut attempted = false;
     for model in app.project.models.iter_mut() {
         if model.hidden {
             continue;
@@ -408,6 +415,7 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
         if normal.z > 0.0 {
             continue;
         }
+        attempted = true;
 
         let intersection = model.mesh.transform(&intersection.position);
         let start = intersection + normal * config.tip_length.get::<Milimeter>();
@@ -464,6 +472,12 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
             kind: SupportChange::Placed,
             models: before,
         });
+    } else if clicked && attempted {
+        app.popup.open(Popup::simple(
+            "Support Could Not Be Placed",
+            PopupIcon::Info,
+            "No clear route from this contact to the build plate was found. Try another contact or change the model orientation.",
+        ));
     }
 }
 
