@@ -181,7 +181,7 @@ mod tests {
     use crate::supports::{Support, SupportId};
 
     #[test]
-    fn support_and_raft_appear_in_raster_and_vector_layers() {
+    fn supports_and_raft_appear_without_raster_defects() {
         let support = Support {
             id: SupportId::new(),
             points: [
@@ -192,7 +192,18 @@ mod tests {
             tip_radius: 0.4,
             radius: 0.8,
         };
-        let (mesh, _) = build_supports([&support].into_iter(), 12, 0.5, 1.0).unwrap();
+        let angled_support = Support {
+            id: SupportId::new(),
+            points: [
+                Vector3::new(20.0, 16.0, 4.0),
+                Vector3::new(19.5, 16.0, 3.0),
+                Vector3::new(19.0, 16.0, 2.0),
+            ],
+            tip_radius: 0.4,
+            radius: 0.8,
+        };
+        let (mesh, _) =
+            build_supports([&support, &angled_support].into_iter(), 12, 0.5, 1.0).unwrap();
         let mut config = SliceConfig::default();
         config.platform_resolution = Vector2::new(32, 32);
         config.platform_size = Vector3::new(32.0, 32.0, 10.0).map(Milimeters::new);
@@ -206,6 +217,10 @@ mod tests {
         let raster = Slicer::new(config.clone(), vec![slicer_model()]).slice_raster();
         assert!(raster[1].area > 0, "raft absent from raster layer");
         assert!(raster[5].area > 0, "post absent from raster layer");
+        assert!(
+            raster.iter().all(|layer| layer.defects == 0),
+            "support or raft has raster scanline defects"
+        );
 
         let vector = Slicer::new(config, vec![slicer_model()]).slice_vector();
         assert!(!vector[1].is_empty(), "raft absent from vector layer");
