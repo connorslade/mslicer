@@ -13,7 +13,7 @@ use tools::supports::{
 use crate::{
     core::{
         App,
-        history::{Action, SupportChange},
+        history::{Action, ModelAction, SupportChange},
         project::SupportConfig,
     },
     interface::{
@@ -309,10 +309,12 @@ fn generate_support(app: &mut App, model: usize) {
     let target_id = app.project.models[model].id;
     let model = &mut app.project.models[model];
     let pos = model.mesh.position();
-    model.set_position(
-        &app.project.slice_config.platform_size,
-        pos.xy().push(pos.z.max(default_lift)),
-    );
+    let lifted = pos.xy().push(pos.z.max(default_lift));
+    if lifted != pos {
+        model.set_position(&app.project.slice_config.platform_size, lifted);
+        app.history
+            .track_model(target_id, ModelAction::Position(pos));
+    }
 
     let placement = app.project.support_config.auto_placement.clone();
     let support = app.project.support_config.preset.clone();
