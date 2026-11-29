@@ -23,6 +23,25 @@ pub struct Supports {
 }
 
 impl Supports {
+    pub fn snapshot_for_save(&self) -> Self {
+        Self {
+            auto: self.auto.clone(),
+            manual: self.manual.clone(),
+            model_transform: self.model_transform,
+            resolution: self.resolution,
+            raft_height: self.raft_height,
+            raft_offset: self.raft_offset,
+            mesh: None,
+            buffers: None,
+        }
+    }
+
+    pub fn restore(&mut self, auto: Vec<Support>, manual: Vec<Support>) {
+        self.auto = auto;
+        self.manual = manual;
+        self.invalidate_cache();
+    }
+
     pub fn set_resolution(&mut self, resolution: u32) {
         let resolution = resolution.max(4);
         if self.resolution != resolution {
@@ -59,6 +78,10 @@ impl Supports {
 
     pub fn manual(&self) -> impl Iterator<Item = &Support> {
         self.manual.iter()
+    }
+
+    pub fn automatic(&self) -> impl Iterator<Item = &Support> {
+        self.auto.iter()
     }
 
     pub fn all(&self) -> impl Iterator<Item = &Support> {

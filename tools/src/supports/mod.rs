@@ -4,7 +4,7 @@ use nalgebra::Vector3;
 pub mod auto;
 pub mod mesh;
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Support {
     pub id: SupportId,
     pub points: [Vector3<f32>; 3],

@@ -65,6 +65,14 @@ pub enum RenameState {
 }
 
 impl Project {
+    fn snapshot_for_save(&self) -> Self {
+        let mut snapshot = self.clone();
+        for (source, saved) in self.models.iter().zip(&mut snapshot.models) {
+            saved.supports = source.supports.snapshot_for_save();
+        }
+        snapshot
+    }
+
     pub fn with_path(self, path: PathBuf) -> Self {
         Self {
             path: Some(path),
@@ -76,6 +84,7 @@ impl Project {
         self.path = None;
         self.notes.clear();
         self.slice_config = default_config.clone();
+        self.support_config = SupportConfig::default();
         self.post_processing = Default::default();
         self.models.clear();
         self.collections.clear();
@@ -112,7 +121,10 @@ impl Project {
         callback: impl FnOnce(&mut TaskApp) -> Vec<Box<dyn Task>> + 'static,
     ) -> Box<dyn Task> {
         if let Some(path) = self.path.clone() {
-            Box::new(ProjectSave::new(self.clone(), path.to_path_buf()).with_callback(callback))
+            Box::new(
+                ProjectSave::new(self.snapshot_for_save(), path.to_path_buf())
+                    .with_callback(callback),
+            )
         } else {
             Box::new(self.save_as(callback))
         }
@@ -125,7 +137,8 @@ impl Project {
         FileDialog::save_file(("mslicer project", &["mslicer"]), |app, path, tasks| {
             let path = path.with_extension("mslicer");
             tasks.push(Box::new(
-                ProjectSave::new(app.project.clone(), path.to_path_buf()).with_callback(callback),
+                ProjectSave::new(app.project.snapshot_for_save(), path.to_path_buf())
+                    .with_callback(callback),
             ));
             app.project.path = Some(path);
         })
