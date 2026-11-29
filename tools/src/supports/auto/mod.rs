@@ -344,7 +344,7 @@ fn intersect_cylinder(
     radius: f32,
     (start, end): (Vector3<f32>, Vector3<f32>),
 ) -> bool {
-    let n = 4;
+    let n = 8;
 
     if (end - start).norm_squared() < 1e-8 {
         return false;
@@ -355,15 +355,17 @@ fn intersect_cylinder(
     }
 
     let [u, v] = orthogonal_basis((end - start).normalize());
-    for i in 0..n {
-        let t = i as f32 / n as f32 * TAU;
-        let offset = (u * t.cos() + v * t.sin()) * radius;
+    for fraction in [0.5, 1.0] {
+        for i in 0..n {
+            let t = i as f32 / n as f32 * TAU;
+            let offset = (u * t.cos() + v * t.sin()) * radius * fraction;
 
-        if bvh
-            .intersect_segment(mesh, start + offset, end + offset)
-            .is_some()
-        {
-            return true;
+            if bvh
+                .intersect_segment(mesh, start + offset, end + offset)
+                .is_some()
+            {
+                return true;
+            }
         }
     }
 
@@ -391,6 +393,35 @@ mod tests {
     use slicer::geometry::{mesh::Mesh, partitioning::Bvh};
 
     use super::{MeshObstacle, SupportPath, intersects_any};
+
+    #[test]
+    fn support_route_detects_a_small_obstacle_inside_its_radius() {
+        let empty = Mesh::new(Vec::new(), Vec::new());
+        let empty_bvh = Bvh::default();
+        let obstacle = Mesh::new(
+            vec![
+                Vector3::new(0.25, 0.25, 5.0),
+                Vector3::new(0.45, 0.25, 5.0),
+                Vector3::new(0.35, 0.55, 5.0),
+            ],
+            vec![[0, 1, 2]],
+        );
+        let obstacle_bvh = Arc::new(Bvh::build(obstacle.inner(), Progress::new()));
+        let segment = (Vector3::new(0.0, 0.0, 4.0), Vector3::new(0.0, 0.0, 6.0));
+
+        assert!(intersects_any(
+            &empty,
+            &empty_bvh,
+            &[MeshObstacle {
+                mesh: obstacle,
+                bvh: obstacle_bvh,
+            }],
+            &[],
+            1.0,
+            segment,
+            1.0,
+        ));
+    }
 
     #[test]
     fn support_route_detects_another_model_across_its_centerline() {
