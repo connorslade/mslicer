@@ -487,6 +487,19 @@ mod tests {
         project.models[1]
             .supports
             .add_manual(preset, support_points(4.0));
+        project.models[0].set_position(
+            &project.slice_config.platform_size,
+            Vector3::new(2.0, 3.0, 5.0),
+        );
+        assert_eq!(
+            project.models[0]
+                .supports
+                .automatic()
+                .next()
+                .unwrap()
+                .points[0],
+            Vector3::new(2.0, 3.0, 5.0)
+        );
 
         let snapshot = project.snapshot_for_save();
         let expected = project
@@ -515,6 +528,14 @@ mod tests {
         assert_eq!(loaded.models[0].supports.manual().count(), 1);
         assert_eq!(loaded.models[1].supports.manual().count(), 1);
         assert!(loaded.models[0].supports.mesh().is_some());
+        loaded.models[0].set_position(
+            &loaded.slice_config.platform_size,
+            Vector3::new(3.0, 3.0, 5.0),
+        );
+        assert_eq!(
+            loaded.models[0].supports.automatic().next().unwrap().points[0],
+            Vector3::new(3.0, 3.0, 5.0)
+        );
     }
 
     #[test]
