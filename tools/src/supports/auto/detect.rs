@@ -20,6 +20,13 @@ pub struct SupportPlacement {
     pub normal: Vector3<f32>,
 }
 
+fn world_normal(mesh: &Mesh, face: usize) -> Option<Vector3<f32>> {
+    let normal = mesh.transform_normal(&mesh.normal(face));
+    normal
+        .try_normalize(1e-6)
+        .filter(|normal| normal.iter().all(|component| component.is_finite()))
+}
+
 impl AutoPlacement {
     pub fn overhanging_faces(
         &self,
@@ -33,9 +40,11 @@ impl AutoPlacement {
             if canceled.load(Ordering::Relaxed) {
                 break;
             }
-            let normal = mesh.transform_normal(&mesh.normal(face));
+            let Some(normal) = world_normal(mesh, face) else {
+                continue;
+            };
 
-            let angle = (-normal.z).acos();
+            let angle = (-normal.z).clamp(-1.0, 1.0).acos();
             (angle <= max_angle).then(|| overhangs.push((face, normal)));
         }
 
@@ -66,7 +75,9 @@ impl AutoPlacement {
                 let Some(twin) = edge.twin else { continue }; // ✌️
                 let neighbor = half_edge.get_edge(twin).face as usize;
 
-                let neighbor_normal = mesh.transform_normal(&mesh.normal(neighbor));
+                let Some(neighbor_normal) = world_normal(mesh, neighbor) else {
+                    continue;
+                };
                 let angle_diff = normal.angle(&neighbor_normal);
 
                 // 0.1 rad ≈ 5°
@@ -115,10 +126,12 @@ impl AutoPlacement {
                 let face = (mesh.face_verts_raw(*idx), mesh.normal(*idx));
                 if let Some(mut intersection) = triangle_intersection::<primitive::Ray>(face, ray) {
                     intersection.1 = mesh.transform(&intersection.1);
-                    intersections.push(SupportPlacement {
-                        point: intersection.1,
-                        normal: mesh.transform_normal(&face.1),
-                    });
+                    if let Some(normal) = world_normal(mesh, *idx) {
+                        intersections.push(SupportPlacement {
+                            point: intersection.1,
+                            normal,
+                        });
+                    }
                 }
             }
 
@@ -182,24 +195,22 @@ impl AutoPlacement {
                             let len = vector.magnitude();
                             if len > 1e-6 {
                                 let unit = vector / len;
-                                let normal = (mesh
-                                    .transform_normal(&mesh.normal(edge.face as usize))
-                                    + mesh.transform_normal(
-                                        &mesh.normal(half_edge.get_edge(twin).face as usize),
-                                    ))
-                                .normalize();
-
-                                let mut t = t;
-                                while t < len {
-                                    if canceled.load(Ordering::Relaxed) {
-                                        break;
+                                if let Some(normal) = world_normal(mesh, edge.face as usize)
+                                    .zip(world_normal(mesh, half_edge.get_edge(twin).face as usize))
+                                    .and_then(|(a, b)| (a + b).try_normalize(1e-6))
+                                {
+                                    let mut t = t;
+                                    while t < len {
+                                        if canceled.load(Ordering::Relaxed) {
+                                            break;
+                                        }
+                                        let point = a + unit * t;
+                                        out.push(SupportPlacement { point, normal });
+                                        t += self.placement.edge_support_spacing.max(0.1);
                                     }
-                                    let point = a + unit * t;
-                                    out.push(SupportPlacement { point, normal });
-                                    t += self.placement.edge_support_spacing.max(0.1);
-                                }
 
-                                stack.push((edge.vertex, t - len));
+                                    stack.push((edge.vertex, t - len));
+                                }
                             }
                         }
                     }
@@ -240,10 +251,9 @@ impl AutoPlacement {
             neighbors[b].extend([a, c]);
             neighbors[c].extend([a, b]);
 
-            let normal = mesh.transform_normal(&mesh.normal(face_idx));
-            if !normal.iter().all(|component| component.is_finite()) {
+            let Some(normal) = world_normal(mesh, face_idx) else {
                 continue;
-            }
+            };
             normals[a] += normal;
             normals[b] += normal;
             normals[c] += normal;
@@ -284,6 +294,36 @@ mod tests {
     use crate::supports::{auto::PlacementConfig, mesh::SupportPreset};
 
     use super::AutoPlacement;
+
+    #[test]
+    fn scaled_downward_face_keeps_overhang_contact_and_unit_normal() {
+        let placement = AutoPlacement::new(
+            PlacementConfig::default(),
+            SupportPreset::default(),
+            Vector3::repeat(Milimeters::new(20.0)),
+            1.0,
+            0.0,
+        );
+        let mut mesh = Mesh::new(
+            vec![
+                Vector3::new(0.0, 0.0, 20.0),
+                Vector3::new(0.0, 1.0, 20.0),
+                Vector3::new(1.0, 0.0, 20.0),
+            ],
+            vec![[0, 1, 2]],
+        );
+        mesh.set_scale(Vector3::new(1.0, 1.0, 0.25));
+        let canceled = AtomicBool::new(false);
+
+        let faces = placement.overhanging_faces(&mesh, &canceled);
+        assert_eq!(faces.len(), 1);
+        assert!((faces[0].1.norm() - 1.0).abs() < 1e-6);
+        let contacts = placement.place_face_supports(&mesh, &faces, &canceled);
+        assert!(!contacts.is_empty());
+        assert!(contacts.iter().all(|contact| {
+            (contact.normal.norm() - 1.0).abs() < 1e-6 && contact.normal.z < 0.0
+        }));
+    }
 
     #[test]
     fn point_contacts_consider_all_neighbors_on_an_open_fan() {

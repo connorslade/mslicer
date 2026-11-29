@@ -414,7 +414,14 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
         let config = &app.project.support_config.preset;
         let tip_r = config.tip_radius.get::<Milimeter>();
 
-        let normal = (model.mesh).transform_normal(&model.mesh.normal(intersection.face));
+        let Some(normal) = (model.mesh)
+            .transform_normal(&model.mesh.normal(intersection.face))
+            .try_normalize(1e-6)
+            .filter(|normal| normal.iter().all(|component| component.is_finite()))
+        else {
+            app.state.support_preview = None;
+            return;
+        };
         if normal.z <= 0.0 {
             attempted = true;
             let intersection = model.mesh.transform(&intersection.position);
