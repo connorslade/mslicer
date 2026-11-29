@@ -9,7 +9,10 @@ use tools::supports::{
 };
 
 use crate::{
-    core::project::model::{Model, ModelId},
+    core::{
+        history::{Action, SupportChange},
+        project::model::{Model, ModelId},
+    },
     task::{PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
 };
 
@@ -141,8 +144,13 @@ impl Task for GenerateSupports {
                     if model.mesh.mesh_id() == self.mesh_id
                         && *model.mesh.transformation_matrix() == self.transform
                     {
+                        let previous = model.supports.snapshot_paths();
                         model.supports.replace_auto(&self.preset, supports);
                         app.state.selected_supports.clear_model(self.model);
+                        app.history.track(Action::Supports {
+                            kind: SupportChange::Generated,
+                            models: vec![(self.model, previous.0, previous.1)],
+                        });
                     }
                 }
 

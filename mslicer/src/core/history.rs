@@ -16,6 +16,7 @@ use slicer::{
         elephant_foot_fixer::ElephantFootFixer, variable_layer_height::VariableLayerHeight,
     },
 };
+use tools::supports::Support;
 
 use crate::{
     app_ref_type,
@@ -23,13 +24,16 @@ use crate::{
         App,
         config::ui::B_PER_MIB,
         project::{
-            Collection, CollectionId,
+            Collection, CollectionId, Project,
             model::{Model, ModelId},
         },
+        selected::SelectedSupports,
     },
 };
 
 const MAX_HISTORY: usize = 0x80; // random number i picked
+
+type SupportSnapshots = Vec<(ModelId, Vec<Support>, Vec<Support>)>;
 
 #[derive(Default)]
 pub struct History {
@@ -53,6 +57,10 @@ pub enum Action {
         action: ModelAction,
     },
     SliceConfig(SliceConfigAction),
+    Supports {
+        kind: SupportChange,
+        models: SupportSnapshots,
+    },
 
     ModelAdded {
         id: ModelId,
@@ -68,6 +76,13 @@ pub enum Action {
         index: usize,
         collection: Collection,
     },
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum SupportChange {
+    Generated,
+    Placed,
+    Deleted,
 }
 
 #[derive(Clone, PartialEq)]
@@ -208,6 +223,11 @@ impl Action {
         match self {
             Self::Model { action, .. } => action.description(),
             Self::SliceConfig(action) => action.description(),
+            Self::Supports { kind, .. } => ActionDescription::new(match kind {
+                SupportChange::Generated => "Generated Supports",
+                SupportChange::Placed => "Placed Support",
+                SupportChange::Deleted => "Deleted Supports",
+            }),
             Self::ModelAdded { .. } => ActionDescription::new("Loaded Model"),
             Self::ModelRemoved { model, .. } => {
                 ActionDescription::new("Removed Model").with_extra(model.name.clone())
@@ -247,8 +267,30 @@ impl Action {
                 Some(Self::CollectionAdded { id })
             }
             Self::SliceConfig(action) => action.undo(app).map(Action::SliceConfig),
+            Self::Supports { kind, models } => {
+                let redo =
+                    swap_supports(&mut app.project, &mut app.state.selected_supports, models);
+                (!redo.is_empty()).then_some(Self::Supports { kind, models: redo })
+            }
         }
     }
+}
+
+fn swap_supports(
+    project: &mut Project,
+    selected: &mut SelectedSupports,
+    models: SupportSnapshots,
+) -> SupportSnapshots {
+    let mut redo = Vec::new();
+    for (id, auto, manual) in models {
+        if let Some(model) = project.model(id) {
+            let previous = model.supports.snapshot_paths();
+            model.supports.restore(auto, manual);
+            redo.push((id, previous.0, previous.1));
+            selected.clear_model(id);
+        }
+    }
+    redo
 }
 
 impl SliceConfigAction {
@@ -379,5 +421,52 @@ impl ModelAction {
 impl From<SliceConfigAction> for Action {
     fn from(value: SliceConfigAction) -> Self {
         Self::SliceConfig(value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nalgebra::Vector3;
+    use slicer::geometry::mesh::Mesh;
+
+    use crate::core::{
+        project::{Project, model::Model},
+        selected::SelectedSupports,
+    };
+
+    use super::swap_supports;
+
+    #[test]
+    fn support_snapshot_swaps_paths_and_clears_stale_selection() {
+        let mut project = Project::default();
+        project
+            .models
+            .push(Model::from_mesh(Mesh::new(Vec::new(), Vec::new())));
+        let id = project.models[0].id;
+        let points = [
+            Vector3::new(0.0, 0.0, 5.0),
+            Vector3::new(0.0, 0.0, 4.0),
+            Vector3::new(0.0, 0.0, 3.0),
+        ];
+        project.models[0]
+            .supports
+            .add_manual(&project.support_config.preset, points);
+        let support_id = project.models[0].supports.manual().next().unwrap().id;
+        let mut selected = SelectedSupports::default();
+        selected.select_support(id, support_id);
+
+        let redo = swap_supports(
+            &mut project,
+            &mut selected,
+            vec![(id, Vec::new(), Vec::new())],
+        );
+        assert_eq!(project.models[0].supports.all().count(), 0);
+        assert_eq!(selected.count(), 0);
+
+        let _undo = swap_supports(&mut project, &mut selected, redo);
+        assert_eq!(
+            project.models[0].supports.manual().next().unwrap().id,
+            support_id
+        );
     }
 }

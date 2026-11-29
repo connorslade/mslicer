@@ -11,7 +11,10 @@ use tools::supports::{
 };
 
 use crate::{
-    core::App,
+    core::{
+        App,
+        history::{Action, SupportChange},
+    },
     interface::components::grid,
     task::{BuildAccelerationStructures, GenerateSupports},
 };
@@ -69,12 +72,24 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| {
             if ui.button(concatcp!(TRASH, " Delete")).clicked() {
+                let mut before = Vec::new();
                 for support in selected.iter() {
-                    let model = app.project.model(support.model).unwrap();
+                    let Some(model) = app.project.model(support.model) else {
+                        continue;
+                    };
+                    if !before.iter().any(|(id, _, _)| *id == model.id) {
+                        let paths = model.supports.snapshot_paths();
+                        before.push((model.id, paths.0, paths.1));
+                    }
                     model.supports.remove(support.support);
-                    model.supports.invalidate_cache();
                 }
                 selected.clear();
+                if !before.is_empty() {
+                    app.history.track(Action::Supports {
+                        kind: SupportChange::Deleted,
+                        models: before,
+                    });
+                }
             }
 
             ui.button(concatcp!(SELECTION_INVERSE, " Deselect"))
@@ -294,6 +309,7 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
         .collect();
 
     let mut builder = MeshBuilder::new();
+    let mut before = Vec::new();
     for model in app.project.models.iter_mut() {
         if model.hidden {
             continue;
@@ -356,12 +372,20 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
 
             if clicked {
                 let support = [intersection, start, middle];
+                let paths = model.supports.snapshot_paths();
+                before.push((model.id, paths.0, paths.1));
                 model.supports.add_manual(config, support);
             }
         }
     }
 
     app.state.support_preview = (!builder.is_empty()).then(|| builder.build());
+    if !before.is_empty() {
+        app.history.track(Action::Supports {
+            kind: SupportChange::Placed,
+            models: before,
+        });
+    }
 }
 
 fn prepare(app: &mut App, ui: &mut Ui) {

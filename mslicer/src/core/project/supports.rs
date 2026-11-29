@@ -42,6 +42,10 @@ impl Supports {
         self.invalidate_cache();
     }
 
+    pub fn snapshot_paths(&self) -> (Vec<Support>, Vec<Support>) {
+        (self.auto.clone(), self.manual.clone())
+    }
+
     pub fn set_resolution(&mut self, resolution: u32) {
         let resolution = resolution.max(4);
         if self.resolution != resolution {
