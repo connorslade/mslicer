@@ -1,4 +1,7 @@
-use std::collections::HashSet;
+use std::{
+    collections::HashSet,
+    sync::atomic::{AtomicBool, Ordering},
+};
 
 use common::container::ArrayCluster;
 use nalgebra::Vector3;
@@ -18,11 +21,18 @@ pub struct SupportPlacement {
 }
 
 impl AutoPlacement {
-    pub fn overhanging_faces(&self, mesh: &Mesh) -> Vec<(usize, Vector3<f32>)> {
+    pub fn overhanging_faces(
+        &self,
+        mesh: &Mesh,
+        canceled: &AtomicBool,
+    ) -> Vec<(usize, Vector3<f32>)> {
         let max_angle = self.placement.max_angle.to_radians();
         let mut overhangs = Vec::new();
 
         for face in 0..mesh.face_count() {
+            if canceled.load(Ordering::Relaxed) {
+                break;
+            }
             let normal = mesh.transform_normal(&mesh.normal(face));
 
             let angle = (-normal.z).acos();
@@ -39,10 +49,14 @@ impl AutoPlacement {
         mesh: &Mesh,
         half_edge: &HalfEdgeMesh,
         overhangs: &[(usize, Vector3<f32>)],
+        canceled: &AtomicBool,
     ) -> Vec<HashSet<u32>> {
         let mut cluster = ArrayCluster::new(mesh.vertex_count());
 
         for (face, normal) in overhangs.iter() {
+            if canceled.load(Ordering::Relaxed) {
+                break;
+            }
             let verts = mesh.face(*face);
             for i in 0..3 {
                 let Some(edge) = half_edge.edge_for((verts[i], verts[(i + 1) % 3])) else {
@@ -72,6 +86,7 @@ impl AutoPlacement {
         &self,
         mesh: &Mesh,
         overhangs: &[(usize, Vector3<f32>)],
+        canceled: &AtomicBool,
     ) -> Vec<SupportPlacement> {
         let mut out = Vec::new();
         let bed_size = self.bed_size.xy().map(|x| x.raw());
@@ -84,9 +99,15 @@ impl AutoPlacement {
         }
 
         for pos in quazirandom_rect_2d(size, self.placement.face_support_spacing) {
+            if canceled.load(Ordering::Relaxed) {
+                break;
+            }
             let pos = pos + min;
             let mut intersections = Vec::new();
             for (idx, _angle) in overhangs.iter() {
+                if canceled.load(Ordering::Relaxed) {
+                    break;
+                }
                 let ray = Ray {
                     origin: mesh.inv_transform(&pos.push(0.0)),
                     direction: mesh.inv_transform_normal(&Vector3::z()),
@@ -112,12 +133,16 @@ impl AutoPlacement {
         mesh: &Mesh,
         half_edge: &HalfEdgeMesh,
         overhangs: &[(usize, Vector3<f32>)],
+        canceled: &AtomicBool,
     ) -> Vec<SupportPlacement> {
-        let mut edge_runs = self.overhanging_edges(mesh, half_edge, overhangs);
+        let mut edge_runs = self.overhanging_edges(mesh, half_edge, overhangs, canceled);
         edge_runs.sort_by_key(|run| run.iter().copied().min());
         let mut out = Vec::new();
 
         for run in edge_runs.iter() {
+            if canceled.load(Ordering::Relaxed) {
+                break;
+            }
             let mut seen = HashSet::new();
             let Some(start) = run.iter().copied().min() else {
                 continue;
@@ -125,12 +150,18 @@ impl AutoPlacement {
             let mut stack = vec![(start, 0.0)];
 
             while let Some((vertex, t)) = stack.pop() {
+                if canceled.load(Ordering::Relaxed) {
+                    break;
+                }
                 let Some(start_edge) = half_edge.incident_edge(vertex) else {
                     continue;
                 };
                 let mut edge = start_edge;
 
                 loop {
+                    if canceled.load(Ordering::Relaxed) {
+                        break;
+                    }
                     if run.contains(&edge.vertex) {
                         let canonical = (
                             edge.origin_vertex.min(edge.vertex),
@@ -156,6 +187,9 @@ impl AutoPlacement {
 
                                 let mut t = t;
                                 while t < len {
+                                    if canceled.load(Ordering::Relaxed) {
+                                        break;
+                                    }
                                     let point = a + unit * t;
                                     out.push(SupportPlacement { point, normal });
                                     t += self.placement.edge_support_spacing.max(0.1);
@@ -185,12 +219,16 @@ impl AutoPlacement {
         &self,
         mesh: &Mesh,
         half_edge: &HalfEdgeMesh,
+        canceled: &AtomicBool,
     ) -> Vec<SupportPlacement> {
         let mut overhangs = Vec::new();
         let mut seen = HashSet::new();
 
         let vertices = mesh.vertices();
         for edge in 0..half_edge.half_edge_count() {
+            if canceled.load(Ordering::Relaxed) {
+                break;
+            }
             let origin = half_edge.get_edge(edge as u32);
             if !seen.insert(origin.origin_vertex) {
                 continue;
@@ -224,6 +262,8 @@ impl AutoPlacement {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
     use common::units::Milimeters;
     use nalgebra::Vector3;
     use slicer::geometry::mesh::Mesh;
@@ -252,15 +292,25 @@ mod tests {
         };
 
         let on_plate = triangle(0.0);
-        let contacts = placement.place_face_supports(&on_plate, &[(0, on_plate.normal(0))]);
+        let canceled = AtomicBool::new(false);
+        let contacts =
+            placement.place_face_supports(&on_plate, &[(0, on_plate.normal(0))], &canceled);
         assert_eq!(contacts.len(), 1);
         assert!(contacts[0].point.x >= 0.0 && contacts[0].point.x <= 1.0);
         assert_eq!(contacts[0].point.z, 5.0);
 
+        canceled.store(true, Ordering::Relaxed);
+        assert!(
+            placement
+                .place_face_supports(&on_plate, &[(0, on_plate.normal(0))], &canceled)
+                .is_empty()
+        );
+        canceled.store(false, Ordering::Relaxed);
+
         let off_plate = triangle(25.0);
         assert!(
             placement
-                .place_face_supports(&off_plate, &[(0, off_plate.normal(0))])
+                .place_face_supports(&off_plate, &[(0, off_plate.normal(0))], &canceled)
                 .is_empty()
         );
     }

@@ -1,4 +1,10 @@
-use std::{f32::consts::TAU, sync::Arc};
+use std::{
+    f32::consts::TAU,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
 
 use common::{
     progress::Progress,
@@ -77,11 +83,24 @@ impl AutoPlacement {
         obstacles: &[MeshObstacle],
         existing_supports: &[SupportPath],
         progress: &Progress,
+        canceled: &AtomicBool,
     ) -> Vec<[Vector3<f32>; 3]> {
-        let overhanging_faces = self.overhanging_faces(mesh);
-        let faces = self.place_face_supports(mesh, &overhanging_faces);
-        let edges = self.place_edge_supports(mesh, half_edge, &overhanging_faces);
-        let points = self.place_point_supports(mesh, half_edge);
+        let overhanging_faces = self.overhanging_faces(mesh, canceled);
+        if canceled.load(Ordering::Relaxed) {
+            return Vec::new();
+        }
+        let faces = self.place_face_supports(mesh, &overhanging_faces, canceled);
+        if canceled.load(Ordering::Relaxed) {
+            return Vec::new();
+        }
+        let edges = self.place_edge_supports(mesh, half_edge, &overhanging_faces, canceled);
+        if canceled.load(Ordering::Relaxed) {
+            return Vec::new();
+        }
+        let points = self.place_point_supports(mesh, half_edge, canceled);
+        if canceled.load(Ordering::Relaxed) {
+            return Vec::new();
+        }
         let mut overhangs = Vec::new();
         let radius = (self.support.radius + self.support.margin).get::<Milimeter>();
         let bed_size = self.bed_size.map(|v| v.raw());
@@ -95,6 +114,9 @@ impl AutoPlacement {
                     .then(a.point.z.total_cmp(&b.point.z))
             });
             for candidate in candidates {
+                if canceled.load(Ordering::Relaxed) {
+                    return Vec::new();
+                }
                 if !inside_build_volume(candidate.point, radius, bed_size, self.foot_height)
                     || !candidate.normal.iter().all(|v| v.is_finite())
                     || overhangs.iter().any(|kept: &detect::SupportPlacement| {
@@ -112,6 +134,9 @@ impl AutoPlacement {
         let mut paths = existing_supports.to_vec();
         let mut routed = Vec::new();
         for candidate in overhangs {
+            if canceled.load(Ordering::Relaxed) {
+                return Vec::new();
+            }
             let tip_start =
                 candidate.point + candidate.normal * self.support.tip_length.get::<Milimeter>();
             let mid = route_support(

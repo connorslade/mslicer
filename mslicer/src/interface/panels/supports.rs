@@ -17,7 +17,7 @@ use crate::{
         project::SupportConfig,
     },
     interface::components::{BeingEditedExt, grid},
-    task::{BuildAccelerationStructures, GenerateSupports},
+    task::{BuildAccelerationStructures, GenerateSupports, TaskCancellationKey},
 };
 
 const IN_DEV_WARNING: &str = "Support generation and placement is still in development. For the time being consider using RuneBrace for support placement.";
@@ -37,7 +37,13 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                 .all(|model| model.hidden || model.bvh.is_some());
             for idx in 0..app.project.models.len() {
                 let model = &app.project.models[idx];
-                if !model.hidden && model.has_acceleration_structures() {
+                let key = TaskCancellationKey::SupportGeneration(model.id);
+                if app.tasks.is_running(key) {
+                    any = true;
+                    if ui.button(format!("Cancel {}", model.name)).clicked() {
+                        app.tasks.cancel(key);
+                    }
+                } else if !model.hidden && model.has_acceleration_structures() {
                     any = true;
                     if ui
                         .add_enabled(all_visible_prepared, Button::new(&model.name))
@@ -265,6 +271,11 @@ fn track_settings_edit(ui: &mut Ui, app: &mut App, before: SupportConfig, editin
 }
 
 fn generate_support(app: &mut App, model: usize) {
+    if app.tasks.is_running(TaskCancellationKey::SupportGeneration(
+        app.project.models[model].id,
+    )) {
+        return;
+    }
     if app
         .project
         .models

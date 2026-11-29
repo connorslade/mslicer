@@ -7,7 +7,11 @@ use std::{
 use crate::{
     app_ref_type,
     core::{
-        config::Config, history::History, project::Project, slice::SliceOperation, state::UiState,
+        config::Config,
+        history::History,
+        project::{Project, model::ModelId},
+        slice::SliceOperation,
+        state::UiState,
     },
     interface::{panels::Panels, popup::PopupManager},
 };
@@ -32,6 +36,17 @@ pub trait Task {
     fn status(&self) -> Option<TaskStatus<'_>> {
         None
     }
+
+    fn cancellation_key(&self) -> Option<TaskCancellationKey> {
+        None
+    }
+
+    fn cancel(&mut self) {}
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TaskCancellationKey {
+    SupportGeneration(ModelId),
 }
 
 pub struct PollResult {
@@ -95,6 +110,23 @@ impl TaskManager {
 
     pub fn iter(&self) -> impl Iterator<Item = &Box<dyn Task>> {
         self.tasks.iter()
+    }
+
+    pub fn is_running(&self, key: TaskCancellationKey) -> bool {
+        self.tasks
+            .iter()
+            .any(|task| task.cancellation_key() == Some(key))
+    }
+
+    pub fn cancel(&mut self, key: TaskCancellationKey) {
+        self.tasks.retain_mut(|task| {
+            if task.cancellation_key() == Some(key) {
+                task.cancel();
+                false
+            } else {
+                true
+            }
+        });
     }
 
     pub fn any_with_status(&self) -> bool {
@@ -177,5 +209,60 @@ impl PollResult {
     pub fn with_tasks(mut self, task: Vec<Box<dyn Task>>) -> Self {
         self.new_tasks.extend(task);
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+
+    use crate::core::project::model::ModelId;
+
+    use super::{PollResult, Task, TaskApp, TaskCancellationKey, TaskManager};
+
+    struct CancellableTask {
+        key: TaskCancellationKey,
+        canceled: Arc<AtomicBool>,
+    }
+
+    impl Task for CancellableTask {
+        fn poll(&mut self, _: &mut TaskApp) -> PollResult {
+            PollResult::pending()
+        }
+
+        fn cancellation_key(&self) -> Option<TaskCancellationKey> {
+            Some(self.key)
+        }
+
+        fn cancel(&mut self) {
+            self.canceled.store(true, Ordering::Relaxed);
+        }
+    }
+
+    #[test]
+    fn cancellation_signals_and_removes_matching_task() {
+        let key = TaskCancellationKey::SupportGeneration(ModelId::new());
+        let other = TaskCancellationKey::SupportGeneration(ModelId::new());
+        let canceled = Arc::new(AtomicBool::new(false));
+        let other_canceled = Arc::new(AtomicBool::new(false));
+        let mut manager = TaskManager::new();
+        manager.add(CancellableTask {
+            key,
+            canceled: canceled.clone(),
+        });
+        manager.add(CancellableTask {
+            key: other,
+            canceled: other_canceled.clone(),
+        });
+
+        manager.cancel(key);
+
+        assert!(canceled.load(Ordering::Relaxed));
+        assert!(!manager.is_running(key));
+        assert!(manager.is_running(other));
+        assert!(!other_canceled.load(Ordering::Relaxed));
     }
 }

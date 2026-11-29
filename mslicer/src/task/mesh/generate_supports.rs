@@ -1,3 +1,8 @@
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+
 use clone_macro::clone;
 use common::{progress::Progress, units::Milimeters};
 use nalgebra::{Matrix4, Vector3};
@@ -13,7 +18,7 @@ use crate::{
         history::{Action, SupportChange},
         project::model::{Model, ModelId},
     },
-    task::{PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
+    task::{PollResult, Task, TaskApp, TaskCancellationKey, TaskStatus, thread::TaskThread},
 };
 
 type RoutedSupports = Vec<[Vector3<f32>; 3]>;
@@ -30,6 +35,7 @@ pub struct GenerateSupports {
     support_sources: Vec<(ModelId, Support)>,
 
     progress: Progress,
+    canceled: Arc<AtomicBool>,
     handle: TaskThread<RoutedSupports>,
 }
 
@@ -44,6 +50,7 @@ impl GenerateSupports {
     ) -> Option<Self> {
         let model = models.iter().find(|model| model.id == model_id)?;
         let progress = Progress::new();
+        let canceled = Arc::new(AtomicBool::new(false));
         let generator =
             AutoPlacement::new(placement.clone(), support.clone(), platform, foot_height);
         let obstacles = models
@@ -94,7 +101,7 @@ impl GenerateSupports {
                 obstacle_sources,
                 support_sources,
 
-                handle: TaskThread::spawn(clone!([progress], move || {
+                handle: TaskThread::spawn(clone!([progress, canceled], move || {
                     generator.generate_supports(
                         &mesh,
                         &half_ege,
@@ -102,9 +109,11 @@ impl GenerateSupports {
                         &obstacles,
                         &existing_supports,
                         &progress,
+                        &canceled,
                     )
                 })),
                 progress,
+                canceled,
             });
         }
 
@@ -114,6 +123,9 @@ impl GenerateSupports {
 
 impl Task for GenerateSupports {
     fn poll(&mut self, app: &mut TaskApp) -> PollResult {
+        if self.canceled.load(Ordering::Relaxed) {
+            return PollResult::complete();
+        }
         self.handle
             .poll(app, "Failed to Generate Supports")
             .into_poll_result(|supports| {
@@ -164,6 +176,14 @@ impl Task for GenerateSupports {
             details: None,
             progress: self.progress.progress(),
         })
+    }
+
+    fn cancellation_key(&self) -> Option<TaskCancellationKey> {
+        Some(TaskCancellationKey::SupportGeneration(self.model))
+    }
+
+    fn cancel(&mut self) {
+        self.canceled.store(true, Ordering::Relaxed);
     }
 }
 
