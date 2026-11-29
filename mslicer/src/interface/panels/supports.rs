@@ -60,6 +60,23 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                 ui.label("Prepare all visible models for collision checks.");
             }
         });
+
+        ui.menu_button(concatcp!(TRASH, " Clear"), |ui| {
+            ui.set_width(200.0);
+            let mut any = false;
+            for idx in 0..app.project.models.len() {
+                let model = &app.project.models[idx];
+                if model.supports.all().next().is_some() {
+                    any = true;
+                    if ui.button(&model.name).clicked() {
+                        clear_supports(app, idx);
+                    }
+                }
+            }
+            if !any {
+                ui.label("No supports to clear.");
+            }
+        });
     });
 
     let selected = &mut app.state.selected_supports;
@@ -309,6 +326,23 @@ fn generate_support(app: &mut App, model: usize) {
     ) {
         app.tasks.add(task);
     }
+}
+
+fn clear_supports(app: &mut App, index: usize) {
+    let model = &app.project.models[index];
+    let id = model.id;
+    let (auto, manual) = model.supports.snapshot_paths();
+    if auto.is_empty() && manual.is_empty() {
+        return;
+    }
+
+    app.tasks.cancel(TaskCancellationKey::SupportGeneration(id));
+    app.project.models[index].supports.clear();
+    app.state.selected_supports.clear_model(id);
+    app.history.track(Action::Supports {
+        kind: SupportChange::Deleted,
+        models: vec![(id, auto, manual)],
+    });
 }
 
 pub fn manual_support_placement(app: &mut App, clicked: bool) {
