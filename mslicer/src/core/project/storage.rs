@@ -366,8 +366,12 @@ impl SupportConfig {
             "Invalid support configuration"
         );
         ensure!(
-            placement.face_support_spacing > 0.0 && placement.edge_support_spacing > 0.0,
+            placement.face_support_spacing >= 0.1 && placement.edge_support_spacing >= 0.1,
             "Invalid support spacing"
+        );
+        ensure!(
+            placement.max_angle <= 90.0 && placement.edge_angle_delta <= std::f32::consts::PI,
+            "Invalid support angle"
         );
         ensure!(
             preset.radius.raw() > 0.0
@@ -375,7 +379,10 @@ impl SupportConfig {
                 && preset.tip_length.raw() > 0.0,
             "Invalid support preset"
         );
-        ensure!(mesh_resolution >= 4, "Invalid support mesh resolution");
+        ensure!(
+            (4..=128).contains(&mesh_resolution),
+            "Invalid support mesh resolution"
+        );
         Ok(Self {
             auto_placement: placement,
             preset,
@@ -447,7 +454,33 @@ mod tests {
     use nalgebra::Vector3;
     use slicer::geometry::mesh::Mesh;
 
-    use crate::core::project::{Project, model::Model};
+    use crate::core::project::{Project, SupportConfig, model::Model};
+
+    #[test]
+    fn saved_support_config_rejects_unbounded_placement_and_mesh_work() {
+        let mut tiny_spacing = SupportConfig::default();
+        tiny_spacing.auto_placement.face_support_spacing = 0.001;
+        let mut huge_resolution = SupportConfig::default();
+        huge_resolution.mesh_resolution = u32::MAX;
+        let mut upward_angle = SupportConfig::default();
+        upward_angle.auto_placement.max_angle = 100.0;
+
+        for config in [tiny_spacing, huge_resolution, upward_angle] {
+            let mut ser = DynamicSerializer::new();
+            config.serialize(&mut ser);
+            let bytes = ser.into_inner();
+            assert!(SupportConfig::deserialize(&mut SliceDeserializer::new(&bytes)).is_err());
+        }
+
+        let mut boundary = SupportConfig::default();
+        boundary.auto_placement.face_support_spacing = 0.1;
+        boundary.auto_placement.edge_support_spacing = 0.1;
+        boundary.mesh_resolution = 128;
+        let mut ser = DynamicSerializer::new();
+        boundary.serialize(&mut ser);
+        let bytes = ser.into_inner();
+        assert!(SupportConfig::deserialize(&mut SliceDeserializer::new(&bytes)).is_ok());
+    }
 
     fn model_at(x: f32) -> Model {
         let mut mesh = Mesh::new(

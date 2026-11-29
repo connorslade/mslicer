@@ -176,7 +176,9 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         grid("auto_placement").show(ui, |ui| {
             ui.label("Default Lift");
             (app.project.support_config.default_lift)
-                .with::<Milimeter, _>(|x| DragValue::new(x).suffix(" mm").ui(ui))
+                .with::<Milimeter, _>(|x| {
+                    DragValue::new(x).range(0.0..=f32::MAX).suffix(" mm").ui(ui)
+                })
                 .being_edited(&mut editing_settings);
             ui.end_row();
 
