@@ -1,13 +1,10 @@
-use std::{collections::HashMap, f32::consts::PI, range::Range, time::Instant};
-
 use common::{color::SRgb, units::Milimeter};
-use nalgebra::{Vector2, Vector3};
-use slicer::geometry::mesh::{Mesh, MeshBuilder};
+use nalgebra::{Matrix4, Vector3};
+use slicer::geometry::mesh::Mesh;
 use tools::supports::{
     Support, SupportId,
-    mesh::{FaceMap, SupportPreset, Transform, build_raft},
+    mesh::{FaceMap, SupportPreset, build_supports},
 };
-use tracing::info;
 use wgpu::Device;
 
 use crate::{core::state::PreviewModel, render::util::MeshBuffers};
@@ -16,16 +13,31 @@ use crate::{core::state::PreviewModel, render::util::MeshBuffers};
 pub struct Supports {
     auto: Vec<Support>,
     manual: Vec<Support>,
-    transform: Transform,
+    model_transform: Option<Matrix4<f32>>,
 
     resolution: u32,
+    raft_height: f32,
+    raft_offset: f32,
     mesh: Option<(Mesh, FaceMap)>,
     buffers: Option<MeshBuffers>,
 }
 
 impl Supports {
     pub fn set_resolution(&mut self, resolution: u32) {
-        self.resolution = resolution;
+        let resolution = resolution.max(4);
+        if self.resolution != resolution {
+            self.resolution = resolution;
+            self.invalidate_cache();
+        }
+    }
+
+    pub fn set_raft(&mut self, height: f32, offset: f32) {
+        let (height, offset) = (height.max(0.0), offset.max(0.0));
+        if self.raft_height != height || self.raft_offset != offset {
+            self.raft_height = height;
+            self.raft_offset = offset;
+            self.invalidate_cache();
+        }
     }
 
     pub fn invalidate_cache(&mut self) {
@@ -36,7 +48,6 @@ impl Supports {
     pub fn clear(&mut self) {
         self.auto.clear();
         self.manual.clear();
-        self.transform = Default::default();
         self.invalidate_cache();
     }
 
@@ -74,52 +85,12 @@ impl Supports {
             return &self.mesh;
         }
 
-        let start = Instant::now();
-        let mut builder = MeshBuilder::new();
-        let mut raft_points = Vec::new();
-        let mut map = HashMap::new();
-
-        for support in self.auto.iter().chain(self.manual.iter()) {
-            let (r, p) = (support.radius, self.resolution);
-            let mut points = support.points;
-
-            //rotate!?
-
-            // ↓ incorrect!
-            points[0] = points[0].component_mul(&self.transform.scale);
-            points[1] = points[1].component_mul(&self.transform.scale);
-            points[2] = points[2].component_mul(&self.transform.scale);
-
-            points[0].z += self.transform.position.z;
-            points[1].z += self.transform.position.z;
-            points[2].z += self.transform.position.z;
-
-            let start = builder.next_face_idx();
-            builder.add_cylinder((points[0], points[1]), (support.tip_radius, r), p);
-            builder.add_cylinder((points[1], points[2]), (r, r), p);
-            builder.add_cylinder((points[2], points[2].xy().push(0.0)), (r, r), p);
-
-            for i in 0..(p * 2) {
-                let angle = i as f32 / p as f32 * PI;
-                let normal = Vector2::new(angle.cos(), angle.sin());
-                raft_points.push(points[2].xy() + normal * r);
-            }
-
-            builder.add_sphere(points[0], 0.2, p);
-            builder.add_sphere(points[1], r, p);
-            builder.add_sphere(points[2], r, p);
-
-            let end = builder.next_face_idx();
-            map.insert(support.id, Range::from(start..end));
-        }
-
-        build_raft(1.0, 1.0, &raft_points, &mut builder);
-        if !builder.is_empty() {
-            let mesh = builder.build();
-            let (faces, duration) = (mesh.face_count(), start.elapsed());
-            info!("Generated support mesh with {faces} faces in {duration:?}");
-            self.mesh = Some((mesh, map));
-        }
+        self.mesh = build_supports(
+            self.auto.iter().chain(self.manual.iter()),
+            self.resolution,
+            self.raft_offset,
+            self.raft_height,
+        );
 
         &self.mesh
     }
@@ -146,38 +117,29 @@ impl Supports {
         })
     }
 
-    // kickin it old school rn
-    pub fn set_transform(
-        &mut self,
-        position: Vector3<f32>,
-        scale: Vector3<f32>,
-        rotation: Vector3<f32>,
-    ) {
-        if let Some((mesh, _)) = &mut self.mesh {
-            if mesh.rotation().xy() != rotation.xy() {
-                self.clear();
-                return;
+    /// Control points are stored in world millimeters. Move them with the model,
+    /// then rebuild the foot down to the fixed build plate.
+    pub fn set_transform(&mut self, model: &Mesh) {
+        let current = *model.transformation_matrix();
+        if let Some(previous) = self.model_transform
+            && previous != current
+            && let Some(inverse) = previous.try_inverse()
+        {
+            let delta = current * inverse;
+            for support in self.auto.iter_mut().chain(self.manual.iter_mut()) {
+                for point in &mut support.points {
+                    *point = (delta * point.push(1.0)).xyz();
+                }
             }
-
-            mesh.set_position(position.xy().push(mesh.position().z));
-            mesh.set_rotation(mesh.rotation().xy().push(rotation.z));
-
-            let old = self.transform;
-            self.transform = Transform {
-                position,
-                scale,
-                _rotation: rotation.z,
-            };
-
-            if scale != old.scale || position.z != old.position.z {
-                self.invalidate_cache();
-            }
+            self.invalidate_cache();
         }
+        self.model_transform = Some(current);
     }
 
     pub fn remove(&mut self, id: SupportId) {
         self.auto.retain(|x| x.id != id);
         self.manual.retain(|x| x.id != id);
+        self.invalidate_cache();
     }
 
     pub fn preview(&mut self, device: &Device, color: SRgb<f32>) -> Option<PreviewModel> {
@@ -194,5 +156,42 @@ impl Supports {
         }
 
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nalgebra::Vector3;
+    use slicer::geometry::mesh::Mesh;
+    use tools::supports::mesh::SupportPreset;
+
+    use super::Supports;
+
+    #[test]
+    fn support_contact_follows_model_without_moving_the_raft_off_the_bed() {
+        let mut model = Mesh::new(vec![Vector3::zeros()], vec![]);
+        let mut supports = Supports::default();
+        supports.set_transform(&model);
+        supports.set_resolution(8);
+        supports.set_raft(1.0, 1.0);
+        supports.replace_auto(
+            &SupportPreset::LIGHT,
+            vec![[
+                Vector3::new(1.0, 0.0, 6.0),
+                Vector3::new(1.0, 0.0, 4.0),
+                Vector3::new(1.0, 0.0, 2.0),
+            ]],
+        );
+
+        model.set_position(Vector3::new(3.0, 2.0, 1.0));
+        supports.set_transform(&model);
+
+        let support = supports.auto.first().unwrap();
+        assert_eq!(support.points[0], Vector3::new(4.0, 2.0, 7.0));
+        assert_eq!(support.points[2], Vector3::new(4.0, 2.0, 3.0));
+
+        let (mesh, _) = supports.mesh().as_ref().unwrap();
+        assert_eq!(mesh.position(), Vector3::zeros());
+        assert!(mesh.vertices().iter().any(|vertex| vertex.z == 0.0));
     }
 }

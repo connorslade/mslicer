@@ -58,6 +58,7 @@ impl Task for ReloadModel {
             if let Some(model) = app.project.model(self.model) {
                 app.config.ui.recents.add_recent(self.path.to_path_buf());
                 model.replace_mesh(mesh, Some(mem::take(&mut self.path)), &platform_size);
+                app.state.selected_supports.clear_model(self.model);
                 PollResult::complete().with_task(MeshAnalysis::new(model))
             } else {
                 PollResult::complete()

@@ -5,7 +5,10 @@ use const_format::concatcp;
 use egui::{Button, ComboBox, Context, DragValue, Ui, Widget};
 use egui_phosphor::regular::{LINE_SEGMENT, SELECTION_INVERSE, SPARKLE, TRASH};
 use slicer::geometry::mesh::MeshBuilder;
-use tools::supports::{auto::route_support, mesh::SupportPreset};
+use tools::supports::{
+    auto::route_support,
+    mesh::{SupportPreset, build_support_path},
+};
 
 use crate::{
     core::App,
@@ -80,7 +83,15 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         ui.label("Preset");
         ui.horizontal(|ui| {
             ComboBox::from_id_salt("preset")
-                .selected_text("todo")
+                .selected_text(
+                    if app.project.support_config.preset == SupportPreset::LIGHT {
+                        "Light"
+                    } else if app.project.support_config.preset == SupportPreset::HEAVY {
+                        "Heavy"
+                    } else {
+                        "Medium"
+                    },
+                )
                 .show_ui(ui, |ui| {
                     ui.selectable_value(
                         &mut app.project.support_config.preset,
@@ -112,27 +123,37 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
             ui.end_row();
 
             ui.label("Max Angle");
-            DragValue::new(&mut config.max_angle).speed(0.01).ui(ui);
+            DragValue::new(&mut config.max_angle)
+                .range(0.0..=90.0)
+                .speed(0.1)
+                .ui(ui);
             ui.end_row();
 
             ui.label("Face Support Spacing");
             DragValue::new(&mut config.face_support_spacing)
+                .range(0.1..=f32::MAX)
                 .suffix(" mm")
                 .speed(0.01)
                 .ui(ui);
             ui.end_row();
 
             ui.label("Edge Angle Delta");
-            DragValue::new(&mut config.edge_angle_delta).ui(ui);
+            DragValue::new(&mut config.edge_angle_delta)
+                .range(0.0..=std::f32::consts::PI)
+                .ui(ui);
             ui.end_row();
 
             ui.label("Edge Support Spacing");
-            DragValue::new(&mut config.edge_support_spacing).ui(ui);
+            DragValue::new(&mut config.edge_support_spacing)
+                .range(0.1..=f32::MAX)
+                .ui(ui);
             ui.end_row();
 
             ui.label("Minimum Support Spacing");
             ui.horizontal(|ui| {
-                DragValue::new(&mut config.min_spacing).ui(ui);
+                DragValue::new(&mut config.min_spacing)
+                    .range(0.0..=f32::MAX)
+                    .ui(ui);
                 ui.take_available_width();
             });
             ui.end_row();
@@ -142,7 +163,9 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
     ui.collapsing("Mesh", |ui| {
         grid("mesh").show(ui, |ui| {
             ui.label("Resolution");
-            DragValue::new(&mut app.project.support_config.mesh_resolution).ui(ui);
+            DragValue::new(&mut app.project.support_config.mesh_resolution)
+                .range(4..=128)
+                .ui(ui);
             ui.end_row();
         });
     });
@@ -153,14 +176,22 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
 
             ui.label("Height");
             config.raft_height.with::<Milimeter, _>(|x| {
-                DragValue::new(x).suffix(" mm").speed(0.1).ui(ui);
+                DragValue::new(x)
+                    .range(0.0..=f32::MAX)
+                    .suffix(" mm")
+                    .speed(0.1)
+                    .ui(ui);
             });
             ui.end_row();
 
             ui.label("Offset");
             ui.horizontal(|ui| {
                 config.raft_offset.with::<Milimeter, _>(|x| {
-                    DragValue::new(x).suffix(" mm").speed(0.1).ui(ui);
+                    DragValue::new(x)
+                        .range(0.0..=f32::MAX)
+                        .suffix(" mm")
+                        .speed(0.1)
+                        .ui(ui);
                 });
                 ui.take_available_width();
             });
@@ -226,14 +257,16 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
 
         let radius = (config.radius + config.margin).get::<Milimeter>();
         if let Some(middle) = route_support(&model.mesh, bvh, radius, start) {
-            let (r, p) = (config.radius.get::<Milimeter>(), 100);
-            builder.add_cylinder((intersection, start), (tip_r, r), p);
-            builder.add_cylinder((start, middle), (r, r), p);
-            builder.add_cylinder((middle, middle.xy().push(0.0)), (r, r), p);
-
-            builder.add_sphere(intersection, 0.2, p);
-            builder.add_sphere(start, r, p);
-            builder.add_sphere(middle, r, p);
+            let r = config.radius.get::<Milimeter>();
+            let path = [intersection, start, middle];
+            build_support_path(
+                &mut builder,
+                path,
+                r,
+                tip_r,
+                app.project.support_config.mesh_resolution,
+                app.project.support_config.raft_height.get::<Milimeter>(),
+            );
 
             if clicked {
                 let support = [intersection, start, middle];

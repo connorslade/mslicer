@@ -91,7 +91,12 @@ impl Project {
 
     pub fn update(&mut self) {
         let res = self.support_config.mesh_resolution;
-        (self.models.iter_mut()).for_each(|x| x.supports.set_resolution(res));
+        let height = self.support_config.raft_height.raw();
+        let offset = self.support_config.raft_offset.raw();
+        for model in &mut self.models {
+            model.supports.set_resolution(res);
+            model.supports.set_raft(height, offset);
+        }
     }
 }
 

@@ -107,11 +107,13 @@ pub fn route_support(
 
     // todo: try searching through angles instead of the gradient decent
     for _ in 0..100 {
-        let closest = bvh.closest(mesh, point).unwrap();
+        let closest = bvh.closest(mesh, point)?;
         let grad = point - mesh.transform(&closest.position);
 
         momentum = beta * momentum + (1.0 - beta) * grad;
-        point += momentum.xy().push(momentum.z.min(0.0)).normalize() * closest.t.min(1.0);
+        let direction = momentum.xy().push(momentum.z.min(0.0));
+        let direction = direction.try_normalize(1e-6)?;
+        point += direction * closest.t.min(1.0);
 
         if !intersect_cylinder(mesh, bvh, radius, (position, point))
             && !intersect_cylinder(mesh, bvh, radius, (point, point.xy().to_homogeneous()))
@@ -134,6 +136,10 @@ fn intersect_cylinder(
     (start, end): (Vector3<f32>, Vector3<f32>),
 ) -> bool {
     let n = 4;
+
+    if (end - start).norm_squared() < 1e-8 {
+        return false;
+    }
 
     let [u, v] = orthogonal_basis((end - start).normalize());
     for i in 0..n {

@@ -70,6 +70,8 @@ pub enum MeshUnit {
 
 impl Model {
     pub fn from_mesh(mesh: Mesh) -> Self {
+        let mut supports = Supports::default();
+        supports.set_transform(&mesh);
         Self {
             name: String::new(),
             id: ModelId::new(),
@@ -78,7 +80,7 @@ impl Model {
             base_volume: None,
             bvh: None,
             half_edge: None,
-            supports: Supports::default(),
+            supports,
             bounds: Bounds3D::from_mesh(&mesh),
             mesh,
 
@@ -181,6 +183,7 @@ impl Model {
         self.bvh = None;
         self.half_edge = None;
         self.buffers = None;
+        self.supports.clear();
         self.update_oob(platform);
     }
 
@@ -201,14 +204,11 @@ impl Model {
 
         let pos = self.mesh.position() - Vector3::z() * min.z;
         self.mesh.set_position(pos);
+        self.supports.set_transform(&self.mesh);
     }
 
     pub fn update_oob(&mut self, platform: &Vector3<Milimeters>) {
-        self.supports.set_transform(
-            self.mesh.position(),
-            self.mesh.scale(),
-            self.mesh.rotation(),
-        );
+        self.supports.set_transform(&self.mesh);
 
         let bounds @ Bounds3D { min, max } = Bounds3D::from_mesh(&self.mesh);
         let half = platform.map(|x| x.raw()) / 2.0;

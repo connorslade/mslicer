@@ -145,6 +145,10 @@ impl SelectedSupports {
         self.supports.clear();
     }
 
+    pub fn clear_model(&mut self, model: ModelId) {
+        self.supports.retain(|support| support.model != model);
+    }
+
     pub fn for_model(&self, model: ModelId) -> impl Iterator<Item = SupportId> {
         self.supports
             .iter()

@@ -110,49 +110,61 @@ impl AutoPlacement {
 
         for run in edge_runs.iter() {
             let mut seen = HashSet::new();
-            let start = *run.iter().next().unwrap();
+            let Some(&start) = run.iter().next() else {
+                continue;
+            };
             let mut stack = vec![(start, 0.0)];
 
             while let Some((vertex, t)) = stack.pop() {
-                let start_edge = half_edge.incident_edge(vertex).unwrap();
+                let Some(start_edge) = half_edge.incident_edge(vertex) else {
+                    continue;
+                };
                 let mut edge = start_edge;
 
-                while {
+                loop {
                     if run.contains(&edge.vertex) {
                         let canonical = (
                             edge.origin_vertex.min(edge.vertex),
                             edge.origin_vertex.max(edge.vertex),
                         );
 
-                        if seen.insert(canonical) {
+                        if seen.insert(canonical)
+                            && let Some(twin) = edge.twin
+                        {
                             let [a, b] = [edge.origin_vertex, edge.vertex]
                                 .map(|x| mesh.transform(&mesh.vertices()[x as usize]));
 
                             let vector = b - a;
                             let len = vector.magnitude();
-                            let unit = vector / len;
-
-                            let normal =
-                                (mesh.transform_normal(&mesh.normal(edge.face as usize))
-                                    + mesh.transform_normal(&mesh.normal(
-                                        half_edge.get_edge(edge.twin.unwrap()).face as usize,
-                                    )))
+                            if len > 1e-6 {
+                                let unit = vector / len;
+                                let normal = (mesh
+                                    .transform_normal(&mesh.normal(edge.face as usize))
+                                    + mesh.transform_normal(
+                                        &mesh.normal(half_edge.get_edge(twin).face as usize),
+                                    ))
                                 .normalize();
 
-                            let mut t = t;
-                            while t < len {
-                                let point = a + unit * t;
-                                out.push(SupportPlacement { point, normal });
-                                t += self.placement.edge_support_spacing;
-                            }
+                                let mut t = t;
+                                while t < len {
+                                    let point = a + unit * t;
+                                    out.push(SupportPlacement { point, normal });
+                                    t += self.placement.edge_support_spacing.max(0.1);
+                                }
 
-                            stack.push((edge.vertex, t - len));
+                                stack.push((edge.vertex, t - len));
+                            }
                         }
                     }
 
-                    edge = half_edge.get_edge(half_edge.get_edge(edge.twin.unwrap()).next);
-                    edge != start_edge
-                } {}
+                    let Some(twin) = edge.twin else {
+                        break;
+                    };
+                    edge = half_edge.get_edge(half_edge.get_edge(twin).next);
+                    if edge == start_edge {
+                        break;
+                    }
+                }
             }
         }
 

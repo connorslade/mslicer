@@ -18,42 +18,31 @@ pub struct SupportPreset {
     pub tip_length: Milimeters,
 }
 
-#[derive(Clone, Copy)]
-pub struct Transform {
-    pub position: Vector3<f32>,
-    pub scale: Vector3<f32>,
-    pub _rotation: f32,
-}
-
 pub fn build_supports<'a>(
     supports: impl Iterator<Item = &'a Support>,
-    transform: Transform,
     resolution: u32,
+    raft_offset: f32,
+    raft_height: f32,
 ) -> Option<(Mesh, FaceMap)> {
     let start = Instant::now();
     let mut builder = MeshBuilder::new();
     let mut raft_points = Vec::new();
     let mut map = HashMap::new();
 
+    let resolution = resolution.max(4);
+    let raft_height = raft_height.max(0.0);
     for support in supports {
         let (r, p) = (support.radius, resolution);
-        let mut points = support.points;
-
-        //rotate!?
-
-        // ↓ incorrect!
-        points[0] = points[0].component_mul(&transform.scale);
-        points[1] = points[1].component_mul(&transform.scale);
-        points[2] = points[2].component_mul(&transform.scale);
-
-        points[0].z += transform.position.z;
-        points[1].z += transform.position.z;
-        points[2].z += transform.position.z;
+        let points = support.points;
+        if r <= 0.0
+            || support.tip_radius <= 0.0
+            || points.iter().any(|x| !x.iter().all(|v| v.is_finite()))
+        {
+            continue;
+        }
 
         let start = builder.next_face_idx();
-        builder.add_cylinder((points[0], points[1]), (support.tip_radius, r), p);
-        builder.add_cylinder((points[1], points[2]), (r, r), p);
-        builder.add_cylinder((points[2], points[2].xy().push(0.0)), (r, r), p);
+        build_support_path(&mut builder, points, r, support.tip_radius, p, raft_height);
 
         for i in 0..(p * 2) {
             let angle = i as f32 / p as f32 * PI;
@@ -61,15 +50,18 @@ pub fn build_supports<'a>(
             raft_points.push(points[2].xy() + normal * r);
         }
 
-        builder.add_sphere(points[0], support.tip_radius, p);
-        builder.add_sphere(points[1], r, p);
-        builder.add_sphere(points[2], r, p);
-
         let end = builder.next_face_idx();
         map.insert(support.id, Range::from(start..end));
     }
 
-    build_raft(1.0, 1.0, &raft_points, &mut builder);
+    if raft_height > 0.0 {
+        build_raft(
+            raft_offset.max(0.0),
+            raft_height,
+            &raft_points,
+            &mut builder,
+        );
+    }
     (!builder.is_empty()).then(|| {
         let mesh = builder.build();
         let (faces, duration) = (mesh.face_count(), start.elapsed());
@@ -78,8 +70,30 @@ pub fn build_supports<'a>(
     })
 }
 
-// todo: the config values are stored in support generator struct but not used
-// through it...
+pub fn build_support_path(
+    builder: &mut MeshBuilder,
+    points: [Vector3<f32>; 3],
+    radius: f32,
+    tip_radius: f32,
+    resolution: u32,
+    foot_height: f32,
+) {
+    let resolution = resolution.max(4);
+    let segments = [
+        (points[0], points[1], tip_radius, radius),
+        (points[1], points[2], radius, radius),
+        (points[2], points[2].xy().push(foot_height), radius, radius),
+    ];
+    for (a, b, ar, br) in segments {
+        if (a - b).norm_squared() > 1e-8 {
+            builder.add_cylinder((a, b), (ar, br), resolution);
+        }
+    }
+    builder.add_sphere(points[0], tip_radius, resolution);
+    builder.add_sphere(points[1], radius, resolution);
+    builder.add_sphere(points[2], radius, resolution);
+}
+
 pub fn build_raft(
     raft_offset: f32,
     raft_height: f32,
@@ -87,7 +101,14 @@ pub fn build_raft(
     builder: &mut MeshBuilder,
 ) {
     let hull = convex_hull(points);
-    let idx = builder.next_idx();
+    if hull.len() < 3 || raft_height <= 0.0 {
+        return;
+    }
+
+    let center = hull.iter().copied().sum::<Vector2<f32>>() / hull.len() as f32;
+    let bottom_center = builder.add_vertex(center.push(0.0));
+    let top_center = builder.add_vertex(center.push(raft_height));
+    let mut rings = Vec::with_capacity(hull.len());
     for i in 0..hull.len() {
         let point = hull[i];
         let next = hull[(i + 1) % hull.len()];
@@ -95,37 +116,24 @@ pub fn build_raft(
 
         let edge_1 = next - point;
         let edge_2 = point - prev;
-        let offset = (Vector2::new(edge_1.y, -edge_1.x).normalize()
-            + Vector2::new(edge_2.y, -edge_2.x).normalize())
-        .normalize();
-
-        builder.add_vertex(point.push(0.0));
-        builder.add_vertex((point + offset * raft_offset).push(raft_height));
+        let n1 = Vector2::new(edge_1.y, -edge_1.x).normalize();
+        let n2 = Vector2::new(edge_2.y, -edge_2.x).normalize();
+        let bisector = (n1 + n2).normalize();
+        let miter = raft_offset / bisector.dot(&n1).max(0.25);
+        let outer = point + bisector * miter;
+        rings.push((
+            builder.add_vertex(outer.push(0.0)),
+            builder.add_vertex(outer.push(raft_height)),
+        ));
     }
 
-    let verts = builder.next_idx() - idx;
-    for i in (0..verts).step_by(2) {
-        if i != 0 && i + 3 < verts {
-            builder.add_face([idx, idx + i + 2, idx + i]);
-            builder.add_face([idx + 1, idx + i + 1, idx + i + 3]);
-        }
-
-        builder.add_quad([
-            idx + i % verts,
-            idx + (i + 1) % verts,
-            idx + (i + 2) % verts,
-            idx + (i + 3) % verts,
-        ]);
-    }
-}
-
-impl Default for Transform {
-    fn default() -> Self {
-        Self {
-            position: Default::default(),
-            scale: Vector3::repeat(1.0),
-            _rotation: 0.0,
-        }
+    for i in 0..rings.len() {
+        let (bottom, top) = rings[i];
+        let (next_bottom, next_top) = rings[(i + 1) % rings.len()];
+        builder.add_face([bottom_center, next_bottom, bottom]);
+        builder.add_face([top_center, top, next_top]);
+        builder.add_face([bottom, next_bottom, top]);
+        builder.add_face([top, next_bottom, next_top]);
     }
 }
 
