@@ -157,9 +157,13 @@ impl AutoPlacement {
                     continue;
                 };
                 let mut edge = start_edge;
+                let mut traversed = HashSet::new();
 
                 loop {
                     if canceled.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    if !traversed.insert((edge.origin_vertex, edge.vertex, edge.face)) {
                         break;
                     }
                     if run.contains(&edge.vertex) {
@@ -218,41 +222,50 @@ impl AutoPlacement {
     pub fn place_point_supports(
         &self,
         mesh: &Mesh,
-        half_edge: &HalfEdgeMesh,
         canceled: &AtomicBool,
     ) -> Vec<SupportPlacement> {
         let mut overhangs = Vec::new();
-        let mut seen = HashSet::new();
-
         let vertices = mesh.vertices();
-        for edge in 0..half_edge.half_edge_count() {
+        let mut neighbors = vec![Vec::new(); vertices.len()];
+        let mut normals = vec![Vector3::zeros(); vertices.len()];
+        for (face_idx, face) in mesh.faces().iter().enumerate() {
+            if canceled.load(Ordering::Relaxed) {
+                return overhangs;
+            }
+            let [a, b, c] = face.map(|vertex| vertex as usize);
+            if [a, b, c].iter().any(|&vertex| vertex >= vertices.len()) {
+                continue;
+            }
+            neighbors[a].extend([b, c]);
+            neighbors[b].extend([a, c]);
+            neighbors[c].extend([a, b]);
+
+            let normal = mesh.transform_normal(&mesh.normal(face_idx));
+            if !normal.iter().all(|component| component.is_finite()) {
+                continue;
+            }
+            normals[a] += normal;
+            normals[b] += normal;
+            normals[c] += normal;
+        }
+
+        for (vertex, adjacent) in neighbors.iter().enumerate() {
             if canceled.load(Ordering::Relaxed) {
                 break;
             }
-            let origin = half_edge.get_edge(edge as u32);
-            if !seen.insert(origin.origin_vertex) {
+            let normal = normals[vertex];
+            if adjacent.is_empty() || normal.z >= 0.0 || normal.norm_squared() <= 1e-12 {
                 continue;
             }
-
-            // Ignore points that are not on the bottom of the mesh
-            let origin_normal = mesh.transform_normal(&mesh.normal(origin.face as usize));
-            if origin_normal.z >= 0.0 {
-                continue;
-            }
-
-            // Only add to overhangs if the original point is lower than all connected points by one layer
-            let origin_pos = mesh.transform(&vertices[origin.origin_vertex as usize]);
-            let neighbors = half_edge.connected_vertices(edge as u32);
-            if (neighbors.iter()).all(|connected| {
-                origin_pos.z < mesh.transform(&vertices[connected.vertex as usize]).z
-            }) {
-                let point = mesh.transform(&mesh.vertices()[origin.origin_vertex as usize]);
-                let normal = (neighbors.iter())
-                    .map(|x| mesh.transform_normal(&mesh.normal(x.face as usize)))
-                    .sum::<Vector3<_>>()
-                    .normalize();
-
-                overhangs.push(SupportPlacement { point, normal });
+            let point = mesh.transform(&vertices[vertex]);
+            if adjacent
+                .iter()
+                .all(|&neighbor| point.z < mesh.transform(&vertices[neighbor]).z)
+            {
+                overhangs.push(SupportPlacement {
+                    point,
+                    normal: normal.normalize(),
+                });
             }
         }
 
@@ -266,11 +279,79 @@ mod tests {
 
     use common::units::Milimeters;
     use nalgebra::Vector3;
-    use slicer::geometry::mesh::Mesh;
+    use slicer::geometry::mesh::{HalfEdgeMesh, Mesh};
 
     use crate::supports::{auto::PlacementConfig, mesh::SupportPreset};
 
     use super::AutoPlacement;
+
+    #[test]
+    fn point_contacts_consider_all_neighbors_on_an_open_fan() {
+        let placement = AutoPlacement::new(
+            PlacementConfig::default(),
+            SupportPreset::default(),
+            Vector3::repeat(Milimeters::new(20.0)),
+            1.0,
+        );
+        let mesh = |last_z| {
+            Mesh::new(
+                vec![
+                    Vector3::new(0.0, 0.0, 0.0),
+                    Vector3::new(1.0, 0.0, 1.0),
+                    Vector3::new(0.0, 1.0, 1.0),
+                    Vector3::new(-1.0, 0.0, last_z),
+                ],
+                vec![[0, 2, 1], [0, 3, 2]],
+            )
+        };
+        let canceled = AtomicBool::new(false);
+
+        let low_point = placement.place_point_supports(&mesh(1.0), &canceled);
+        assert!(
+            low_point
+                .iter()
+                .any(|contact| contact.point == Vector3::zeros())
+        );
+
+        let not_low = placement.place_point_supports(&mesh(-1.0), &canceled);
+        assert!(
+            !not_low
+                .iter()
+                .any(|contact| contact.point == Vector3::zeros())
+        );
+    }
+
+    #[test]
+    fn edge_placement_terminates_on_a_non_manifold_edge() {
+        let placement = AutoPlacement::new(
+            PlacementConfig::default(),
+            SupportPreset::default(),
+            Vector3::repeat(Milimeters::new(20.0)),
+            1.0,
+        );
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(0.0, 0.0, 0.0),
+                Vector3::new(1.0, 0.0, 1.0),
+                Vector3::new(0.0, 1.0, 1.0),
+                Vector3::new(-1.0, 0.0, 1.0),
+                Vector3::new(0.0, -1.0, 1.0),
+            ],
+            vec![[0, 2, 1], [0, 3, 2], [0, 2, 4]],
+        );
+        let topology = HalfEdgeMesh::build_from_mesh(mesh.inner());
+        let overhangs = [(0, mesh.normal(0))];
+        let canceled = AtomicBool::new(false);
+
+        let runs = placement.overhanging_edges(&mesh, &topology, &overhangs, &canceled);
+        assert!(runs.iter().any(|run| run.contains(&0)));
+        let contacts = placement.place_edge_supports(&mesh, &topology, &overhangs, &canceled);
+        assert!(
+            contacts
+                .iter()
+                .all(|contact| contact.point.iter().all(|v| v.is_finite()))
+        );
+    }
 
     #[test]
     fn face_sampling_uses_model_bounds_and_clips_to_plate() {

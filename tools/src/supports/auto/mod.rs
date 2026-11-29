@@ -97,7 +97,7 @@ impl AutoPlacement {
         if canceled.load(Ordering::Relaxed) {
             return Vec::new();
         }
-        let points = self.place_point_supports(mesh, half_edge, canceled);
+        let points = self.place_point_supports(mesh, canceled);
         if canceled.load(Ordering::Relaxed) {
             return Vec::new();
         }
