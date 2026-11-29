@@ -6,7 +6,7 @@ use egui::{Button, ComboBox, Context, DragValue, Ui, Widget};
 use egui_phosphor::regular::{LINE_SEGMENT, SELECTION_INVERSE, SPARKLE, TRASH};
 use slicer::geometry::mesh::MeshBuilder;
 use tools::supports::{
-    auto::route_support,
+    auto::{MeshObstacle, route_support},
     mesh::{SupportPreset, build_support_path},
 };
 
@@ -26,11 +26,19 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
             ui.set_width(200.0);
 
             let mut any = false;
+            let all_visible_prepared = app
+                .project
+                .models
+                .iter()
+                .all(|model| model.hidden || model.bvh.is_some());
             for idx in 0..app.project.models.len() {
                 let model = &app.project.models[idx];
-                if model.has_acceleration_structures() {
+                if !model.hidden && model.has_acceleration_structures() {
                     any = true;
-                    if ui.button(&model.name).clicked() {
+                    if ui
+                        .add_enabled(all_visible_prepared, Button::new(&model.name))
+                        .clicked()
+                    {
                         generate_support(app, idx);
                     }
                 }
@@ -38,6 +46,8 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
 
             if !any {
                 ui.label("No models have been prepared for supports.");
+            } else if !all_visible_prepared {
+                ui.label("Prepare all visible models for collision checks.");
             }
         });
     });
@@ -206,7 +216,32 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
 }
 
 fn generate_support(app: &mut App, model: usize) {
+    if app
+        .project
+        .models
+        .iter()
+        .any(|model| !model.hidden && model.bvh.is_none())
+    {
+        return;
+    }
     let default_lift = app.project.support_config.default_lift.get::<Milimeter>();
+
+    let target_id = app.project.models[model].id;
+    let obstacles = app
+        .project
+        .models
+        .iter()
+        .filter(|other| other.id != target_id && !other.hidden)
+        .map(|other| {
+            (
+                other.id,
+                MeshObstacle {
+                    mesh: other.mesh.clone(),
+                    bvh: other.bvh.as_ref().unwrap().clone(),
+                },
+            )
+        })
+        .collect();
 
     let model = &mut app.project.models[model];
     let pos = model.mesh.position();
@@ -220,7 +255,9 @@ fn generate_support(app: &mut App, model: usize) {
     let platform = app.project.slice_config.platform_size.map(|x| x.convert());
 
     let foot_height = app.project.support_config.raft_height.get::<Milimeter>();
-    if let Some(task) = GenerateSupports::new(platform, placement, support, foot_height, model) {
+    if let Some(task) =
+        GenerateSupports::new(platform, placement, support, foot_height, model, obstacles)
+    {
         app.tasks.add(task);
     }
 }
@@ -235,8 +272,36 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
         return;
     };
 
+    if app
+        .project
+        .models
+        .iter()
+        .any(|model| !model.hidden && model.bvh.is_none())
+    {
+        app.state.support_preview = None;
+        return;
+    }
+    let obstacles: Vec<_> = app
+        .project
+        .models
+        .iter()
+        .filter(|model| !model.hidden)
+        .map(|model| {
+            (
+                model.id,
+                MeshObstacle {
+                    mesh: model.mesh.clone(),
+                    bvh: model.bvh.as_ref().unwrap().clone(),
+                },
+            )
+        })
+        .collect();
+
     let mut builder = MeshBuilder::new();
     for model in app.project.models.iter_mut() {
+        if model.hidden {
+            continue;
+        }
         let Some(bvh) = model.bvh.as_ref() else {
             continue;
         };
@@ -263,8 +328,23 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
             .platform_size
             .map(|v| v.get::<Milimeter>());
         let foot_height = app.project.support_config.raft_height.get::<Milimeter>();
-        if let Some(middle) = route_support(&model.mesh, bvh, radius, start, bed_size, foot_height)
-        {
+        let other_models = obstacles
+            .iter()
+            .filter(|(id, _)| *id != model.id)
+            .map(|(_, obstacle)| MeshObstacle {
+                mesh: obstacle.mesh.clone(),
+                bvh: obstacle.bvh.clone(),
+            })
+            .collect::<Vec<_>>();
+        if let Some(middle) = route_support(
+            &model.mesh,
+            bvh,
+            &other_models,
+            radius,
+            start,
+            bed_size,
+            foot_height,
+        ) {
             let r = config.radius.get::<Milimeter>();
             let path = [intersection, start, middle];
             build_support_path(

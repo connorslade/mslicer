@@ -1,4 +1,4 @@
-use std::f32::consts::TAU;
+use std::{f32::consts::TAU, sync::Arc};
 
 use common::{
     progress::Progress,
@@ -15,6 +15,11 @@ use crate::supports::mesh::SupportPreset;
 
 pub mod detect;
 pub mod quazirandom;
+
+pub struct MeshObstacle {
+    pub mesh: Mesh,
+    pub bvh: Arc<Bvh>,
+}
 
 pub struct AutoPlacement {
     pub placement: PlacementConfig,
@@ -54,6 +59,7 @@ impl AutoPlacement {
         mesh: &Mesh,
         half_edge: &HalfEdgeMesh,
         bvh: &Bvh,
+        obstacles: &[MeshObstacle],
         progress: &Progress,
     ) -> Vec<[Vector3<f32>; 3]> {
         let overhanging_faces = self.overhanging_faces(mesh);
@@ -91,7 +97,15 @@ impl AutoPlacement {
             .into_iter()
             .filter_map(|x| {
                 let tip_start = x.point + x.normal * self.support.tip_length.get::<Milimeter>();
-                let mid = route_support(mesh, bvh, radius, tip_start, bed_size, self.foot_height);
+                let mid = route_support(
+                    mesh,
+                    bvh,
+                    obstacles,
+                    radius,
+                    tip_start,
+                    bed_size,
+                    self.foot_height,
+                );
                 progress.add_complete(1);
                 mid.map(|mid| [x.point, tip_start, mid])
             })
@@ -104,6 +118,7 @@ impl AutoPlacement {
 pub fn route_support(
     mesh: &Mesh,
     bvh: &Bvh,
+    obstacles: &[MeshObstacle],
     radius: f32,
     position: Vector3<f32>,
     bed_size: Vector3<f32>,
@@ -129,15 +144,22 @@ pub fn route_support(
             return None;
         }
 
-        if !intersect_cylinder(mesh, bvh, radius, (position, point))
-            && !intersect_cylinder(mesh, bvh, radius, (point, point.xy().push(foot_height)))
+        if !intersects_any(mesh, bvh, obstacles, radius, (position, point))
+            && !intersects_any(
+                mesh,
+                bvh,
+                obstacles,
+                radius,
+                (point, point.xy().push(foot_height)),
+            )
         {
             while point.z > foot_height + radius + 1.0 {
                 let lowered = point.xy().push(point.z - 1.0);
-                if intersect_cylinder(mesh, bvh, radius, (position, lowered))
-                    || intersect_cylinder(
+                if intersects_any(mesh, bvh, obstacles, radius, (position, lowered))
+                    || intersects_any(
                         mesh,
                         bvh,
+                        obstacles,
                         radius,
                         (lowered, lowered.xy().push(foot_height)),
                     )
@@ -152,6 +174,19 @@ pub fn route_support(
     }
 
     None
+}
+
+fn intersects_any(
+    mesh: &Mesh,
+    bvh: &Bvh,
+    obstacles: &[MeshObstacle],
+    radius: f32,
+    segment: (Vector3<f32>, Vector3<f32>),
+) -> bool {
+    intersect_cylinder(mesh, bvh, radius, segment)
+        || obstacles
+            .iter()
+            .any(|obstacle| intersect_cylinder(&obstacle.mesh, &obstacle.bvh, radius, segment))
 }
 
 fn inside_build_volume(
@@ -183,6 +218,10 @@ fn intersect_cylinder(
         return false;
     }
 
+    if bvh.intersect_segment(mesh, start, end).is_some() {
+        return true;
+    }
+
     let [u, v] = orthogonal_basis((end - start).normalize());
     for i in 0..n {
         let t = i as f32 / n as f32 * TAU;
@@ -208,5 +247,44 @@ impl Default for PlacementConfig {
             edge_angle_delta: 0.1,
             edge_support_spacing: 20.0,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use common::progress::Progress;
+    use nalgebra::Vector3;
+    use slicer::geometry::{mesh::Mesh, partitioning::Bvh};
+
+    use super::{MeshObstacle, intersects_any};
+
+    #[test]
+    fn support_route_detects_another_model_across_its_centerline() {
+        let empty = Mesh::new(Vec::new(), Vec::new());
+        let empty_bvh = Bvh::default();
+        let obstacle = Mesh::new(
+            vec![
+                Vector3::new(0.0, -5.0, 0.0),
+                Vector3::new(0.0, 5.0, 0.0),
+                Vector3::new(0.0, 0.0, 10.0),
+            ],
+            vec![[0, 1, 2]],
+        );
+        let obstacle_bvh = Arc::new(Bvh::build(obstacle.inner(), Progress::new()));
+        let segment = (Vector3::new(-1.0, 0.0, 5.0), Vector3::new(1.0, 0.0, 5.0));
+
+        assert!(!intersects_any(&empty, &empty_bvh, &[], 0.1, segment));
+        assert!(intersects_any(
+            &empty,
+            &empty_bvh,
+            &[MeshObstacle {
+                mesh: obstacle,
+                bvh: obstacle_bvh,
+            }],
+            0.1,
+            segment,
+        ));
     }
 }

@@ -3,7 +3,7 @@ use common::{progress::Progress, units::Milimeters};
 use nalgebra::{Matrix4, Vector3};
 use slicer::geometry::mesh::MeshId;
 use tools::supports::{
-    auto::{AutoPlacement, PlacementConfig},
+    auto::{AutoPlacement, MeshObstacle, PlacementConfig},
     mesh::SupportPreset,
 };
 
@@ -22,6 +22,7 @@ pub struct GenerateSupports {
     placement: PlacementConfig,
     platform: Vector3<Milimeters>,
     foot_height: f32,
+    obstacle_sources: Vec<(ModelId, MeshId, Matrix4<f32>)>,
 
     progress: Progress,
     handle: TaskThread<RoutedSupports>,
@@ -34,10 +35,25 @@ impl GenerateSupports {
         support: SupportPreset,
         foot_height: f32,
         model: &Model,
+        obstacles: Vec<(ModelId, MeshObstacle)>,
     ) -> Option<Self> {
         let progress = Progress::new();
         let generator =
             AutoPlacement::new(placement.clone(), support.clone(), platform, foot_height);
+        let obstacle_sources = obstacles
+            .iter()
+            .map(|(id, obstacle)| {
+                (
+                    *id,
+                    obstacle.mesh.mesh_id(),
+                    *obstacle.mesh.transformation_matrix(),
+                )
+            })
+            .collect();
+        let obstacles = obstacles
+            .into_iter()
+            .map(|(_, obstacle)| obstacle)
+            .collect::<Vec<_>>();
 
         if let Some(half_ege) = model.half_edge.clone()
             && let Some(bvh) = model.bvh.clone()
@@ -51,9 +67,10 @@ impl GenerateSupports {
                 placement,
                 platform,
                 foot_height,
+                obstacle_sources,
 
                 handle: TaskThread::spawn(clone!([progress], move || {
-                    generator.generate_supports(&mesh, &half_ege, &bvh, &progress)
+                    generator.generate_supports(&mesh, &half_ege, &bvh, &obstacles, &progress)
                 })),
                 progress,
             });
@@ -72,7 +89,23 @@ impl Task for GenerateSupports {
                     && app.project.support_config.auto_placement == self.placement
                     && app.project.support_config.raft_height.raw() == self.foot_height
                     && app.project.slice_config.platform_size.map(|x| x.convert()) == self.platform;
-                if settings_match && let Some(model) = app.project.model(self.model) {
+                let obstacles_match = app
+                    .project
+                    .models
+                    .iter()
+                    .filter(|model| model.id != self.model && !model.hidden)
+                    .map(|model| {
+                        (
+                            model.id,
+                            model.mesh.mesh_id(),
+                            *model.mesh.transformation_matrix(),
+                        )
+                    })
+                    .eq(self.obstacle_sources.iter().copied());
+                if settings_match
+                    && obstacles_match
+                    && let Some(model) = app.project.model(self.model)
+                {
                     if model.mesh.mesh_id() == self.mesh_id
                         && *model.mesh.transformation_matrix() == self.transform
                     {
