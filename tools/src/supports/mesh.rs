@@ -165,3 +165,65 @@ impl Default for SupportPreset {
         Self::MDEIUM
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use nalgebra::Vector2;
+    use slicer::geometry::mesh::MeshBuilder;
+
+    use super::build_raft;
+
+    #[test]
+    fn raft_shell_is_closed_for_single_overlapping_and_sharp_footprints() {
+        let square = [
+            Vector2::new(-1.0, -1.0),
+            Vector2::new(1.0, -1.0),
+            Vector2::new(1.0, 1.0),
+            Vector2::new(-1.0, 1.0),
+        ];
+        let cases = [
+            square.to_vec(),
+            [square.as_slice(), square.as_slice()].concat(),
+            vec![
+                Vector2::new(-1.0, -1.0),
+                Vector2::new(1.0, -1.0),
+                Vector2::new(0.0, 10.0),
+            ],
+        ];
+        for points in cases {
+            let mut builder = MeshBuilder::new();
+            build_raft(0.5, 1.0, &points, &mut builder);
+            let mesh = builder.build();
+            assert!(mesh.face_count() > 0);
+
+            let mut edges = HashMap::new();
+            let mut signed_volume = 0.0;
+            for &[a, b, c] in mesh.faces() {
+                let [a, b, c] = [a, b, c].map(|idx| mesh.vertices()[idx as usize]);
+                assert!(
+                    [a, b, c]
+                        .iter()
+                        .all(|point| point.iter().all(|value| value.is_finite()))
+                );
+                assert!((b - a).cross(&(c - a)).norm_squared() > 1e-10);
+                signed_volume += a.dot(&b.cross(&c)) / 6.0;
+            }
+            assert!(signed_volume > 0.0);
+            for &[a, b, c] in mesh.faces() {
+                for (from, to) in [(a, b), (b, c), (c, a)] {
+                    let key = (from.min(to), from.max(to));
+                    let entry = edges.entry(key).or_insert((0, 0));
+                    entry.0 += 1;
+                    entry.1 += if from < to { 1 } else { -1 };
+                }
+            }
+            assert!(
+                edges
+                    .values()
+                    .all(|&(count, orientation)| count == 2 && orientation == 0)
+            );
+        }
+    }
+}
