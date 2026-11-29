@@ -4,7 +4,8 @@ use common::units::Milimeter;
 use const_format::concatcp;
 use egui::{Button, ComboBox, Context, DragValue, Ui, Widget};
 use egui_phosphor::regular::{LINE_SEGMENT, SELECTION_INVERSE, SPARKLE, TRASH};
-use slicer::geometry::mesh::MeshBuilder;
+use nalgebra::Vector3;
+use slicer::geometry::{Hit, mesh::MeshBuilder};
 use tools::supports::{
     auto::{MeshObstacle, SupportPath, route_support},
     mesh::{SupportPreset, build_support_path},
@@ -14,7 +15,7 @@ use crate::{
     core::{
         App,
         history::{Action, ModelAction, SupportChange},
-        project::SupportConfig,
+        project::{SupportConfig, model::Model},
     },
     interface::{
         components::{BeingEditedExt, grid},
@@ -356,13 +357,16 @@ fn clear_supports(app: &mut App, index: usize) {
 pub fn manual_support_placement(app: &mut App, clicked: bool) {
     let workspace = &app.state.workspace;
     if workspace.is_moving {
+        app.state.support_preview = None;
         return;
     }
-    if clicked && app.state.hovered_geometry.is_some_and(|hit| hit.support) {
+    if app.state.hovered_geometry.is_some_and(|hit| hit.support) {
+        app.state.support_preview = None;
         return;
     }
 
     let Some((pos, dir)) = app.hovered_ray() else {
+        app.state.support_preview = None;
         return;
     };
 
@@ -375,6 +379,10 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
         app.state.support_preview = None;
         return;
     }
+    let Some((index, intersection)) = nearest_visible_model(&app.project.models, pos, dir) else {
+        app.state.support_preview = None;
+        return;
+    };
     let obstacles: Vec<_> = app
         .project
         .models
@@ -399,84 +407,71 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
         .collect();
 
     let mut builder = MeshBuilder::new();
-    let mut before = Vec::new();
+    let mut before = None;
     let mut attempted = false;
-    for model in app.project.models.iter_mut() {
-        if model.hidden {
-            continue;
-        }
-        let Some(bvh) = model.bvh.as_ref() else {
-            continue;
-        };
-
-        let Some(intersection) = bvh.intersect_ray(&model.mesh, pos, dir) else {
-            continue;
-        };
-
+    let model = &mut app.project.models[index];
+    if let Some(bvh) = model.bvh.as_ref() {
         let config = &app.project.support_config.preset;
         let tip_r = config.tip_radius.get::<Milimeter>();
 
         let normal = (model.mesh).transform_normal(&model.mesh.normal(intersection.face));
-        if normal.z > 0.0 {
-            continue;
-        }
-        attempted = true;
+        if normal.z <= 0.0 {
+            attempted = true;
+            let intersection = model.mesh.transform(&intersection.position);
+            let start = intersection + normal * config.tip_length.get::<Milimeter>();
 
-        let intersection = model.mesh.transform(&intersection.position);
-        let start = intersection + normal * config.tip_length.get::<Milimeter>();
+            let radius = (config.radius + config.margin).get::<Milimeter>();
+            let bed_size = app
+                .project
+                .slice_config
+                .platform_size
+                .map(|v| v.get::<Milimeter>());
+            let foot_height = app.project.support_config.raft_height.get::<Milimeter>();
+            let other_models = obstacles
+                .iter()
+                .filter(|(id, _)| *id != model.id)
+                .map(|(_, obstacle)| MeshObstacle {
+                    mesh: obstacle.mesh.clone(),
+                    bvh: obstacle.bvh.clone(),
+                })
+                .collect::<Vec<_>>();
+            if let Some(middle) = route_support(
+                &model.mesh,
+                bvh,
+                &other_models,
+                &support_paths,
+                radius,
+                intersection,
+                start,
+                bed_size,
+                foot_height,
+                app.project.support_config.raft_offset.get::<Milimeter>(),
+            ) {
+                let r = config.radius.get::<Milimeter>();
+                let path = [intersection, start, middle];
+                build_support_path(
+                    &mut builder,
+                    path,
+                    r,
+                    tip_r,
+                    app.project.support_config.mesh_resolution,
+                    foot_height,
+                );
 
-        let radius = (config.radius + config.margin).get::<Milimeter>();
-        let bed_size = app
-            .project
-            .slice_config
-            .platform_size
-            .map(|v| v.get::<Milimeter>());
-        let foot_height = app.project.support_config.raft_height.get::<Milimeter>();
-        let other_models = obstacles
-            .iter()
-            .filter(|(id, _)| *id != model.id)
-            .map(|(_, obstacle)| MeshObstacle {
-                mesh: obstacle.mesh.clone(),
-                bvh: obstacle.bvh.clone(),
-            })
-            .collect::<Vec<_>>();
-        if let Some(middle) = route_support(
-            &model.mesh,
-            bvh,
-            &other_models,
-            &support_paths,
-            radius,
-            intersection,
-            start,
-            bed_size,
-            foot_height,
-            app.project.support_config.raft_offset.get::<Milimeter>(),
-        ) {
-            let r = config.radius.get::<Milimeter>();
-            let path = [intersection, start, middle];
-            build_support_path(
-                &mut builder,
-                path,
-                r,
-                tip_r,
-                app.project.support_config.mesh_resolution,
-                app.project.support_config.raft_height.get::<Milimeter>(),
-            );
-
-            if clicked {
-                let support = [intersection, start, middle];
-                let paths = model.supports.snapshot_paths();
-                before.push((model.id, paths.0, paths.1));
-                model.supports.add_manual(config, support);
+                if clicked {
+                    let paths = model.supports.snapshot_paths();
+                    before = Some((model.id, paths.0, paths.1));
+                    model.supports.add_manual(config, path);
+                }
             }
         }
     }
 
     app.state.support_preview = (!builder.is_empty()).then(|| builder.build());
-    if !before.is_empty() {
+    if let Some(before) = before {
         app.history.track(Action::Supports {
             kind: SupportChange::Placed,
-            models: before,
+            models: vec![before],
         });
     } else if clicked && attempted {
         app.popup.open(Popup::simple(
@@ -485,6 +480,25 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
             "No clear route from this contact to the build plate was found. Try another contact or change the model orientation.",
         ));
     }
+}
+
+fn nearest_visible_model(
+    models: &[Model],
+    origin: Vector3<f32>,
+    direction: Vector3<f32>,
+) -> Option<(usize, Hit)> {
+    models
+        .iter()
+        .enumerate()
+        .filter(|(_, model)| !model.hidden)
+        .filter_map(|(index, model)| {
+            model
+                .bvh
+                .as_ref()?
+                .intersect_ray(&model.mesh, origin, direction)
+                .map(|hit| (index, hit))
+        })
+        .min_by(|a, b| a.1.t.total_cmp(&b.1.t))
 }
 
 fn prepare(app: &mut App, ui: &mut Ui) {
@@ -509,3 +523,49 @@ fn prepare(app: &mut App, ui: &mut Ui) {
 
 // NO DRUGS
 // remember that.
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use common::progress::Progress;
+    use nalgebra::Vector3;
+    use slicer::geometry::{mesh::Mesh, partitioning::Bvh};
+
+    use super::nearest_visible_model;
+    use crate::core::project::model::Model;
+
+    #[test]
+    fn manual_target_is_nearest_visible_model_regardless_of_project_order() {
+        let model_at = |z| {
+            let mesh = Mesh::new(
+                vec![
+                    Vector3::new(-1.0, -1.0, z),
+                    Vector3::new(1.0, -1.0, z),
+                    Vector3::new(0.0, 1.0, z),
+                ],
+                vec![[0, 1, 2]],
+            );
+            let mut model = Model::from_mesh(mesh);
+            model.bvh = Some(Arc::new(Bvh::build(model.mesh.inner(), Progress::new())));
+            model
+        };
+        let origin = Vector3::new(0.0, 0.0, 10.0);
+        let direction = -Vector3::z();
+        let mut models = vec![model_at(3.0), model_at(6.0)];
+        assert_eq!(
+            nearest_visible_model(&models, origin, direction).unwrap().0,
+            1
+        );
+        models.swap(0, 1);
+        assert_eq!(
+            nearest_visible_model(&models, origin, direction).unwrap().0,
+            0
+        );
+        models[0].hidden = true;
+        assert_eq!(
+            nearest_visible_model(&models, origin, direction).unwrap().0,
+            1
+        );
+    }
+}
