@@ -173,12 +173,45 @@ mod tests {
     use common::{slice::SliceConfig, units::Milimeters};
     use nalgebra::{Vector2, Vector3};
     use slicer::{
-        geometry::{bounds::Bounds3D, mesh::MeshBuilder},
+        geometry::{
+            bounds::Bounds3D,
+            mesh::{Mesh, MeshBuilder},
+        },
         slicer::{Slicer, SlicerModel},
     };
 
     use super::{build_raft, build_supports};
     use crate::supports::{Support, SupportId};
+
+    fn assert_closed_outward_raft(mesh: &Mesh, faces: &[[u32; 3]]) {
+        assert!(!faces.is_empty());
+        let mut edges = HashMap::new();
+        let mut signed_volume = 0.0;
+        for &[a, b, c] in faces {
+            let [a, b, c] = [a, b, c].map(|idx| mesh.vertices()[idx as usize]);
+            assert!(
+                [a, b, c]
+                    .iter()
+                    .all(|point| point.iter().all(|value| value.is_finite()))
+            );
+            assert!((b - a).cross(&(c - a)).norm_squared() > 1e-10);
+            signed_volume += a.dot(&b.cross(&c)) / 6.0;
+        }
+        assert!(signed_volume > 0.0);
+        for &[a, b, c] in faces {
+            for (from, to) in [(a, b), (b, c), (c, a)] {
+                let key = (from.min(to), from.max(to));
+                let entry = edges.entry(key).or_insert((0, 0));
+                entry.0 += 1;
+                entry.1 += if from < to { 1 } else { -1 };
+            }
+        }
+        assert!(
+            edges
+                .values()
+                .all(|&(count, orientation)| count == 2 && orientation == 0)
+        );
+    }
 
     #[test]
     fn supports_and_raft_appear_without_raster_defects() {
@@ -248,34 +281,35 @@ mod tests {
             let mut builder = MeshBuilder::new();
             build_raft(0.5, 1.0, &points, &mut builder);
             let mesh = builder.build();
-            assert!(mesh.face_count() > 0);
+            assert_closed_outward_raft(&mesh, mesh.faces());
+        }
+    }
 
-            let mut edges = HashMap::new();
-            let mut signed_volume = 0.0;
-            for &[a, b, c] in mesh.faces() {
-                let [a, b, c] = [a, b, c].map(|idx| mesh.vertices()[idx as usize]);
-                assert!(
-                    [a, b, c]
-                        .iter()
-                        .all(|point| point.iter().all(|value| value.is_finite()))
-                );
-                assert!((b - a).cross(&(c - a)).norm_squared() > 1e-10);
-                signed_volume += a.dot(&b.cross(&c)) / 6.0;
-            }
-            assert!(signed_volume > 0.0);
-            for &[a, b, c] in mesh.faces() {
-                for (from, to) in [(a, b), (b, c), (c, a)] {
-                    let key = (from.min(to), from.max(to));
-                    let entry = edges.entry(key).or_insert((0, 0));
-                    entry.0 += 1;
-                    entry.1 += if from < to { 1 } else { -1 };
+    #[test]
+    fn generated_foot_rings_make_closed_rafts_inside_the_plate() {
+        let support_at = |x, y| Support {
+            id: SupportId::new(),
+            points: [
+                Vector3::new(x, y, 5.0),
+                Vector3::new(x, y, 4.0),
+                Vector3::new(x, y, 2.0),
+            ],
+            tip_radius: 0.2,
+            radius: 0.5,
+        };
+        let supports = [support_at(7.4, 0.0), support_at(-7.4, 1.0)];
+        for count in [1, 2] {
+            let (mesh, map) = build_supports(supports[..count].iter(), 12, 0.5, 1.0).unwrap();
+            let raft_start = map.values().map(|range| range.end).max().unwrap() as usize;
+            let raft_faces = &mesh.faces()[raft_start..];
+            assert_closed_outward_raft(&mesh, raft_faces);
+            for face in raft_faces {
+                for &index in face {
+                    let vertex = mesh.vertices()[index as usize];
+                    assert!(vertex.x.abs() <= 10.0 && vertex.y.abs() <= 10.0);
+                    assert!((0.0..=1.0).contains(&vertex.z));
                 }
             }
-            assert!(
-                edges
-                    .values()
-                    .all(|&(count, orientation)| count == 2 && orientation == 0)
-            );
         }
     }
 }
