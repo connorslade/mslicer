@@ -90,9 +90,12 @@ impl App {
                 exposure,
             });
 
-            if let (Some(mut mesh), Some(preview)) = supports {
+            let (support_mesh, support_preview) = supports;
+            if let Some(preview) = support_preview {
                 preview_models.push(preview);
+            }
 
+            if let Some(mut mesh) = support_mesh {
                 transform_mesh(&mut mesh, mm_to_px, offset);
                 triangles += mesh.face_count() as u64;
                 let bounds = Bounds3D::from_mesh(&mesh);

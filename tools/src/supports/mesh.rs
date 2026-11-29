@@ -170,10 +170,47 @@ impl Default for SupportPreset {
 mod tests {
     use std::collections::HashMap;
 
-    use nalgebra::Vector2;
-    use slicer::geometry::mesh::MeshBuilder;
+    use common::{slice::SliceConfig, units::Milimeters};
+    use nalgebra::{Vector2, Vector3};
+    use slicer::{
+        geometry::{bounds::Bounds3D, mesh::MeshBuilder},
+        slicer::{Slicer, SlicerModel},
+    };
 
-    use super::build_raft;
+    use super::{build_raft, build_supports};
+    use crate::supports::{Support, SupportId};
+
+    #[test]
+    fn support_and_raft_appear_in_raster_and_vector_layers() {
+        let support = Support {
+            id: SupportId::new(),
+            points: [
+                Vector3::new(16.0, 16.0, 4.0),
+                Vector3::new(16.0, 16.0, 3.0),
+                Vector3::new(16.0, 16.0, 2.0),
+            ],
+            tip_radius: 0.4,
+            radius: 0.8,
+        };
+        let (mesh, _) = build_supports([&support].into_iter(), 12, 0.5, 1.0).unwrap();
+        let mut config = SliceConfig::default();
+        config.platform_resolution = Vector2::new(32, 32);
+        config.platform_size = Vector3::new(32.0, 32.0, 10.0).map(Milimeters::new);
+        config.slice_height = Milimeters::new(0.5);
+        let slicer_model = || SlicerModel {
+            bounds: Bounds3D::from_mesh(&mesh),
+            mesh: mesh.clone(),
+            exposure: 255,
+        };
+
+        let raster = Slicer::new(config.clone(), vec![slicer_model()]).slice_raster();
+        assert!(raster[1].area > 0, "raft absent from raster layer");
+        assert!(raster[5].area > 0, "post absent from raster layer");
+
+        let vector = Slicer::new(config, vec![slicer_model()]).slice_vector();
+        assert!(!vector[1].is_empty(), "raft absent from vector layer");
+        assert!(!vector[5].is_empty(), "post absent from vector layer");
+    }
 
     #[test]
     fn raft_shell_is_closed_for_single_overlapping_and_sharp_footprints() {
