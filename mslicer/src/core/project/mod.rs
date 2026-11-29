@@ -30,7 +30,7 @@ pub struct Project {
     pub collections: Vec<Collection>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct SupportConfig {
     pub auto_placement: PlacementConfig,
     pub preset: SupportPreset,

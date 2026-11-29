@@ -166,7 +166,8 @@ pub fn model_properties(
 
         if shortcut(
             kb,
-            ui.button(concatcp!(COPY, " Duplicate")),
+            ui.button(concatcp!(COPY, " Duplicate"))
+                .on_hover_text("Copy this model and its supports"),
             Keybind::Duplicate,
         ) {
             *action = UiAction::Duplicate(i);

@@ -24,7 +24,7 @@ use crate::{
         App,
         config::ui::B_PER_MIB,
         project::{
-            Collection, CollectionId, Project,
+            Collection, CollectionId, Project, SupportConfig,
             model::{Model, ModelId},
         },
         selected::SelectedSupports,
@@ -57,6 +57,7 @@ pub enum Action {
         action: ModelAction,
     },
     SliceConfig(SliceConfigAction),
+    SupportConfig(SupportConfig),
     Supports {
         kind: SupportChange,
         models: SupportSnapshots,
@@ -223,6 +224,7 @@ impl Action {
         match self {
             Self::Model { action, .. } => action.description(),
             Self::SliceConfig(action) => action.description(),
+            Self::SupportConfig(_) => ActionDescription::new("Changed Support Settings"),
             Self::Supports { kind, .. } => ActionDescription::new(match kind {
                 SupportChange::Generated => "Generated Supports",
                 SupportChange::Placed => "Placed Support",
@@ -267,6 +269,11 @@ impl Action {
                 Some(Self::CollectionAdded { id })
             }
             Self::SliceConfig(action) => action.undo(app).map(Action::SliceConfig),
+            Self::SupportConfig(config) => {
+                let previous = mem::replace(&mut app.project.support_config, config);
+                app.project.update();
+                Some(Self::SupportConfig(previous))
+            }
             Self::Supports { kind, models } => {
                 let redo =
                     swap_supports(&mut app.project, &mut app.state.selected_supports, models);

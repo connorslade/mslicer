@@ -14,8 +14,9 @@ use crate::{
     core::{
         App,
         history::{Action, SupportChange},
+        project::SupportConfig,
     },
-    interface::components::grid,
+    interface::components::{BeingEditedExt, grid},
     task::{BuildAccelerationStructures, GenerateSupports},
 };
 
@@ -104,6 +105,8 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         ui.add_space(8.0);
     }
 
+    let before_settings = app.project.support_config.clone();
+    let mut editing_settings = false;
     ui.collapsing("Support", |ui| {
         ui.label("Preset");
         ui.horizontal(|ui| {
@@ -122,17 +125,20 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                         &mut app.project.support_config.preset,
                         SupportPreset::LIGHT,
                         "Light",
-                    );
+                    )
+                    .being_edited(&mut editing_settings);
                     ui.selectable_value(
                         &mut app.project.support_config.preset,
                         SupportPreset::MDEIUM,
                         "Medium",
-                    );
+                    )
+                    .being_edited(&mut editing_settings);
                     ui.selectable_value(
                         &mut app.project.support_config.preset,
                         SupportPreset::HEAVY,
                         "Heavy",
-                    );
+                    )
+                    .being_edited(&mut editing_settings);
                 });
             ui.take_available_width();
         });
@@ -144,14 +150,16 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         grid("auto_placement").show(ui, |ui| {
             ui.label("Default Lift");
             (app.project.support_config.default_lift)
-                .with::<Milimeter, _>(|x| DragValue::new(x).suffix(" mm").ui(ui));
+                .with::<Milimeter, _>(|x| DragValue::new(x).suffix(" mm").ui(ui))
+                .being_edited(&mut editing_settings);
             ui.end_row();
 
             ui.label("Max Angle");
             DragValue::new(&mut config.max_angle)
                 .range(0.0..=90.0)
                 .speed(0.1)
-                .ui(ui);
+                .ui(ui)
+                .being_edited(&mut editing_settings);
             ui.end_row();
 
             ui.label("Face Support Spacing");
@@ -159,26 +167,30 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                 .range(0.1..=f32::MAX)
                 .suffix(" mm")
                 .speed(0.01)
-                .ui(ui);
+                .ui(ui)
+                .being_edited(&mut editing_settings);
             ui.end_row();
 
             ui.label("Edge Angle Delta");
             DragValue::new(&mut config.edge_angle_delta)
                 .range(0.0..=std::f32::consts::PI)
-                .ui(ui);
+                .ui(ui)
+                .being_edited(&mut editing_settings);
             ui.end_row();
 
             ui.label("Edge Support Spacing");
             DragValue::new(&mut config.edge_support_spacing)
                 .range(0.1..=f32::MAX)
-                .ui(ui);
+                .ui(ui)
+                .being_edited(&mut editing_settings);
             ui.end_row();
 
             ui.label("Minimum Support Spacing");
             ui.horizontal(|ui| {
                 DragValue::new(&mut config.min_spacing)
                     .range(0.0..=f32::MAX)
-                    .ui(ui);
+                    .ui(ui)
+                    .being_edited(&mut editing_settings);
                 ui.take_available_width();
             });
             ui.end_row();
@@ -190,7 +202,8 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
             ui.label("Resolution");
             DragValue::new(&mut app.project.support_config.mesh_resolution)
                 .range(4..=128)
-                .ui(ui);
+                .ui(ui)
+                .being_edited(&mut editing_settings);
             ui.end_row();
         });
     });
@@ -205,7 +218,8 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                     .range(0.0..=f32::MAX)
                     .suffix(" mm")
                     .speed(0.1)
-                    .ui(ui);
+                    .ui(ui)
+                    .being_edited(&mut editing_settings);
             });
             ui.end_row();
 
@@ -216,7 +230,8 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                         .range(0.0..=f32::MAX)
                         .suffix(" mm")
                         .speed(0.1)
-                        .ui(ui);
+                        .ui(ui)
+                        .being_edited(&mut editing_settings);
                 });
                 ui.take_available_width();
             });
@@ -224,10 +239,29 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         });
     });
 
+    track_settings_edit(ui, app, before_settings, editing_settings);
+
     ui.add_space(4.0);
     ui.separator();
     ui.add_space(4.0);
     ui.label(IN_DEV_WARNING);
+}
+
+fn track_settings_edit(ui: &mut Ui, app: &mut App, before: SupportConfig, editing: bool) {
+    let id = ui.make_persistent_id("support_settings_edit");
+    let was_editing = ui.data_mut(|data| data.get_temp::<bool>(id).unwrap_or(false));
+    let snapshot_id = id.with("before");
+    if editing && !was_editing {
+        ui.data_mut(|data| data.insert_temp(snapshot_id, before));
+    } else if !editing && was_editing {
+        if let Some(previous) = ui.data_mut(|data| data.get_temp::<SupportConfig>(snapshot_id))
+            && previous != app.project.support_config
+        {
+            app.history.track(Action::SupportConfig(previous));
+        }
+        ui.data_mut(|data| data.remove::<SupportConfig>(snapshot_id));
+    }
+    ui.data_mut(|data| data.insert_temp(id, editing));
 }
 
 fn generate_support(app: &mut App, model: usize) {

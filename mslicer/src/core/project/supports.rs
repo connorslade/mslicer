@@ -23,6 +23,14 @@ pub struct Supports {
 }
 
 impl Supports {
+    pub fn duplicate_with_new_ids(&self) -> Self {
+        let mut copy = self.snapshot_for_save();
+        for support in copy.auto.iter_mut().chain(copy.manual.iter_mut()) {
+            support.id = SupportId::new();
+        }
+        copy
+    }
+
     pub fn snapshot_for_save(&self) -> Self {
         Self {
             auto: self.auto.clone(),
@@ -201,6 +209,34 @@ mod tests {
     use tools::supports::mesh::SupportPreset;
 
     use super::Supports;
+    use crate::core::project::model::Model;
+
+    #[test]
+    fn duplicating_model_copies_support_paths_with_new_ids() {
+        let mut original = Model::from_mesh(Mesh::new(Vec::new(), Vec::new()));
+        original.supports.set_resolution(12);
+        original.supports.set_raft(1.5, 0.5);
+        original.supports.add_manual(
+            &SupportPreset::LIGHT,
+            [
+                Vector3::new(1.0, 2.0, 5.0),
+                Vector3::new(1.0, 2.0, 3.0),
+                Vector3::new(1.0, 2.0, 1.0),
+            ],
+        );
+
+        let duplicate = original.duplicate_with_supports();
+        let source = original.supports.manual().next().unwrap();
+        let copied = duplicate.supports.manual().next().unwrap();
+        assert_ne!(duplicate.id, original.id);
+        assert_ne!(copied.id, source.id);
+        assert_eq!(copied.points, source.points);
+        assert_eq!(copied.radius, source.radius);
+        assert_eq!(copied.tip_radius, source.tip_radius);
+
+        original.supports.clear();
+        assert_eq!(duplicate.supports.manual().count(), 1);
+    }
 
     #[test]
     fn support_contact_follows_model_without_moving_the_raft_off_the_bed() {

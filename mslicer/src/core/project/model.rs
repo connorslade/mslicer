@@ -69,6 +69,12 @@ pub enum MeshUnit {
 }
 
 impl Model {
+    pub fn duplicate_with_supports(&self) -> Self {
+        let mut copy = self.clone();
+        copy.supports = self.supports.duplicate_with_new_ids();
+        copy
+    }
+
     pub fn from_mesh(mesh: Mesh) -> Self {
         let mut supports = Supports::default();
         supports.set_transform(&mesh);

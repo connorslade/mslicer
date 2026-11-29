@@ -65,7 +65,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
                 app.history.track(Action::ModelRemoved { index: i, model });
             }
             UiAction::Duplicate(i) => {
-                let model = app.project.models[i].clone();
+                let model = app.project.models[i].duplicate_with_supports();
                 app.history.track(Action::ModelAdded { id: model.id });
                 app.project.models.push(model);
             }
@@ -222,12 +222,13 @@ fn selection_properties(app: &mut App, ui: &mut Ui) {
 
         if shortcut(
             kb,
-            ui.button(concatcp!(COPY, " Duplicate")),
+            ui.button(concatcp!(COPY, " Duplicate"))
+                .on_hover_text("Copy selected models and their supports"),
             Keybind::Duplicate,
         ) {
             for id in app.state.selected.selected_models() {
                 if let Some(model) = app.project.models.iter().find(|x| x.id == id) {
-                    let new = model.clone();
+                    let new = model.duplicate_with_supports();
                     app.history.track(Action::ModelAdded { id: new.id });
                     app.project.models.push(new);
                 }
