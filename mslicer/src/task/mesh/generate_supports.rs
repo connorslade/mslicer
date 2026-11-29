@@ -3,7 +3,8 @@ use common::{progress::Progress, units::Milimeters};
 use nalgebra::{Matrix4, Vector3};
 use slicer::geometry::mesh::MeshId;
 use tools::supports::{
-    auto::{AutoPlacement, MeshObstacle, PlacementConfig},
+    Support,
+    auto::{AutoPlacement, MeshObstacle, PlacementConfig, SupportPath},
     mesh::SupportPreset,
 };
 
@@ -23,6 +24,7 @@ pub struct GenerateSupports {
     platform: Vector3<Milimeters>,
     foot_height: f32,
     obstacle_sources: Vec<(ModelId, MeshId, Matrix4<f32>)>,
+    support_sources: Vec<(ModelId, Support)>,
 
     progress: Progress,
     handle: TaskThread<RoutedSupports>,
@@ -34,12 +36,26 @@ impl GenerateSupports {
         placement: PlacementConfig,
         support: SupportPreset,
         foot_height: f32,
-        model: &Model,
-        obstacles: Vec<(ModelId, MeshObstacle)>,
+        models: &[Model],
+        model_id: ModelId,
     ) -> Option<Self> {
+        let model = models.iter().find(|model| model.id == model_id)?;
         let progress = Progress::new();
         let generator =
             AutoPlacement::new(placement.clone(), support.clone(), platform, foot_height);
+        let obstacles = models
+            .iter()
+            .filter(|other| other.id != model_id && !other.hidden)
+            .map(|other| {
+                Some((
+                    other.id,
+                    MeshObstacle {
+                        mesh: other.mesh.clone(),
+                        bvh: other.bvh.as_ref()?.clone(),
+                    },
+                ))
+            })
+            .collect::<Option<Vec<_>>>()?;
         let obstacle_sources = obstacles
             .iter()
             .map(|(id, obstacle)| {
@@ -53,6 +69,11 @@ impl GenerateSupports {
         let obstacles = obstacles
             .into_iter()
             .map(|(_, obstacle)| obstacle)
+            .collect::<Vec<_>>();
+        let support_sources = support_sources(models, model_id);
+        let existing_supports = support_sources
+            .iter()
+            .map(|(_, support)| SupportPath::from(support))
             .collect::<Vec<_>>();
 
         if let Some(half_ege) = model.half_edge.clone()
@@ -68,9 +89,17 @@ impl GenerateSupports {
                 platform,
                 foot_height,
                 obstacle_sources,
+                support_sources,
 
                 handle: TaskThread::spawn(clone!([progress], move || {
-                    generator.generate_supports(&mesh, &half_ege, &bvh, &obstacles, &progress)
+                    generator.generate_supports(
+                        &mesh,
+                        &half_ege,
+                        &bvh,
+                        &obstacles,
+                        &existing_supports,
+                        &progress,
+                    )
                 })),
                 progress,
             });
@@ -102,8 +131,11 @@ impl Task for GenerateSupports {
                         )
                     })
                     .eq(self.obstacle_sources.iter().copied());
+                let supports_match =
+                    support_sources(&app.project.models, self.model) == self.support_sources;
                 if settings_match
                     && obstacles_match
+                    && supports_match
                     && let Some(model) = app.project.model(self.model)
                 {
                     if model.mesh.mesh_id() == self.mesh_id
@@ -125,4 +157,28 @@ impl Task for GenerateSupports {
             progress: self.progress.progress(),
         })
     }
+}
+
+fn support_sources(models: &[Model], target: ModelId) -> Vec<(ModelId, Support)> {
+    let mut sources = Vec::new();
+    for model in models {
+        if model.id == target {
+            sources.extend(
+                model
+                    .supports
+                    .manual()
+                    .cloned()
+                    .map(|support| (model.id, support)),
+            );
+        } else if !model.hidden {
+            sources.extend(
+                model
+                    .supports
+                    .all()
+                    .cloned()
+                    .map(|support| (model.id, support)),
+            );
+        }
+    }
+    sources
 }

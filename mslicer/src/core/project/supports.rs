@@ -57,6 +57,14 @@ impl Supports {
             .find(|s| s.id == id)
     }
 
+    pub fn manual(&self) -> impl Iterator<Item = &Support> {
+        self.manual.iter()
+    }
+
+    pub fn all(&self) -> impl Iterator<Item = &Support> {
+        self.auto.iter().chain(self.manual.iter())
+    }
+
     pub fn replace_auto(&mut self, config: &SupportPreset, supports: Vec<[Vector3<f32>; 3]>) {
         self.invalidate_cache();
         self.auto = supports

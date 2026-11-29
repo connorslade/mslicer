@@ -6,7 +6,7 @@ use egui::{Button, ComboBox, Context, DragValue, Ui, Widget};
 use egui_phosphor::regular::{LINE_SEGMENT, SELECTION_INVERSE, SPARKLE, TRASH};
 use slicer::geometry::mesh::MeshBuilder;
 use tools::supports::{
-    auto::{MeshObstacle, route_support},
+    auto::{MeshObstacle, SupportPath, route_support},
     mesh::{SupportPreset, build_support_path},
 };
 
@@ -227,22 +227,6 @@ fn generate_support(app: &mut App, model: usize) {
     let default_lift = app.project.support_config.default_lift.get::<Milimeter>();
 
     let target_id = app.project.models[model].id;
-    let obstacles = app
-        .project
-        .models
-        .iter()
-        .filter(|other| other.id != target_id && !other.hidden)
-        .map(|other| {
-            (
-                other.id,
-                MeshObstacle {
-                    mesh: other.mesh.clone(),
-                    bvh: other.bvh.as_ref().unwrap().clone(),
-                },
-            )
-        })
-        .collect();
-
     let model = &mut app.project.models[model];
     let pos = model.mesh.position();
     model.set_position(
@@ -255,9 +239,14 @@ fn generate_support(app: &mut App, model: usize) {
     let platform = app.project.slice_config.platform_size.map(|x| x.convert());
 
     let foot_height = app.project.support_config.raft_height.get::<Milimeter>();
-    if let Some(task) =
-        GenerateSupports::new(platform, placement, support, foot_height, model, obstacles)
-    {
+    if let Some(task) = GenerateSupports::new(
+        platform,
+        placement,
+        support,
+        foot_height,
+        &app.project.models,
+        target_id,
+    ) {
         app.tasks.add(task);
     }
 }
@@ -295,6 +284,13 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
                 },
             )
         })
+        .collect();
+    let support_paths: Vec<_> = app
+        .project
+        .models
+        .iter()
+        .filter(|model| !model.hidden)
+        .flat_map(|model| model.supports.all().map(SupportPath::from))
         .collect();
 
     let mut builder = MeshBuilder::new();
@@ -340,7 +336,9 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
             &model.mesh,
             bvh,
             &other_models,
+            &support_paths,
             radius,
+            intersection,
             start,
             bed_size,
             foot_height,

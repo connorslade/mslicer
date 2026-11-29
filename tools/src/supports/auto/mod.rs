@@ -11,7 +11,7 @@ use slicer::geometry::{
 };
 use tracing::info;
 
-use crate::supports::mesh::SupportPreset;
+use crate::supports::{Support, mesh::SupportPreset};
 
 pub mod detect;
 pub mod quazirandom;
@@ -19,6 +19,21 @@ pub mod quazirandom;
 pub struct MeshObstacle {
     pub mesh: Mesh,
     pub bvh: Arc<Bvh>,
+}
+
+#[derive(Clone)]
+pub struct SupportPath {
+    pub points: [Vector3<f32>; 3],
+    pub radius: f32,
+}
+
+impl From<&Support> for SupportPath {
+    fn from(support: &Support) -> Self {
+        Self {
+            points: support.points,
+            radius: support.radius,
+        }
+    }
 }
 
 pub struct AutoPlacement {
@@ -60,6 +75,7 @@ impl AutoPlacement {
         half_edge: &HalfEdgeMesh,
         bvh: &Bvh,
         obstacles: &[MeshObstacle],
+        existing_supports: &[SupportPath],
         progress: &Progress,
     ) -> Vec<[Vector3<f32>; 3]> {
         let overhanging_faces = self.overhanging_faces(mesh);
@@ -93,23 +109,33 @@ impl AutoPlacement {
         info!("Placed {} candidate supports", overhangs.len());
 
         progress.set_total(overhangs.len() as u64);
-        overhangs
-            .into_iter()
-            .filter_map(|x| {
-                let tip_start = x.point + x.normal * self.support.tip_length.get::<Milimeter>();
-                let mid = route_support(
-                    mesh,
-                    bvh,
-                    obstacles,
-                    radius,
-                    tip_start,
-                    bed_size,
-                    self.foot_height,
-                );
-                progress.add_complete(1);
-                mid.map(|mid| [x.point, tip_start, mid])
-            })
-            .collect()
+        let mut paths = existing_supports.to_vec();
+        let mut routed = Vec::new();
+        for candidate in overhangs {
+            let tip_start =
+                candidate.point + candidate.normal * self.support.tip_length.get::<Milimeter>();
+            let mid = route_support(
+                mesh,
+                bvh,
+                obstacles,
+                &paths,
+                radius,
+                candidate.point,
+                tip_start,
+                bed_size,
+                self.foot_height,
+            );
+            progress.add_complete(1);
+            if let Some(mid) = mid {
+                let points = [candidate.point, tip_start, mid];
+                paths.push(SupportPath {
+                    points,
+                    radius: self.support.radius.get::<Milimeter>(),
+                });
+                routed.push(points);
+            }
+        }
+        routed
     }
 }
 
@@ -119,12 +145,23 @@ pub fn route_support(
     mesh: &Mesh,
     bvh: &Bvh,
     obstacles: &[MeshObstacle],
+    support_paths: &[SupportPath],
     radius: f32,
+    contact: Vector3<f32>,
     position: Vector3<f32>,
     bed_size: Vector3<f32>,
     foot_height: f32,
 ) -> Option<Vector3<f32>> {
-    if !inside_build_volume(position, radius, bed_size, foot_height) {
+    if !inside_build_volume(contact, radius, bed_size, foot_height)
+        || !inside_build_volume(position, radius, bed_size, foot_height)
+        || intersects_other(
+            obstacles,
+            support_paths,
+            radius,
+            (contact, position),
+            foot_height,
+        )
+    {
         return None;
     }
     let mut point = position;
@@ -144,26 +181,42 @@ pub fn route_support(
             return None;
         }
 
-        if !intersects_any(mesh, bvh, obstacles, radius, (position, point))
-            && !intersects_any(
-                mesh,
-                bvh,
-                obstacles,
-                radius,
-                (point, point.xy().push(foot_height)),
-            )
-        {
+        if !intersects_any(
+            mesh,
+            bvh,
+            obstacles,
+            support_paths,
+            radius,
+            (position, point),
+            foot_height,
+        ) && !intersects_any(
+            mesh,
+            bvh,
+            obstacles,
+            support_paths,
+            radius,
+            (point, point.xy().push(foot_height)),
+            foot_height,
+        ) {
             while point.z > foot_height + radius + 1.0 {
                 let lowered = point.xy().push(point.z - 1.0);
-                if intersects_any(mesh, bvh, obstacles, radius, (position, lowered))
-                    || intersects_any(
-                        mesh,
-                        bvh,
-                        obstacles,
-                        radius,
-                        (lowered, lowered.xy().push(foot_height)),
-                    )
-                {
+                if intersects_any(
+                    mesh,
+                    bvh,
+                    obstacles,
+                    support_paths,
+                    radius,
+                    (position, lowered),
+                    foot_height,
+                ) || intersects_any(
+                    mesh,
+                    bvh,
+                    obstacles,
+                    support_paths,
+                    radius,
+                    (lowered, lowered.xy().push(foot_height)),
+                    foot_height,
+                ) {
                     break;
                 }
                 point = lowered;
@@ -180,13 +233,67 @@ fn intersects_any(
     mesh: &Mesh,
     bvh: &Bvh,
     obstacles: &[MeshObstacle],
+    support_paths: &[SupportPath],
     radius: f32,
     segment: (Vector3<f32>, Vector3<f32>),
+    foot_height: f32,
 ) -> bool {
     intersect_cylinder(mesh, bvh, radius, segment)
-        || obstacles
-            .iter()
-            .any(|obstacle| intersect_cylinder(&obstacle.mesh, &obstacle.bvh, radius, segment))
+        || intersects_other(obstacles, support_paths, radius, segment, foot_height)
+}
+
+fn intersects_other(
+    obstacles: &[MeshObstacle],
+    support_paths: &[SupportPath],
+    radius: f32,
+    segment: (Vector3<f32>, Vector3<f32>),
+    foot_height: f32,
+) -> bool {
+    obstacles
+        .iter()
+        .any(|obstacle| intersect_cylinder(&obstacle.mesh, &obstacle.bvh, radius, segment))
+        || support_paths.iter().any(|support| {
+            let [contact, tip, middle] = support.points;
+            let foot = middle.xy().push(foot_height);
+            let clearance_sq = (radius + support.radius).powi(2);
+            [(contact, tip), (tip, middle), (middle, foot)]
+                .iter()
+                .any(|&path_segment| segment_distance_squared(segment, path_segment) < clearance_sq)
+        })
+}
+
+fn segment_distance_squared(
+    (p0, p1): (Vector3<f32>, Vector3<f32>),
+    (q0, q1): (Vector3<f32>, Vector3<f32>),
+) -> f32 {
+    let u = p1 - p0;
+    let v = q1 - q0;
+    let w = p0 - q0;
+    let a = u.dot(&u);
+    let b = u.dot(&v);
+    let c = v.dot(&v);
+    let d = u.dot(&w);
+    let e = v.dot(&w);
+    let eps = 1e-8;
+
+    let (s, t) = if a <= eps && c <= eps {
+        (0.0, 0.0)
+    } else if a <= eps {
+        (0.0, (e / c).clamp(0.0, 1.0))
+    } else if c <= eps {
+        ((-d / a).clamp(0.0, 1.0), 0.0)
+    } else {
+        let determinant = a * c - b * b;
+        let mut s = if determinant > eps {
+            ((b * e - c * d) / determinant).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let t = ((b * s + e) / c).clamp(0.0, 1.0);
+        s = ((b * t - d) / a).clamp(0.0, 1.0);
+        (s, ((b * s + e) / c).clamp(0.0, 1.0))
+    };
+    (w + u * s - v * t).norm_squared()
 }
 
 fn inside_build_volume(
@@ -258,7 +365,7 @@ mod tests {
     use nalgebra::Vector3;
     use slicer::geometry::{mesh::Mesh, partitioning::Bvh};
 
-    use super::{MeshObstacle, intersects_any};
+    use super::{MeshObstacle, SupportPath, intersects_any};
 
     #[test]
     fn support_route_detects_another_model_across_its_centerline() {
@@ -275,7 +382,15 @@ mod tests {
         let obstacle_bvh = Arc::new(Bvh::build(obstacle.inner(), Progress::new()));
         let segment = (Vector3::new(-1.0, 0.0, 5.0), Vector3::new(1.0, 0.0, 5.0));
 
-        assert!(!intersects_any(&empty, &empty_bvh, &[], 0.1, segment));
+        assert!(!intersects_any(
+            &empty,
+            &empty_bvh,
+            &[],
+            &[],
+            0.1,
+            segment,
+            1.0
+        ));
         assert!(intersects_any(
             &empty,
             &empty_bvh,
@@ -283,8 +398,48 @@ mod tests {
                 mesh: obstacle,
                 bvh: obstacle_bvh,
             }],
+            &[],
             0.1,
             segment,
+            1.0,
+        ));
+    }
+
+    #[test]
+    fn route_checks_existing_support_stem_and_foot() {
+        let empty = Mesh::new(Vec::new(), Vec::new());
+        let bvh = Bvh::default();
+        let support = SupportPath {
+            points: [
+                Vector3::new(0.0, 0.0, 8.0),
+                Vector3::new(0.0, 0.0, 7.0),
+                Vector3::new(0.0, 0.0, 6.0),
+            ],
+            radius: 0.5,
+        };
+        let near_stem = (Vector3::new(-1.0, 0.0, 6.5), Vector3::new(1.0, 0.0, 6.5));
+        let near_foot = (Vector3::new(-1.0, 0.0, 2.0), Vector3::new(1.0, 0.0, 2.0));
+        let clear = (Vector3::new(2.0, 0.0, 2.0), Vector3::new(3.0, 0.0, 2.0));
+
+        for segment in [near_stem, near_foot] {
+            assert!(intersects_any(
+                &empty,
+                &bvh,
+                &[],
+                &[support.clone()],
+                0.5,
+                segment,
+                1.0
+            ));
+        }
+        assert!(!intersects_any(
+            &empty,
+            &bvh,
+            &[],
+            &[support],
+            0.5,
+            clear,
+            1.0
         ));
     }
 }
