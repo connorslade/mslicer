@@ -212,6 +212,57 @@ mod tests {
     use crate::core::project::model::Model;
 
     #[test]
+    fn face_map_tracks_supports_across_mesh_rebuilds() {
+        let mut supports = Supports::default();
+        supports.set_resolution(8);
+        supports.set_raft(1.0, 0.5);
+        for x in [0.0, 4.0] {
+            supports.add_manual(
+                &SupportPreset::LIGHT,
+                [
+                    Vector3::new(x, 0.0, 5.0),
+                    Vector3::new(x, 0.0, 3.0),
+                    Vector3::new(x, 0.0, 2.0),
+                ],
+            );
+        }
+        let ids = supports
+            .manual()
+            .map(|support| support.id)
+            .collect::<Vec<_>>();
+        let (face_count, first, second) = {
+            let (mesh, map) = supports.mesh().as_ref().unwrap();
+            (
+                mesh.face_count() as u32,
+                map.get(&ids[0]).unwrap().clone(),
+                map.get(&ids[1]).unwrap().clone(),
+            )
+        };
+        assert!(first.start < first.end);
+        assert_eq!(first.end, second.start);
+        assert!(
+            second.end < face_count,
+            "raft faces should remain unassigned"
+        );
+        for face in first {
+            assert_eq!(supports.support_for_face(face), Some(ids[0]));
+        }
+        for face in second {
+            assert_eq!(supports.support_for_face(face), Some(ids[1]));
+        }
+        assert_eq!(supports.support_for_face(face_count - 1), None);
+
+        supports.remove(ids[0]);
+        let raft_face = {
+            let (mesh, map) = supports.mesh().as_ref().unwrap();
+            assert!(!map.contains_key(&ids[0]));
+            assert!(map.contains_key(&ids[1]));
+            mesh.face_count() as u32 - 1
+        };
+        assert_eq!(supports.support_for_face(raft_face), None);
+    }
+
+    #[test]
     fn duplicating_model_copies_support_paths_with_new_ids() {
         let mut original = Model::from_mesh(Mesh::new(Vec::new(), Vec::new()));
         original.supports.set_resolution(12);
