@@ -21,9 +21,10 @@ pub struct AutoPlacement {
     pub support: SupportPreset,
 
     pub bed_size: Vector3<Milimeters>,
+    pub foot_height: f32,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct PlacementConfig {
     pub min_spacing: f32,
     pub max_angle: f32,
@@ -37,12 +38,14 @@ impl AutoPlacement {
         placement: PlacementConfig,
         support: SupportPreset,
         bed_size: Vector3<Milimeters>,
+        foot_height: f32,
     ) -> Self {
         Self {
             placement,
             support,
 
             bed_size,
+            foot_height,
         }
     }
 
@@ -53,39 +56,42 @@ impl AutoPlacement {
         bvh: &Bvh,
         progress: &Progress,
     ) -> Vec<[Vector3<f32>; 3]> {
-        let mut overhangs = Vec::new();
-        let min_dist = self.placement.min_spacing;
-
         let overhanging_faces = self.overhanging_faces(mesh);
-        let mut faces = self.place_face_supports(mesh, &overhanging_faces);
-        let mut edges = self.place_edge_supports(mesh, half_edge, &overhanging_faces);
-        for overhang in edges.iter() {
-            // i know its n²... shut up.
-            faces.retain(|x| (x.point - overhang.point).magnitude() > min_dist);
-        }
-
+        let faces = self.place_face_supports(mesh, &overhanging_faces);
+        let edges = self.place_edge_supports(mesh, half_edge, &overhanging_faces);
         let points = self.place_point_supports(mesh, half_edge);
-        for overhang in points.iter() {
-            faces.retain(|x| (x.point - overhang.point).magnitude() > min_dist);
-            edges.retain(|x| (x.point - overhang.point).magnitude() > min_dist);
+        let mut overhangs = Vec::new();
+        let radius = (self.support.radius + self.support.margin).get::<Milimeter>();
+        let bed_size = self.bed_size.map(|v| v.raw());
+        let min_dist_sq = self.placement.min_spacing.max(0.0).powi(2);
+        for mut candidates in [points, edges, faces] {
+            candidates.sort_by(|a, b| {
+                a.point
+                    .x
+                    .total_cmp(&b.point.x)
+                    .then(a.point.y.total_cmp(&b.point.y))
+                    .then(a.point.z.total_cmp(&b.point.z))
+            });
+            for candidate in candidates {
+                if !inside_build_volume(candidate.point, radius, bed_size, self.foot_height)
+                    || !candidate.normal.iter().all(|v| v.is_finite())
+                    || overhangs.iter().any(|kept: &detect::SupportPlacement| {
+                        (kept.point - candidate.point).norm_squared() < min_dist_sq
+                    })
+                {
+                    continue;
+                }
+                overhangs.push(candidate);
+            }
         }
-
-        info!(
-            "Placed {} supports. {{ point: {}, face: {}, edge: {} }}",
-            points.len() + faces.len() + edges.len(),
-            points.len(),
-            faces.len(),
-            edges.len()
-        );
-        overhangs.extend([points, faces, edges].into_iter().flatten());
+        info!("Placed {} candidate supports", overhangs.len());
 
         progress.set_total(overhangs.len() as u64);
-        let radius = (self.support.radius + self.support.margin).get::<Milimeter>();
         overhangs
             .into_iter()
             .filter_map(|x| {
                 let tip_start = x.point + x.normal * self.support.tip_length.get::<Milimeter>();
-                let mid = route_support(mesh, bvh, radius, tip_start);
+                let mid = route_support(mesh, bvh, radius, tip_start, bed_size, self.foot_height);
                 progress.add_complete(1);
                 mid.map(|mid| [x.point, tip_start, mid])
             })
@@ -94,13 +100,18 @@ impl AutoPlacement {
 }
 
 /// Returns the middle of the three points defining a support. The final point
-/// (that touches the build plate) is just this returned point projected down.
+/// (that touches the build plate or raft) is this point projected to `foot_height`.
 pub fn route_support(
     mesh: &Mesh,
     bvh: &Bvh,
     radius: f32,
     position: Vector3<f32>,
+    bed_size: Vector3<f32>,
+    foot_height: f32,
 ) -> Option<Vector3<f32>> {
+    if !inside_build_volume(position, radius, bed_size, foot_height) {
+        return None;
+    }
     let mut point = position;
     let mut momentum = Vector3::zeros();
     let beta = 0.9;
@@ -114,12 +125,26 @@ pub fn route_support(
         let direction = momentum.xy().push(momentum.z.min(0.0));
         let direction = direction.try_normalize(1e-6)?;
         point += direction * closest.t.min(1.0);
+        if !inside_build_volume(point, radius, bed_size, foot_height) {
+            return None;
+        }
 
         if !intersect_cylinder(mesh, bvh, radius, (position, point))
-            && !intersect_cylinder(mesh, bvh, radius, (point, point.xy().to_homogeneous()))
+            && !intersect_cylinder(mesh, bvh, radius, (point, point.xy().push(foot_height)))
         {
-            while point.z > 2.0 && !intersect_cylinder(mesh, bvh, radius, (position, point)) {
-                point.z -= 1.0
+            while point.z > foot_height + radius + 1.0 {
+                let lowered = point.xy().push(point.z - 1.0);
+                if intersect_cylinder(mesh, bvh, radius, (position, lowered))
+                    || intersect_cylinder(
+                        mesh,
+                        bvh,
+                        radius,
+                        (lowered, lowered.xy().push(foot_height)),
+                    )
+                {
+                    break;
+                }
+                point = lowered;
             }
 
             return Some(point);
@@ -127,6 +152,23 @@ pub fn route_support(
     }
 
     None
+}
+
+fn inside_build_volume(
+    point: Vector3<f32>,
+    radius: f32,
+    bed_size: Vector3<f32>,
+    foot_height: f32,
+) -> bool {
+    point.iter().all(|v| v.is_finite())
+        && radius.is_finite()
+        && radius > 0.0
+        && foot_height.is_finite()
+        && foot_height >= 0.0
+        && point.z > foot_height + radius
+        && point.z + radius <= bed_size.z
+        && point.x.abs() + radius <= bed_size.x / 2.0
+        && point.y.abs() + radius <= bed_size.y / 2.0
 }
 
 fn intersect_cylinder(

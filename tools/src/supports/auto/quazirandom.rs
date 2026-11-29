@@ -17,7 +17,7 @@ pub fn quazirandom_2d(i: usize) -> Vector2<f32> {
 pub fn quazirandom_rect_2d(size: Vector2<f32>, spacing: f32) -> impl Iterator<Item = Vector2<f32>> {
     let scale = size.x.max(size.y);
     let count = if spacing.is_finite() && spacing > 0.0 {
-        (scale / spacing).powi(2) as usize
+        ((scale / spacing).powi(2) as usize).max(1)
     } else {
         0
     };

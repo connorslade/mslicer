@@ -19,6 +19,9 @@ pub struct GenerateSupports {
     mesh_id: MeshId,
     transform: Matrix4<f32>,
     preset: SupportPreset,
+    placement: PlacementConfig,
+    platform: Vector3<Milimeters>,
+    foot_height: f32,
 
     progress: Progress,
     handle: TaskThread<RoutedSupports>,
@@ -29,10 +32,12 @@ impl GenerateSupports {
         platform: Vector3<Milimeters>,
         placement: PlacementConfig,
         support: SupportPreset,
+        foot_height: f32,
         model: &Model,
     ) -> Option<Self> {
         let progress = Progress::new();
-        let generator = AutoPlacement::new(placement, support.clone(), platform);
+        let generator =
+            AutoPlacement::new(placement.clone(), support.clone(), platform, foot_height);
 
         if let Some(half_ege) = model.half_edge.clone()
             && let Some(bvh) = model.bvh.clone()
@@ -43,6 +48,9 @@ impl GenerateSupports {
                 mesh_id: model.mesh.mesh_id(),
                 transform: *model.mesh.transformation_matrix(),
                 preset: support,
+                placement,
+                platform,
+                foot_height,
 
                 handle: TaskThread::spawn(clone!([progress], move || {
                     generator.generate_supports(&mesh, &half_ege, &bvh, &progress)
@@ -60,7 +68,11 @@ impl Task for GenerateSupports {
         self.handle
             .poll(app, "Failed to Generate Supports")
             .into_poll_result(|supports| {
-                if let Some(model) = app.project.model(self.model) {
+                let settings_match = app.project.support_config.preset == self.preset
+                    && app.project.support_config.auto_placement == self.placement
+                    && app.project.support_config.raft_height.raw() == self.foot_height
+                    && app.project.slice_config.platform_size.map(|x| x.convert()) == self.platform;
+                if settings_match && let Some(model) = app.project.model(self.model) {
                     if model.mesh.mesh_id() == self.mesh_id
                         && *model.mesh.transformation_matrix() == self.transform
                     {

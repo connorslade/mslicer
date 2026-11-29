@@ -4,6 +4,7 @@ use common::container::ArrayCluster;
 use nalgebra::Vector3;
 use slicer::geometry::{
     Ray,
+    bounds::Bounds3D,
     mesh::{HalfEdgeMesh, Mesh},
     primitive,
     triangle::triangle_intersection,
@@ -74,13 +75,20 @@ impl AutoPlacement {
     ) -> Vec<SupportPlacement> {
         let mut out = Vec::new();
         let bed_size = self.bed_size.xy().map(|x| x.raw());
+        let bounds = Bounds3D::from_mesh(mesh);
+        let min = bounds.min.xy().zip_map(&(-bed_size / 2.0), f32::max);
+        let max = bounds.max.xy().zip_map(&(bed_size / 2.0), f32::min);
+        let size = max - min;
+        if !size.iter().all(|v| v.is_finite() && *v > 0.0) {
+            return out;
+        }
 
-        for pos in quazirandom_rect_2d(bed_size, self.placement.face_support_spacing) {
-            let pos = pos - bed_size / 2.0;
+        for pos in quazirandom_rect_2d(size, self.placement.face_support_spacing) {
+            let pos = pos + min;
             let mut intersections = Vec::new();
             for (idx, _angle) in overhangs.iter() {
                 let ray = Ray {
-                    origin: mesh.inv_transform(&pos.to_homogeneous()),
+                    origin: mesh.inv_transform(&pos.push(0.0)),
                     direction: mesh.inv_transform_normal(&Vector3::z()),
                 };
                 let face = (mesh.face_verts_raw(*idx), mesh.normal(*idx));
@@ -105,12 +113,13 @@ impl AutoPlacement {
         half_edge: &HalfEdgeMesh,
         overhangs: &[(usize, Vector3<f32>)],
     ) -> Vec<SupportPlacement> {
-        let edge_runs = self.overhanging_edges(mesh, half_edge, overhangs);
+        let mut edge_runs = self.overhanging_edges(mesh, half_edge, overhangs);
+        edge_runs.sort_by_key(|run| run.iter().copied().min());
         let mut out = Vec::new();
 
         for run in edge_runs.iter() {
             let mut seen = HashSet::new();
-            let Some(&start) = run.iter().next() else {
+            let Some(start) = run.iter().copied().min() else {
                 continue;
             };
             let mut stack = vec![(start, 0.0)];
@@ -210,5 +219,49 @@ impl AutoPlacement {
         }
 
         overhangs
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use common::units::Milimeters;
+    use nalgebra::Vector3;
+    use slicer::geometry::mesh::Mesh;
+
+    use crate::supports::{auto::PlacementConfig, mesh::SupportPreset};
+
+    use super::AutoPlacement;
+
+    #[test]
+    fn face_sampling_uses_model_bounds_and_clips_to_plate() {
+        let placement = AutoPlacement::new(
+            PlacementConfig::default(),
+            SupportPreset::default(),
+            Vector3::repeat(Milimeters::new(20.0)),
+            1.0,
+        );
+        let triangle = |x| {
+            Mesh::new(
+                vec![
+                    Vector3::new(x, 0.0, 5.0),
+                    Vector3::new(x, 1.0, 5.0),
+                    Vector3::new(x + 1.0, 0.0, 5.0),
+                ],
+                vec![[0, 1, 2]],
+            )
+        };
+
+        let on_plate = triangle(0.0);
+        let contacts = placement.place_face_supports(&on_plate, &[(0, on_plate.normal(0))]);
+        assert_eq!(contacts.len(), 1);
+        assert!(contacts[0].point.x >= 0.0 && contacts[0].point.x <= 1.0);
+        assert_eq!(contacts[0].point.z, 5.0);
+
+        let off_plate = triangle(25.0);
+        assert!(
+            placement
+                .place_face_supports(&off_plate, &[(0, off_plate.normal(0))])
+                .is_empty()
+        );
     }
 }

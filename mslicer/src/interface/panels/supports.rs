@@ -219,7 +219,8 @@ fn generate_support(app: &mut App, model: usize) {
     let support = app.project.support_config.preset.clone();
     let platform = app.project.slice_config.platform_size.map(|x| x.convert());
 
-    if let Some(task) = GenerateSupports::new(platform, placement, support, model) {
+    let foot_height = app.project.support_config.raft_height.get::<Milimeter>();
+    if let Some(task) = GenerateSupports::new(platform, placement, support, foot_height, model) {
         app.tasks.add(task);
     }
 }
@@ -256,7 +257,14 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
         let start = intersection + normal * config.tip_length.get::<Milimeter>();
 
         let radius = (config.radius + config.margin).get::<Milimeter>();
-        if let Some(middle) = route_support(&model.mesh, bvh, radius, start) {
+        let bed_size = app
+            .project
+            .slice_config
+            .platform_size
+            .map(|v| v.get::<Milimeter>());
+        let foot_height = app.project.support_config.raft_height.get::<Milimeter>();
+        if let Some(middle) = route_support(&model.mesh, bvh, radius, start, bed_size, foot_height)
+        {
             let r = config.radius.get::<Milimeter>();
             let path = [intersection, start, middle];
             build_support_path(
