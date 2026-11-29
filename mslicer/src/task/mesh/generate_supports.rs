@@ -30,6 +30,7 @@ pub struct GenerateSupports {
     placement: PlacementConfig,
     platform: Vector3<Milimeters>,
     foot_height: f32,
+    raft_offset: f32,
     obstacle_sources: Vec<(ModelId, MeshId, Matrix4<f32>)>,
     support_sources: Vec<(ModelId, Support)>,
 
@@ -44,14 +45,20 @@ impl GenerateSupports {
         placement: PlacementConfig,
         support: SupportPreset,
         foot_height: f32,
+        raft_offset: f32,
         models: &[Model],
         model_id: ModelId,
     ) -> Option<Self> {
         let model = models.iter().find(|model| model.id == model_id)?;
         let progress = Progress::new();
         let canceled = Arc::new(AtomicBool::new(false));
-        let generator =
-            AutoPlacement::new(placement.clone(), support.clone(), platform, foot_height);
+        let generator = AutoPlacement::new(
+            placement.clone(),
+            support.clone(),
+            platform,
+            foot_height,
+            raft_offset,
+        );
         let obstacles = models
             .iter()
             .filter(|other| other.id != model_id && !other.hidden)
@@ -97,6 +104,7 @@ impl GenerateSupports {
                 placement,
                 platform,
                 foot_height,
+                raft_offset,
                 obstacle_sources,
                 support_sources,
 
@@ -131,6 +139,7 @@ impl Task for GenerateSupports {
                 let settings_match = app.project.support_config.preset == self.preset
                     && app.project.support_config.auto_placement == self.placement
                     && app.project.support_config.raft_height.raw() == self.foot_height
+                    && app.project.support_config.raft_offset.raw() == self.raft_offset
                     && app.project.slice_config.platform_size.map(|x| x.convert()) == self.platform;
                 let obstacles_match = app
                     .project

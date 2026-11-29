@@ -54,6 +54,7 @@ pub struct AutoPlacement {
 
     pub bed_size: Vector3<Milimeters>,
     pub foot_height: f32,
+    pub raft_offset: f32,
 }
 
 #[derive(Clone, PartialEq)]
@@ -71,6 +72,7 @@ impl AutoPlacement {
         support: SupportPreset,
         bed_size: Vector3<Milimeters>,
         foot_height: f32,
+        raft_offset: f32,
     ) -> Self {
         Self {
             placement,
@@ -78,6 +80,7 @@ impl AutoPlacement {
 
             bed_size,
             foot_height,
+            raft_offset,
         }
     }
 
@@ -156,6 +159,7 @@ impl AutoPlacement {
                 tip_start,
                 bed_size,
                 self.foot_height,
+                self.raft_offset,
             );
             progress.add_complete(1);
             if let Some(mid) = mid {
@@ -186,7 +190,9 @@ pub fn route_support(
     position: Vector3<f32>,
     bed_size: Vector3<f32>,
     foot_height: f32,
+    raft_offset: f32,
 ) -> Option<Vector3<f32>> {
+    let raft_offset = if foot_height > 0.0 { raft_offset } else { 0.0 };
     if !inside_build_volume(contact, radius, bed_size, foot_height)
         || !inside_build_volume(position, radius, bed_size, foot_height)
         || intersects_other(
@@ -216,23 +222,26 @@ pub fn route_support(
             return None;
         }
 
-        if !intersects_any(
-            mesh,
-            bvh,
-            obstacles,
-            support_paths,
-            radius,
-            (position, point),
-            foot_height,
-        ) && !intersects_any(
-            mesh,
-            bvh,
-            obstacles,
-            support_paths,
-            radius,
-            (point, point.xy().push(foot_height)),
-            foot_height,
-        ) {
+        if foot_fits_plate(point, radius, raft_offset, bed_size)
+            && !intersects_any(
+                mesh,
+                bvh,
+                obstacles,
+                support_paths,
+                radius,
+                (position, point),
+                foot_height,
+            )
+            && !intersects_any(
+                mesh,
+                bvh,
+                obstacles,
+                support_paths,
+                radius,
+                (point, point.xy().push(foot_height)),
+                foot_height,
+            )
+        {
             while point.z > foot_height + radius + 1.0 {
                 let lowered = point.xy().push(point.z - 1.0);
                 if intersects_any(
@@ -348,6 +357,21 @@ fn inside_build_volume(
         && point.y.abs() + radius <= bed_size.y / 2.0
 }
 
+fn foot_fits_plate(
+    point: Vector3<f32>,
+    radius: f32,
+    raft_offset: f32,
+    bed_size: Vector3<f32>,
+) -> bool {
+    // build_raft caps a sharp corner's miter at four times the offset.
+    let clearance = radius + 4.0 * raft_offset;
+    clearance.is_finite()
+        && raft_offset.is_finite()
+        && raft_offset >= 0.0
+        && point.x.abs() + clearance <= bed_size.x / 2.0
+        && point.y.abs() + clearance <= bed_size.y / 2.0
+}
+
 fn intersect_cylinder(
     mesh: &Mesh,
     bvh: &Bvh,
@@ -402,7 +426,17 @@ mod tests {
     use nalgebra::Vector3;
     use slicer::geometry::{mesh::Mesh, partitioning::Bvh};
 
-    use super::{MeshObstacle, SupportPath, intersects_any};
+    use super::{MeshObstacle, SupportPath, foot_fits_plate, intersects_any};
+
+    #[test]
+    fn raft_footprint_reserves_clearance_at_plate_edge() {
+        let bed = Vector3::new(20.0, 20.0, 20.0);
+        let near_edge = Vector3::new(8.0, 0.0, 5.0);
+        let center = Vector3::new(0.0, 0.0, 5.0);
+        assert!(foot_fits_plate(near_edge, 1.0, 0.0, bed));
+        assert!(!foot_fits_plate(near_edge, 1.0, 0.5, bed));
+        assert!(foot_fits_plate(center, 1.0, 0.5, bed));
+    }
 
     #[test]
     fn support_route_detects_a_small_obstacle_inside_its_radius() {

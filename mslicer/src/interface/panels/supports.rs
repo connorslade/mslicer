@@ -328,6 +328,7 @@ fn generate_support(app: &mut App, model: usize) {
         placement,
         support,
         foot_height,
+        app.project.support_config.raft_offset.get::<Milimeter>(),
         &app.project.models,
         target_id,
     ) {
@@ -449,6 +450,7 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
             start,
             bed_size,
             foot_height,
+            app.project.support_config.raft_offset.get::<Milimeter>(),
         ) {
             let r = config.radius.get::<Milimeter>();
             let path = [intersection, start, middle];

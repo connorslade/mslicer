@@ -292,6 +292,7 @@ mod tests {
             SupportPreset::default(),
             Vector3::repeat(Milimeters::new(20.0)),
             1.0,
+            0.0,
         );
         let mesh = |last_z| {
             Mesh::new(
@@ -328,6 +329,7 @@ mod tests {
             SupportPreset::default(),
             Vector3::repeat(Milimeters::new(20.0)),
             1.0,
+            0.0,
         );
         let mesh = Mesh::new(
             vec![
@@ -360,6 +362,7 @@ mod tests {
             SupportPreset::default(),
             Vector3::repeat(Milimeters::new(20.0)),
             1.0,
+            0.0,
         );
         let triangle = |x| {
             Mesh::new(
