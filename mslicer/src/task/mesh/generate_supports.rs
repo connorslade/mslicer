@@ -9,7 +9,7 @@ use nalgebra::{Matrix4, Vector3};
 use slicer::geometry::mesh::MeshId;
 use tools::supports::{
     Support,
-    auto::{AutoPlacement, MeshObstacle, PlacementConfig, SupportPath},
+    auto::{AutoPlacement, MeshObstacle, PlacementConfig, PlacementResult, SupportPath},
     mesh::SupportPreset,
 };
 
@@ -18,10 +18,9 @@ use crate::{
         history::{Action, SupportChange},
         project::model::{Model, ModelId},
     },
+    interface::popup::{Popup, PopupIcon},
     task::{PollResult, Task, TaskApp, TaskCancellationKey, TaskStatus, thread::TaskThread},
 };
-
-type RoutedSupports = Vec<[Vector3<f32>; 3]>;
 
 pub struct GenerateSupports {
     model: ModelId,
@@ -36,7 +35,7 @@ pub struct GenerateSupports {
 
     progress: Progress,
     canceled: Arc<AtomicBool>,
-    handle: TaskThread<RoutedSupports>,
+    handle: TaskThread<PlacementResult>,
 }
 
 impl GenerateSupports {
@@ -128,7 +127,7 @@ impl Task for GenerateSupports {
         }
         self.handle
             .poll(app, "Failed to Generate Supports")
-            .into_poll_result(|supports| {
+            .into_poll_result(|result| {
                 let settings_match = app.project.support_config.preset == self.preset
                     && app.project.support_config.auto_placement == self.placement
                     && app.project.support_config.raft_height.raw() == self.foot_height
@@ -157,12 +156,28 @@ impl Task for GenerateSupports {
                         && *model.mesh.transformation_matrix() == self.transform
                     {
                         let previous = model.supports.snapshot_paths();
-                        model.supports.replace_auto(&self.preset, supports);
+                        let routed = result.supports.len();
+                        model.supports.replace_auto(&self.preset, result.supports);
                         app.state.selected_supports.clear_model(self.model);
                         app.history.track(Action::Supports {
                             kind: SupportChange::Generated,
                             models: vec![(self.model, previous.0, previous.1)],
                         });
+                        if routed == 0 {
+                            let body = if result.candidates == 0 {
+                                "No support contacts were found within the build volume. Try changing the model orientation or placement settings.".to_owned()
+                            } else {
+                                format!(
+                                    "{} potential support contacts were found, but none could be routed clear of the models and existing supports within the build volume. Try changing the model orientation or placement settings, or place supports manually.",
+                                    result.candidates
+                                )
+                            };
+                            app.popup.open(Popup::simple(
+                                "No Supports Generated",
+                                PopupIcon::Info,
+                                body,
+                            ));
+                        }
                     }
                 }
 

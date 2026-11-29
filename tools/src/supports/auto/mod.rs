@@ -33,6 +33,12 @@ pub struct SupportPath {
     pub radius: f32,
 }
 
+#[derive(Default)]
+pub struct PlacementResult {
+    pub candidates: usize,
+    pub supports: Vec<[Vector3<f32>; 3]>,
+}
+
 impl From<&Support> for SupportPath {
     fn from(support: &Support) -> Self {
         Self {
@@ -84,22 +90,22 @@ impl AutoPlacement {
         existing_supports: &[SupportPath],
         progress: &Progress,
         canceled: &AtomicBool,
-    ) -> Vec<[Vector3<f32>; 3]> {
+    ) -> PlacementResult {
         let overhanging_faces = self.overhanging_faces(mesh, canceled);
         if canceled.load(Ordering::Relaxed) {
-            return Vec::new();
+            return PlacementResult::default();
         }
         let faces = self.place_face_supports(mesh, &overhanging_faces, canceled);
         if canceled.load(Ordering::Relaxed) {
-            return Vec::new();
+            return PlacementResult::default();
         }
         let edges = self.place_edge_supports(mesh, half_edge, &overhanging_faces, canceled);
         if canceled.load(Ordering::Relaxed) {
-            return Vec::new();
+            return PlacementResult::default();
         }
         let points = self.place_point_supports(mesh, canceled);
         if canceled.load(Ordering::Relaxed) {
-            return Vec::new();
+            return PlacementResult::default();
         }
         let mut overhangs = Vec::new();
         let radius = (self.support.radius + self.support.margin).get::<Milimeter>();
@@ -115,7 +121,7 @@ impl AutoPlacement {
             });
             for candidate in candidates {
                 if canceled.load(Ordering::Relaxed) {
-                    return Vec::new();
+                    return PlacementResult::default();
                 }
                 if !inside_build_volume(candidate.point, radius, bed_size, self.foot_height)
                     || !candidate.normal.iter().all(|v| v.is_finite())
@@ -130,12 +136,13 @@ impl AutoPlacement {
         }
         info!("Placed {} candidate supports", overhangs.len());
 
-        progress.set_total(overhangs.len() as u64);
+        let candidates = overhangs.len();
+        progress.set_total(candidates as u64);
         let mut paths = existing_supports.to_vec();
         let mut routed = Vec::new();
         for candidate in overhangs {
             if canceled.load(Ordering::Relaxed) {
-                return Vec::new();
+                return PlacementResult::default();
             }
             let tip_start =
                 candidate.point + candidate.normal * self.support.tip_length.get::<Milimeter>();
@@ -160,7 +167,10 @@ impl AutoPlacement {
                 routed.push(points);
             }
         }
-        routed
+        PlacementResult {
+            candidates,
+            supports: routed,
+        }
     }
 }
 
