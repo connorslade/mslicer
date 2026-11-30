@@ -183,11 +183,29 @@ mod tests {
     use super::{build_raft, build_supports};
     use crate::supports::{Support, SupportId};
 
-    fn assert_closed_outward_raft(mesh: &Mesh, faces: &[[u32; 3]]) {
+    fn assert_closed_outward_shells(mesh: &Mesh, faces: &[[u32; 3]]) {
         assert!(!faces.is_empty());
         let mut edges = HashMap::new();
-        let mut signed_volume = 0.0;
-        for &[a, b, c] in faces {
+        let mut vertex_owner = HashMap::new();
+        let mut parents = (0..faces.len()).collect::<Vec<_>>();
+        let mut face_volumes = Vec::with_capacity(faces.len());
+        fn root(parents: &mut [usize], index: usize) -> usize {
+            let mut index = index;
+            while parents[index] != index {
+                index = parents[index];
+            }
+            index
+        }
+        for (index, &[a, b, c]) in faces.iter().enumerate() {
+            for vertex in [a, b, c] {
+                if let Some(&other) = vertex_owner.get(&vertex) {
+                    let a = root(&mut parents, index);
+                    let b = root(&mut parents, other);
+                    parents[a.max(b)] = a.min(b);
+                } else {
+                    vertex_owner.insert(vertex, index);
+                }
+            }
             let [a, b, c] = [a, b, c].map(|idx| mesh.vertices()[idx as usize]);
             assert!(
                 [a, b, c]
@@ -195,9 +213,13 @@ mod tests {
                     .all(|point| point.iter().all(|value| value.is_finite()))
             );
             assert!((b - a).cross(&(c - a)).norm_squared() > 1e-10);
-            signed_volume += a.dot(&b.cross(&c)) / 6.0;
+            face_volumes.push(a.dot(&b.cross(&c)) / 6.0);
         }
-        assert!(signed_volume > 0.0);
+        let mut shell_volumes = HashMap::<usize, f32>::new();
+        for (index, volume) in face_volumes.into_iter().enumerate() {
+            *shell_volumes.entry(root(&mut parents, index)).or_default() += volume;
+        }
+        assert!(shell_volumes.values().all(|&volume| volume > 0.0));
         for &[a, b, c] in faces {
             for (from, to) in [(a, b), (b, c), (c, a)] {
                 let key = (from.min(to), from.max(to));
@@ -235,12 +257,14 @@ mod tests {
             tip_radius: 0.4,
             radius: 0.8,
         };
-        let (mesh, _) =
+        let (mesh, map) =
             build_supports([&support, &angled_support].into_iter(), 12, 0.5, 1.0).unwrap();
+        let raft_start = map.values().map(|range| range.end).max().unwrap() as usize;
+        assert_closed_outward_shells(&mesh, &mesh.faces()[..raft_start]);
         let mut config = SliceConfig::default();
-        config.platform_resolution = Vector2::new(32, 32);
+        config.platform_resolution = Vector2::new(128, 128);
         config.platform_size = Vector3::new(32.0, 32.0, 10.0).map(Milimeters::new);
-        config.slice_height = Milimeters::new(0.5);
+        config.slice_height = Milimeters::new(0.1);
         let slicer_model = || SlicerModel {
             bounds: Bounds3D::from_mesh(&mesh),
             mesh: mesh.clone(),
@@ -249,7 +273,7 @@ mod tests {
 
         let raster = Slicer::new(config.clone(), vec![slicer_model()]).slice_raster();
         assert!(raster[1].area > 0, "raft absent from raster layer");
-        assert!(raster[5].area > 0, "post absent from raster layer");
+        assert!(raster[25].area > 0, "post absent from raster layer");
         assert!(
             raster.iter().all(|layer| layer.defects == 0),
             "support or raft has raster scanline defects"
@@ -257,7 +281,7 @@ mod tests {
 
         let vector = Slicer::new(config, vec![slicer_model()]).slice_vector();
         assert!(!vector[1].is_empty(), "raft absent from vector layer");
-        assert!(!vector[5].is_empty(), "post absent from vector layer");
+        assert!(!vector[25].is_empty(), "post absent from vector layer");
     }
 
     #[test]
@@ -281,7 +305,7 @@ mod tests {
             let mut builder = MeshBuilder::new();
             build_raft(0.5, 1.0, &points, &mut builder);
             let mesh = builder.build();
-            assert_closed_outward_raft(&mesh, mesh.faces());
+            assert_closed_outward_shells(&mesh, mesh.faces());
         }
     }
 
@@ -301,8 +325,9 @@ mod tests {
         for count in [1, 2] {
             let (mesh, map) = build_supports(supports[..count].iter(), 12, 0.5, 1.0).unwrap();
             let raft_start = map.values().map(|range| range.end).max().unwrap() as usize;
+            assert_closed_outward_shells(&mesh, &mesh.faces()[..raft_start]);
             let raft_faces = &mesh.faces()[raft_start..];
-            assert_closed_outward_raft(&mesh, raft_faces);
+            assert_closed_outward_shells(&mesh, raft_faces);
             for face in raft_faces {
                 for &index in face {
                     let vertex = mesh.vertices()[index as usize];
