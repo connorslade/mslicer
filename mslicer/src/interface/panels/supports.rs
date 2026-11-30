@@ -5,7 +5,7 @@ use const_format::concatcp;
 use egui::{Button, ComboBox, Context, DragValue, Ui, Widget};
 use egui_phosphor::regular::{LINE_SEGMENT, SELECTION_INVERSE, SPARKLE, TRASH};
 use nalgebra::Vector3;
-use slicer::geometry::{Hit, mesh::MeshBuilder};
+use slicer::geometry::{Hit, bounds::Bounds3D, mesh::MeshBuilder};
 use tools::supports::{
     auto::{MeshObstacle, SupportPath, route_support},
     mesh::{SupportPreset, build_support_path},
@@ -312,7 +312,7 @@ fn generate_support(app: &mut App, model: usize) {
     let target_id = app.project.models[model].id;
     let model = &mut app.project.models[model];
     let pos = model.mesh.position();
-    let lifted = pos.xy().push(pos.z.max(default_lift));
+    let lifted = support_lift_position(model, default_lift);
     if lifted != pos {
         model.set_position(&app.project.slice_config.platform_size, lifted);
         app.history
@@ -335,6 +335,12 @@ fn generate_support(app: &mut App, model: usize) {
     ) {
         app.tasks.add(task);
     }
+}
+
+fn support_lift_position(model: &Model, default_lift: f32) -> Vector3<f32> {
+    let bottom = Bounds3D::from_mesh(&model.mesh).min.z;
+    let lift = (default_lift - bottom).max(0.0);
+    model.mesh.position() + Vector3::z() * lift
 }
 
 fn clear_supports(app: &mut App, index: usize) {
@@ -539,7 +545,7 @@ mod tests {
     use nalgebra::Vector3;
     use slicer::geometry::{mesh::Mesh, partitioning::Bvh};
 
-    use super::nearest_visible_model;
+    use super::{nearest_visible_model, support_lift_position};
     use crate::core::project::model::Model;
 
     #[test]
@@ -574,5 +580,37 @@ mod tests {
             nearest_visible_model(&models, origin, direction).unwrap().0,
             1
         );
+    }
+
+    #[test]
+    fn support_lift_uses_rotated_model_bottom() {
+        let platform = Vector3::new(100.0, 100.0, 100.0).map(common::units::Milimeters::new);
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(0.0, -10.0, 0.0),
+                Vector3::new(1.0, 0.0, 0.0),
+                Vector3::new(0.0, 0.0, 10.0),
+            ],
+            vec![[0, 1, 2]],
+        );
+        let mut model = Model::from_mesh(mesh);
+        model.set_rotation(
+            &platform,
+            Vector3::new(std::f32::consts::FRAC_PI_4, 0.0, 0.0),
+        );
+        model.align_to_bed();
+        assert!(model.mesh.position().z > 5.0);
+        assert!(
+            slicer::geometry::bounds::Bounds3D::from_mesh(&model.mesh)
+                .min
+                .z
+                .abs()
+                < 1e-5
+        );
+
+        let lifted = support_lift_position(&model, 5.0);
+        model.set_position(&platform, lifted);
+        assert!((model.bounds.min.z - 5.0).abs() < 1e-5);
+        assert_eq!(support_lift_position(&model, 5.0), lifted);
     }
 }
