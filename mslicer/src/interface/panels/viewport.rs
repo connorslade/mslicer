@@ -101,8 +101,9 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
                 let platform = app.project.slice_config.platform_size;
                 if let Some(hover) = app.state.hovered_geometry
                     && let Some(model) = app.project.model(hover.model)
+                    && let Some(face) = hovered_model_face(model, hover)
                 {
-                    let rotation = hover_rotation(model, hover.face as usize);
+                    let rotation = hover_rotation(model, face);
 
                     let center = model.bounds.center();
                     model.set_rotation(&platform, rotation);
@@ -259,14 +260,14 @@ fn paint_hover_overlay(ui: &mut Ui, app: &mut App, hover: GeometryHit, px: Pos2)
                             ui.label(&model.name);
                             ui.end_row();
 
-                            if detail && !hover.support {
+                            if detail && let Some(face) = hovered_model_face(model, hover) {
                                 ui.label("Face");
-                                let [a, b, c] = model.mesh.face(hover.face as usize);
+                                let [a, b, c] = model.mesh.face(face);
                                 ui.label(format!("{} ({a}, {b}, {c})", hover.face));
                                 ui.end_row();
 
                                 ui.label("Normal");
-                                let normal = model.mesh.normal(hover.face as usize);
+                                let normal = model.mesh.normal(face);
                                 let transformed_normal = model.mesh.transform_normal(&normal);
                                 ui.vertical(|ui| {
                                     ui.label(format_vector(&normal));
@@ -308,10 +309,11 @@ fn paint_hover_overlay(ui: &mut Ui, app: &mut App, hover: GeometryHit, px: Pos2)
                                 ui.end_row();
                             }
 
-                            if app.state.tool == Tool::Orient {
+                            if app.state.tool == Tool::Orient
+                                && let Some(face) = hovered_model_face(model, hover)
+                            {
                                 ui.label("Rotation");
-                                let rotation = hover_rotation(model, hover.face as usize)
-                                    .map(|x| x.to_degrees());
+                                let rotation = hover_rotation(model, face).map(|x| x.to_degrees());
                                 ui.label(format!(
                                     "{:.2}° × {:.2}° × {:.2}°",
                                     rotation.x, rotation.y, rotation.z
@@ -373,5 +375,49 @@ fn hover_rotation(model: &Model, face: usize) -> Vector3<f32> {
         Vector3::new(roll, pitch, yaw)
     } else {
         Vector3::zeros()
+    }
+}
+
+fn hovered_model_face(model: &Model, hover: GeometryHit) -> Option<usize> {
+    (!hover.support)
+        .then_some(hover.face as usize)
+        .filter(|&face| face < model.mesh.face_count())
+}
+
+#[cfg(test)]
+mod tests {
+    use nalgebra::Vector3;
+    use slicer::geometry::mesh::Mesh;
+
+    use super::hovered_model_face;
+    use crate::core::{project::model::Model, state::GeometryHit};
+
+    #[test]
+    fn support_and_stale_hover_faces_are_not_model_faces() {
+        let mesh = Mesh::new(
+            vec![Vector3::zeros(), Vector3::x(), Vector3::y()],
+            vec![[0, 1, 2]],
+        );
+        let model = Model::from_mesh(mesh);
+        let hover = GeometryHit {
+            model: model.id,
+            support: false,
+            face: 0,
+        };
+        assert_eq!(hovered_model_face(&model, hover), Some(0));
+        assert_eq!(
+            hovered_model_face(&model, GeometryHit { face: 1, ..hover }),
+            None
+        );
+        assert_eq!(
+            hovered_model_face(
+                &model,
+                GeometryHit {
+                    support: true,
+                    ..hover
+                }
+            ),
+            None
+        );
     }
 }

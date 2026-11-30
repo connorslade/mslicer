@@ -417,6 +417,10 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
     let mut attempted = false;
     let model = &mut app.project.models[index];
     if let Some(bvh) = model.bvh.as_ref() {
+        if intersection.face >= model.mesh.face_count() {
+            app.state.support_preview = None;
+            return;
+        }
         let config = &app.project.support_config.preset;
         let tip_r = config.tip_radius.get::<Milimeter>();
 
