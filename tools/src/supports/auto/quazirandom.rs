@@ -22,7 +22,26 @@ pub fn quazirandom_rect_2d(size: Vector2<f32>, spacing: f32) -> impl Iterator<It
         0
     };
 
-    (0..count)
-        .map(move |i| quazirandom_2d(i) * scale)
-        .filter(move |p| p.x < size.x && p.y < size.y)
+    (0..count).filter_map(move |i| {
+        let point = if i == 0 {
+            size / 2.0
+        } else {
+            quazirandom_2d(i) * scale
+        };
+        (point.x < size.x && point.y < size.y).then_some(point)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use nalgebra::Vector2;
+
+    use super::quazirandom_rect_2d;
+
+    #[test]
+    fn narrow_rectangle_gets_a_face_sample_when_budget_is_one() {
+        let size = Vector2::new(20.0, 2.0);
+        let points = quazirandom_rect_2d(size, 50.0).collect::<Vec<_>>();
+        assert_eq!(points, vec![Vector2::new(10.0, 1.0)]);
+    }
 }
