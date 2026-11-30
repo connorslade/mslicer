@@ -197,6 +197,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                 .range(0.0..=90.0)
                 .speed(0.1)
                 .ui(ui)
+                .on_hover_text("Maximum angle from straight down for face supports.")
                 .being_edited(&mut editing_settings);
             ui.end_row();
 

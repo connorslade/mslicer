@@ -1,13 +1,12 @@
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashMap, HashSet},
     sync::atomic::{AtomicBool, Ordering},
 };
 
 use common::container::ArrayCluster;
-use nalgebra::Vector3;
+use nalgebra::{Vector2, Vector3};
 use slicer::geometry::{
     Ray,
-    bounds::Bounds3D,
     mesh::{HalfEdgeMesh, Mesh},
     primitive,
     triangle::triangle_intersection,
@@ -25,6 +24,56 @@ fn world_normal(mesh: &Mesh, face: usize) -> Option<Vector3<f32>> {
     normal
         .try_normalize(1e-6)
         .filter(|normal| normal.iter().all(|component| component.is_finite()))
+}
+
+fn connected_overhangs(
+    mesh: &Mesh,
+    overhangs: &[(usize, Vector3<f32>)],
+    canceled: &AtomicBool,
+) -> Vec<Vec<(usize, Vector3<f32>)>> {
+    fn root(parents: &mut [usize], index: usize) -> usize {
+        let mut current = index;
+        while parents[current] != current {
+            current = parents[current];
+        }
+        let root = current;
+        let mut current = index;
+        while parents[current] != current {
+            let next = parents[current];
+            parents[current] = root;
+            current = next;
+        }
+        root
+    }
+
+    let mut parents = (0..overhangs.len()).collect::<Vec<_>>();
+    let mut owners = HashMap::new();
+    for (index, &(face, _)) in overhangs.iter().enumerate() {
+        if canceled.load(Ordering::Relaxed) {
+            return Vec::new();
+        }
+        for &vertex in mesh.face(face) {
+            if let Some(&other) = owners.get(&vertex) {
+                let a = root(&mut parents, index);
+                let b = root(&mut parents, other);
+                parents[a.max(b)] = a.min(b);
+            } else {
+                owners.insert(vertex, index);
+            }
+        }
+    }
+
+    let mut regions = BTreeMap::<usize, Vec<_>>::new();
+    for (index, &overhang) in overhangs.iter().enumerate() {
+        if canceled.load(Ordering::Relaxed) {
+            return Vec::new();
+        }
+        regions
+            .entry(root(&mut parents, index))
+            .or_default()
+            .push(overhang);
+    }
+    regions.into_values().collect()
 }
 
 impl AutoPlacement {
@@ -101,41 +150,89 @@ impl AutoPlacement {
     ) -> Vec<SupportPlacement> {
         let mut out = Vec::new();
         let bed_size = self.bed_size.xy().map(|x| x.raw());
-        let bounds = Bounds3D::from_mesh(mesh);
-        let min = bounds.min.xy().zip_map(&(-bed_size / 2.0), f32::max);
-        let max = bounds.max.xy().zip_map(&(bed_size / 2.0), f32::min);
-        let size = max - min;
-        if !size.iter().all(|v| v.is_finite() && *v > 0.0) {
-            return out;
-        }
-
-        for pos in quazirandom_rect_2d(size, self.placement.face_support_spacing) {
+        let ray_direction = mesh.inv_transform_normal(&Vector3::z());
+        for region in connected_overhangs(mesh, overhangs, canceled) {
             if canceled.load(Ordering::Relaxed) {
                 break;
             }
-            let pos = pos + min;
-            let mut intersections = Vec::new();
-            for (idx, _angle) in overhangs.iter() {
+            let mut min = Vector2::repeat(f32::INFINITY);
+            let mut max = Vector2::repeat(f32::NEG_INFINITY);
+            let mut fallback = None;
+            let mut faces = Vec::with_capacity(region.len());
+            for &(idx, normal) in &region {
                 if canceled.load(Ordering::Relaxed) {
                     break;
                 }
+                let verts = mesh.face_verts(idx);
+                let mut face_min = Vector2::repeat(f32::INFINITY);
+                let mut face_max = Vector2::repeat(f32::NEG_INFINITY);
+                for vertex in verts {
+                    face_min = face_min.zip_map(&vertex.xy(), f32::min);
+                    face_max = face_max.zip_map(&vertex.xy(), f32::max);
+                }
+                min = min.zip_map(&face_min, f32::min);
+                max = max.zip_map(&face_max, f32::max);
+                faces.push((idx, normal, face_min, face_max));
+                let center = (verts[0] + verts[1] + verts[2]) / 3.0;
+                if center.xy().iter().all(|v| v.is_finite())
+                    && center.x.abs() <= bed_size.x / 2.0
+                    && center.y.abs() <= bed_size.y / 2.0
+                    && fallback
+                        .as_ref()
+                        .is_none_or(|best: &SupportPlacement| center.z < best.point.z)
+                {
+                    fallback = Some(SupportPlacement {
+                        point: center,
+                        normal,
+                    });
+                }
+            }
+            min = min.zip_map(&(-bed_size / 2.0), f32::max);
+            max = max.zip_map(&(bed_size / 2.0), f32::min);
+            let size = max - min;
+            if !size.iter().all(|v| v.is_finite() && *v > 0.0) {
+                continue;
+            }
+
+            let start = out.len();
+            for pos in quazirandom_rect_2d(size, self.placement.face_support_spacing) {
+                if canceled.load(Ordering::Relaxed) {
+                    break;
+                }
+                let pos = pos + min;
                 let ray = Ray {
                     origin: mesh.inv_transform(&pos.push(0.0)),
-                    direction: mesh.inv_transform_normal(&Vector3::z()),
+                    direction: ray_direction,
                 };
-                let face = (mesh.face_verts_raw(*idx), mesh.normal(*idx));
-                if let Some(mut intersection) = triangle_intersection::<primitive::Ray>(face, ray) {
-                    intersection.1 = mesh.transform(&intersection.1);
-                    if let Some(normal) = world_normal(mesh, *idx) {
-                        intersections.push(SupportPlacement {
+                for &(idx, normal, face_min, face_max) in &faces {
+                    if canceled.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    if pos.x < face_min.x
+                        || pos.x > face_max.x
+                        || pos.y < face_min.y
+                        || pos.y > face_max.y
+                    {
+                        continue;
+                    }
+                    let face = (mesh.face_verts_raw(idx), mesh.normal(idx));
+                    if let Some(mut intersection) =
+                        triangle_intersection::<primitive::Ray>(face, ray)
+                    {
+                        intersection.1 = mesh.transform(&intersection.1);
+                        out.push(SupportPlacement {
                             point: intersection.1,
                             normal,
                         });
                     }
                 }
             }
-
-            out.extend(intersections);
+            if out.len() == start
+                && !canceled.load(Ordering::Relaxed)
+                && let Some(fallback) = fallback
+            {
+                out.push(fallback);
+            }
         }
 
         out
@@ -352,6 +449,60 @@ mod tests {
             "only {} face contacts",
             contacts.len()
         );
+    }
+
+    #[test]
+    fn default_angle_includes_a_forty_five_degree_overhang() {
+        let placement = AutoPlacement::new(
+            PlacementConfig::default(),
+            SupportPreset::default(),
+            Vector3::repeat(Milimeters::new(100.0)),
+            1.0,
+            0.0,
+        );
+        let mut mesh = Mesh::new(
+            vec![
+                Vector3::new(-5.0, -5.0, 0.0),
+                Vector3::new(-5.0, 5.0, 0.0),
+                Vector3::new(5.0, -5.0, 0.0),
+            ],
+            vec![[0, 1, 2]],
+        );
+        mesh.set_rotation(Vector3::new(std::f32::consts::FRAC_PI_4, 0.0, 0.0));
+        mesh.set_position(Vector3::new(0.0, 0.0, 10.0));
+
+        let canceled = AtomicBool::new(false);
+        assert_eq!(placement.overhanging_faces(&mesh, &canceled).len(), 1);
+    }
+
+    #[test]
+    fn disconnected_overhangs_each_get_a_face_contact() {
+        let mut config = PlacementConfig::default();
+        config.face_support_spacing = 50.0;
+        let placement = AutoPlacement::new(
+            config,
+            SupportPreset::default(),
+            Vector3::repeat(Milimeters::new(100.0)),
+            1.0,
+            0.0,
+        );
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(-11.0, -1.0, 10.0),
+                Vector3::new(-11.0, 1.0, 10.0),
+                Vector3::new(-9.0, -1.0, 10.0),
+                Vector3::new(9.0, -1.0, 10.0),
+                Vector3::new(9.0, 1.0, 10.0),
+                Vector3::new(11.0, -1.0, 10.0),
+            ],
+            vec![[0, 1, 2], [3, 4, 5]],
+        );
+        let canceled = AtomicBool::new(false);
+        let faces = placement.overhanging_faces(&mesh, &canceled);
+        let contacts = placement.place_face_supports(&mesh, &faces, &canceled);
+        assert_eq!(contacts.len(), 2);
+        assert!(contacts.iter().any(|contact| contact.point.x < -9.0));
+        assert!(contacts.iter().any(|contact| contact.point.x > 9.0));
     }
 
     #[test]

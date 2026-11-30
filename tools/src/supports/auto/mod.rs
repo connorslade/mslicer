@@ -416,7 +416,7 @@ impl Default for PlacementConfig {
     fn default() -> Self {
         Self {
             min_spacing: 3.0,
-            max_angle: 30.0,
+            max_angle: 50.0,
             face_support_spacing: 6.0,
             edge_angle_delta: 0.1,
             edge_support_spacing: 6.0,
