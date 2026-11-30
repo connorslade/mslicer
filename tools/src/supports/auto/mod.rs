@@ -128,9 +128,6 @@ impl AutoPlacement {
                 }
                 if !inside_build_volume(candidate.point, radius, bed_size, self.foot_height)
                     || !candidate.normal.iter().all(|v| v.is_finite())
-                    || overhangs.iter().any(|kept: &detect::SupportPlacement| {
-                        (kept.point - candidate.point).norm_squared() < min_dist_sq
-                    })
                 {
                     continue;
                 }
@@ -143,9 +140,17 @@ impl AutoPlacement {
         progress.set_total(candidates as u64);
         let mut paths = existing_supports.to_vec();
         let mut routed = Vec::new();
+        let mut accepted_contacts = Vec::new();
         for candidate in overhangs {
             if canceled.load(Ordering::Relaxed) {
                 return PlacementResult::default();
+            }
+            if accepted_contacts
+                .iter()
+                .any(|point: &Vector3<f32>| (*point - candidate.point).norm_squared() < min_dist_sq)
+            {
+                progress.add_complete(1);
+                continue;
             }
             let tip_start =
                 candidate.point + candidate.normal * self.support.tip_length.get::<Milimeter>();
@@ -164,6 +169,7 @@ impl AutoPlacement {
             progress.add_complete(1);
             if let Some(mid) = mid {
                 let points = [candidate.point, tip_start, mid];
+                accepted_contacts.push(candidate.point);
                 paths.push(SupportPath {
                     points,
                     radius: self.support.radius.get::<Milimeter>(),
@@ -409,11 +415,11 @@ fn intersect_cylinder(
 impl Default for PlacementConfig {
     fn default() -> Self {
         Self {
-            min_spacing: 5.0,
+            min_spacing: 3.0,
             max_angle: 30.0,
-            face_support_spacing: 50.0,
+            face_support_spacing: 6.0,
             edge_angle_delta: 0.1,
-            edge_support_spacing: 20.0,
+            edge_support_spacing: 6.0,
         }
     }
 }

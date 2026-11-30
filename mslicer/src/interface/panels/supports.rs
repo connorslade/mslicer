@@ -143,8 +143,10 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                         "Light"
                     } else if app.project.support_config.preset == SupportPreset::HEAVY {
                         "Heavy"
-                    } else {
+                    } else if app.project.support_config.preset == SupportPreset::MDEIUM {
                         "Medium"
+                    } else {
+                        "Custom"
                     },
                 )
                 .show_ui(ui, |ui| {
@@ -168,6 +170,13 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                     .being_edited(&mut editing_settings);
                 });
             ui.take_available_width();
+        });
+        ui.horizontal(|ui| {
+            ui.label("Tip Radius");
+            (app.project.support_config.preset.tip_radius)
+                .with::<Milimeter, _>(|x| DragValue::new(x).range(0.05..=1.0).suffix(" mm").ui(ui))
+                .on_hover_text("Used for new supports. Regenerate automatic supports to apply.")
+                .being_edited(&mut editing_settings);
         });
         ui.end_row();
     });

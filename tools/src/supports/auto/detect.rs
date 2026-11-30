@@ -326,6 +326,35 @@ mod tests {
     }
 
     #[test]
+    fn default_face_sampling_covers_a_thirty_millimeter_overhang() {
+        let placement = AutoPlacement::new(
+            PlacementConfig::default(),
+            SupportPreset::default(),
+            Vector3::repeat(Milimeters::new(100.0)),
+            1.0,
+            0.0,
+        );
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(-15.0, -15.0, 10.0),
+                Vector3::new(-15.0, 15.0, 10.0),
+                Vector3::new(15.0, -15.0, 10.0),
+                Vector3::new(15.0, 15.0, 10.0),
+            ],
+            vec![[0, 1, 2], [2, 1, 3]],
+        );
+        let canceled = AtomicBool::new(false);
+        let faces = placement.overhanging_faces(&mesh, &canceled);
+        assert_eq!(faces.len(), 2);
+        let contacts = placement.place_face_supports(&mesh, &faces, &canceled);
+        assert!(
+            contacts.len() >= 16,
+            "only {} face contacts",
+            contacts.len()
+        );
+    }
+
+    #[test]
     fn point_contacts_consider_all_neighbors_on_an_open_fan() {
         let placement = AutoPlacement::new(
             PlacementConfig::default(),
