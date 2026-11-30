@@ -52,13 +52,17 @@ fn connected_overhangs(
         if canceled.load(Ordering::Relaxed) {
             return Vec::new();
         }
-        for &vertex in mesh.face(face) {
-            if let Some(&other) = owners.get(&vertex) {
+        let vertices = mesh.face(face);
+        for edge in 0..3 {
+            let a = vertices[edge];
+            let b = vertices[(edge + 1) % 3];
+            let edge = (a.min(b), a.max(b));
+            if let Some(&other) = owners.get(&edge) {
                 let a = root(&mut parents, index);
                 let b = root(&mut parents, other);
                 parents[a.max(b)] = a.min(b);
             } else {
-                owners.insert(vertex, index);
+                owners.insert(edge, index);
             }
         }
     }
@@ -536,6 +540,34 @@ mod tests {
         assert_eq!(contacts.len(), 2);
         assert!(contacts.iter().any(|contact| contact.point.x < -9.0));
         assert!(contacts.iter().any(|contact| contact.point.x > 9.0));
+    }
+
+    #[test]
+    fn overhangs_touching_only_at_a_vertex_get_separate_samples() {
+        let mut config = PlacementConfig::default();
+        config.face_support_spacing = 50.0;
+        let placement = AutoPlacement::new(
+            config,
+            SupportPreset::default(),
+            Vector3::repeat(Milimeters::new(100.0)),
+            1.0,
+            0.0,
+        );
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(0.0, 0.0, 10.0),
+                Vector3::new(10.0, 2.0, 10.0),
+                Vector3::new(10.0, -2.0, 10.0),
+                Vector3::new(-10.0, -2.0, 10.0),
+                Vector3::new(-10.0, 2.0, 10.0),
+            ],
+            vec![[0, 1, 2], [0, 3, 4]],
+        );
+        let canceled = AtomicBool::new(false);
+        let faces = placement.overhanging_faces(&mesh, &canceled);
+        let contacts = placement.place_face_supports(&mesh, &faces, &canceled);
+        assert!(contacts.iter().any(|contact| contact.point.x > 2.0));
+        assert!(contacts.iter().any(|contact| contact.point.x < -2.0));
     }
 
     #[test]
