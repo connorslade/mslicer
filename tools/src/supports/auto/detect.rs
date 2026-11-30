@@ -162,6 +162,14 @@ impl AutoPlacement {
             let mut min = Vector2::repeat(f32::INFINITY);
             let mut max = Vector2::repeat(f32::NEG_INFINITY);
             let mut fallback = None;
+            let mut cell_fallbacks = BTreeMap::<(i32, i32), SupportPlacement>::new();
+            let spacing = self.placement.face_support_spacing;
+            let cell_for = |point: Vector3<f32>| {
+                (
+                    (point.x / spacing).floor() as i32,
+                    (point.y / spacing).floor() as i32,
+                )
+            };
             let mut faces = Vec::with_capacity(region.len());
             for &(idx, normal) in &region {
                 if canceled.load(Ordering::Relaxed) {
@@ -181,14 +189,30 @@ impl AutoPlacement {
                 if center.xy().iter().all(|v| v.is_finite())
                     && center.x.abs() <= bed_size.x / 2.0
                     && center.y.abs() <= bed_size.y / 2.0
-                    && fallback
-                        .as_ref()
-                        .is_none_or(|best: &SupportPlacement| center.z < best.point.z)
                 {
-                    fallback = Some(SupportPlacement {
+                    let candidate = SupportPlacement {
                         point: center,
                         normal,
-                    });
+                    };
+                    if fallback
+                        .as_ref()
+                        .is_none_or(|best: &SupportPlacement| center.z < best.point.z)
+                    {
+                        fallback = Some(SupportPlacement {
+                            point: center,
+                            normal,
+                        });
+                    }
+                    if spacing.is_finite() && spacing > 0.0 {
+                        let cell = cell_for(center);
+                        let best = cell_fallbacks.entry(cell).or_insert(candidate);
+                        if center.z < best.point.z {
+                            *best = SupportPlacement {
+                                point: center,
+                                normal,
+                            };
+                        }
+                    }
                 }
             }
             min = min.zip_map(&(-bed_size / 2.0), f32::max);
@@ -231,11 +255,45 @@ impl AutoPlacement {
                     }
                 }
             }
-            if out.len() == start
-                && !canceled.load(Ordering::Relaxed)
-                && let Some(fallback) = fallback
-            {
-                out.push(fallback);
+            if !canceled.load(Ordering::Relaxed) {
+                if spacing.is_finite() && spacing > 0.0 {
+                    let covered_distance = spacing * 0.5;
+                    let covered_distance_sq = covered_distance.powi(2);
+                    let cover_cell = |point: Vector2<f32>| {
+                        (
+                            (point.x / covered_distance).floor() as i32,
+                            (point.y / covered_distance).floor() as i32,
+                        )
+                    };
+                    let mut covered = HashMap::<(i32, i32), Vec<Vector2<f32>>>::new();
+                    for contact in &out[start..] {
+                        covered
+                            .entry(cover_cell(contact.point.xy()))
+                            .or_default()
+                            .push(contact.point.xy());
+                    }
+                    for contact in cell_fallbacks.into_values() {
+                        let point = contact.point.xy();
+                        let (x, y) = cover_cell(point);
+                        let nearby = (-1..=1).any(|dx| {
+                            (-1..=1).any(|dy| {
+                                covered.get(&(x + dx, y + dy)).is_some_and(|points| {
+                                    points.iter().any(|placed| {
+                                        (*placed - point).norm_squared() < covered_distance_sq
+                                    })
+                                })
+                            })
+                        });
+                        if !nearby {
+                            covered.entry((x, y)).or_default().push(point);
+                            out.push(contact);
+                        }
+                    }
+                } else if out.len() == start
+                    && let Some(fallback) = fallback
+                {
+                    out.push(fallback);
+                }
             }
         }
 
@@ -568,6 +626,37 @@ mod tests {
         let contacts = placement.place_face_supports(&mesh, &faces, &canceled);
         assert!(contacts.iter().any(|contact| contact.point.x > 2.0));
         assert!(contacts.iter().any(|contact| contact.point.x < -2.0));
+    }
+
+    #[test]
+    fn narrow_ring_gets_contacts_around_its_hole() {
+        let placement = AutoPlacement::new(
+            PlacementConfig::default(),
+            SupportPreset::default(),
+            Vector3::repeat(Milimeters::new(100.0)),
+            1.0,
+            0.0,
+        );
+        let mut vertices = Vec::new();
+        for radius in [20.0, 19.0] {
+            for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                vertices.push(Vector3::new(x * radius, y * radius, 10.0));
+            }
+        }
+        let mut faces = Vec::new();
+        for side in 0..4 {
+            let next = (side + 1) % 4;
+            faces.push([side, side + 4, next + 4]);
+            faces.push([side, next + 4, next]);
+        }
+        let mesh = Mesh::new(vertices, faces);
+        let canceled = AtomicBool::new(false);
+        let overhangs = placement.overhanging_faces(&mesh, &canceled);
+        let contacts = placement.place_face_supports(&mesh, &overhangs, &canceled);
+        assert!(contacts.iter().any(|contact| contact.point.x < -18.0));
+        assert!(contacts.iter().any(|contact| contact.point.x > 18.0));
+        assert!(contacts.iter().any(|contact| contact.point.y < -18.0));
+        assert!(contacts.iter().any(|contact| contact.point.y > 18.0));
     }
 
     #[test]
