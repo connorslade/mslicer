@@ -273,6 +273,9 @@ impl AutoPlacement {
                             .push(contact.point.xy());
                     }
                     for contact in cell_fallbacks.into_values() {
+                        if canceled.load(Ordering::Relaxed) {
+                            break;
+                        }
                         let point = contact.point.xy();
                         let (x, y) = cover_cell(point);
                         let nearby = (-1..=1).any(|dx| {
