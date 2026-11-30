@@ -452,6 +452,39 @@ mod tests {
     }
 
     #[test]
+    fn face_sampling_covers_a_long_thin_overhang() {
+        let placement = AutoPlacement::new(
+            PlacementConfig::default(),
+            SupportPreset::default(),
+            Vector3::repeat(Milimeters::new(100.0)),
+            1.0,
+            0.0,
+        );
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(-15.0, -1.0, 10.0),
+                Vector3::new(-15.0, 1.0, 10.0),
+                Vector3::new(15.0, -1.0, 10.0),
+                Vector3::new(15.0, 1.0, 10.0),
+            ],
+            vec![[0, 1, 2], [2, 1, 3]],
+        );
+        let canceled = AtomicBool::new(false);
+        let faces = placement.overhanging_faces(&mesh, &canceled);
+        let contacts = placement.place_face_supports(&mesh, &faces, &canceled);
+        assert!(contacts.len() >= 5, "only {} face contacts", contacts.len());
+        for cell in 0..5 {
+            let start = -15.0 + cell as f32 * 6.0;
+            assert!(
+                contacts
+                    .iter()
+                    .any(|contact| (start..start + 6.0).contains(&contact.point.x)),
+                "no contact in cell {cell}"
+            );
+        }
+    }
+
+    #[test]
     fn default_angle_includes_a_forty_five_degree_overhang() {
         let placement = AutoPlacement::new(
             PlacementConfig::default(),
