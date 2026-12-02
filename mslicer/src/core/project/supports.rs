@@ -20,6 +20,7 @@ pub struct Supports {
     raft_offset: f32,
     mesh: Option<(Mesh, FaceMap)>,
     buffers: Option<MeshBuffers>,
+    revision: u64,
 }
 
 impl Supports {
@@ -41,6 +42,7 @@ impl Supports {
             raft_offset: self.raft_offset,
             mesh: None,
             buffers: None,
+            revision: self.revision,
         }
     }
 
@@ -74,6 +76,11 @@ impl Supports {
     pub fn invalidate_cache(&mut self) {
         self.mesh.take();
         self.buffers.take();
+        self.revision = self.revision.wrapping_add(1);
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     pub fn clear(&mut self) {

@@ -190,6 +190,7 @@ impl ModelPipeline {
         self.render(encoder, app, Target::Viewport, passes, None);
 
         let multi = self.viewport.as_ref().unwrap();
+        self.picker.capture_rendered(app);
         self.picker.update(app, gcx, encoder, multi);
     }
 
