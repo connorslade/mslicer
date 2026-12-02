@@ -12,19 +12,21 @@ pub struct Tabs<'a> {
 
 #[derive(Copy, Clone, Hash, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tab {
+    Debug,
     Logs,
     Models,
+    Notes,
     RemotePrint,
     SliceConfig,
     Sliced,
     Supports,
     Viewport,
     Workspace,
-    Notes,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 8] = [
+    pub const ALL: [Tab; 9] = [
+        Self::Debug,
         Self::Logs,
         Self::Models,
         Self::Notes,
@@ -37,6 +39,7 @@ impl Tab {
 
     pub fn name(&self) -> &'static str {
         match self {
+            Self::Debug => "Debug",
             Self::Logs => "Logs",
             Self::Models => "Models",
             Self::Notes => "Notes",
@@ -59,6 +62,7 @@ impl TabViewer for Tabs<'_> {
 
     fn ui(&mut self, ui: &mut Ui, tab: &mut Self::Tab) {
         match tab {
+            Tab::Debug => debug::ui(self.app, ui, self.ctx),
             Tab::Logs => logs::ui(self.app, ui, self.ctx),
             Tab::Models => models::ui(self.app, ui, self.ctx),
             Tab::Notes => notes::ui(self.app, ui, self.ctx),

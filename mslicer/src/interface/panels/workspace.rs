@@ -2,14 +2,10 @@ use std::time::Instant;
 
 use common::units::Milimeter;
 use const_format::concatcp;
-use egui::{
-    Align, CollapsingHeader, Color32, ComboBox, Context, DragValue, Grid, Layout, Response, Theme,
-    Ui, Widget,
-};
+use egui::{CollapsingHeader, ComboBox, Context, DragValue, Grid, Response, Theme, Ui, Widget};
 use egui_phosphor::regular::{
     ARROW_COUNTER_CLOCKWISE, ARROWS_CLOCKWISE, FOLDER, INFO, SELECTION_ALL,
 };
-use egui_plot::{Line, Plot};
 use slicer::geometry::bounds::Bounds3D;
 use tracing::error;
 
@@ -23,13 +19,10 @@ use crate::{
         state::PreviewMode,
     },
     interface::components::{
-        BeingEditedExt,
-        chart::PieChart,
-        collapsing_toggle,
+        BeingEditedExt, collapsing_toggle,
         dragger::{self, dragger},
         grid,
     },
-    system::memory::MemoryBreakdown,
 };
 
 const BASIS_TIP: &str = "Set size to 0px to disable.";
@@ -42,7 +35,6 @@ const MAX_HISTORY_MESH_TIP: &str =
 const SPACENAV_CONNECTED: &str = "Connected to Spacenav.";
 const SPACENAV_UNCONNECTED: &str =
     "Failed to connect to Spacenav. Make sure the daemon is running and reconnect.";
-const AVG_TIME_TIP: &str = "The duration which the frame time and FPS is averaged over.";
 
 pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
     ui.horizontal_wrapped(|ui| {
@@ -447,95 +439,6 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
     ui.collapsing("Keybinds", |ui| {
         ui.visuals_mut().collapsing_header_frame = false;
         app.config.keybinds.ui(ui);
-    });
-
-    ui.add_space(8.0);
-    ui.heading("Stats");
-
-    ui.collapsing("Rendering", |ui| {
-        let avg_time = app.config.render.stats_average_time;
-        let frame_time = app.fps.avg_frame_time(Some(avg_time));
-        grid("stats_rendering").show(ui, |ui| {
-            ui.label("Frame Time");
-            ui.horizontal(|ui| {
-                ui.label(format!("{:.2}ms", frame_time * 1000.0));
-                ui.take_available_width();
-            });
-            ui.end_row();
-
-            ui.label("Frames/sec");
-            ui.label(format!("{:.2}", frame_time.recip()));
-            ui.end_row();
-
-            ui.horizontal(|ui| {
-                ui.label("Average");
-                ui.label(INFO).on_hover_text(AVG_TIME_TIP);
-            });
-            DragValue::new(app.config.render.stats_average_time.raw_mut())
-                .suffix(" s")
-                .speed(0.1)
-                .ui(ui);
-            ui.end_row();
-        });
-
-        ui.add_space(8.0);
-        Plot::new("fps")
-            .width(ui.available_width())
-            .allow_drag(false)
-            .allow_zoom(false)
-            .allow_scroll(false)
-            .allow_boxed_zoom(false)
-            .show_axes([false, true])
-            .view_aspect(3.0)
-            .default_y_bounds(0.0, 2.0 / frame_time as f64)
-            .show(ui, |plot| {
-                let series = app
-                    .fps
-                    .fps_history()
-                    .enumerate()
-                    .map(|(x, y)| [x as f64, y as f64])
-                    .collect::<Vec<_>>();
-                plot.add(Line::new("", series).color(Color32::WHITE));
-            });
-        ui.add_space(4.0);
-    });
-
-    ui.collapsing("Memory", |ui| {
-        let report = MemoryBreakdown::create(app);
-        let mib = |bytes| bytes as f32 / B_PER_MIB as f32;
-
-        ui.horizontal(|ui| {
-            grid("memory").show(ui, |ui| {
-                ui.label("Models");
-                ui.label(format!("{:.2} MiB", mib(report.models)));
-                ui.end_row();
-
-                ui.label("History");
-                ui.label(format!("{:.2} MiB", mib(report.history)));
-                ui.end_row();
-
-                ui.label("Sliced");
-                ui.label(format!("{:.2} MiB", mib(report.sliced)));
-                ui.end_row();
-
-                ui.label("Other");
-                ui.label(format!("{:.2} MiB", mib(report.remaining())));
-                ui.end_row();
-
-                ui.strong("Total");
-                ui.label(format!("{:.2} MiB", mib(report.total)));
-                ui.end_row();
-            });
-
-            ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                PieChart::new(ui.available_width().min(ui.available_height()))
-                    .slice("Models", report.models as f32)
-                    .slice("Sliced", report.sliced as f32)
-                    .slice("History", report.history as f32)
-                    .slice("Other", report.remaining() as f32)
-                    .show(ui);
-            });
-        })
     });
 }
 

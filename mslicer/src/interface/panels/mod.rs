@@ -3,6 +3,7 @@ use std::{
     ops::{Deref, DerefMut},
 };
 
+mod debug;
 mod logs;
 mod models;
 mod notes;
