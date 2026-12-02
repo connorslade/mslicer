@@ -6,6 +6,7 @@ use egui_phosphor::regular::{INFO, MAGNIFYING_GLASS};
 use egui_wgpu::Callback;
 use nalgebra::{Matrix4, Rotation3, Vector2, Vector3};
 use slicer::geometry::bounds::Bounds2D;
+use tools::supports::SupportId;
 
 use crate::{
     core::{
@@ -85,7 +86,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
 
                 if let Some(hover) = app.state.hovered_geometry
                     && let Some(model) = app.project.model(hover.model)
-                    && let Some(support) = model.supports.support_for_face(hover.face)
+                    && let Some(support) = hovered_support_id(model, hover)
                 {
                     (app.state.selected_supports).support_clicked(model.id, support);
                 }
@@ -282,8 +283,7 @@ fn paint_hover_overlay(ui: &mut Ui, app: &mut App, hover: GeometryHit, px: Pos2)
                                 ui.end_row();
                             }
 
-                            if hover.support
-                                && let Some(id) = model.supports.support_for_face(hover.face)
+                            if let Some(id) = hovered_support_id(model, hover)
                                 && let Some(support) = model.supports.get(id)
                             {
                                 ui.label("Support");
@@ -384,13 +384,21 @@ fn hovered_model_face(model: &Model, hover: GeometryHit) -> Option<usize> {
         .filter(|&face| face < model.mesh.face_count())
 }
 
+fn hovered_support_id(model: &mut Model, hover: GeometryHit) -> Option<SupportId> {
+    if !hover.support || hover.model != model.id {
+        return None;
+    }
+    model.supports.support_for_face(hover.face)
+}
+
 #[cfg(test)]
 mod tests {
     use nalgebra::Vector3;
     use slicer::geometry::mesh::Mesh;
 
-    use super::hovered_model_face;
+    use super::{hovered_model_face, hovered_support_id};
     use crate::core::{project::model::Model, state::GeometryHit};
+    use tools::supports::mesh::SupportPreset;
 
     #[test]
     fn support_and_stale_hover_faces_are_not_model_faces() {
@@ -413,6 +421,54 @@ mod tests {
             hovered_model_face(
                 &model,
                 GeometryHit {
+                    support: true,
+                    ..hover
+                }
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn model_face_number_cannot_select_a_support() {
+        let mesh = Mesh::new(
+            vec![Vector3::zeros(), Vector3::x(), Vector3::y()],
+            vec![[0, 1, 2]],
+        );
+        let mut model = Model::from_mesh(mesh);
+        model.supports.set_resolution(12);
+        model.supports.set_raft(1.0, 0.5);
+        model.supports.add_manual(
+            &SupportPreset::LIGHT,
+            [
+                Vector3::new(0.0, 0.0, 4.0),
+                Vector3::new(0.0, 0.0, 2.0),
+                Vector3::new(0.0, 0.0, 1.5),
+            ],
+        );
+        let support = model.supports.manual().next().unwrap().id;
+        let face = 0;
+        let hover = GeometryHit {
+            model: model.id,
+            support: false,
+            face,
+        };
+        assert_eq!(hovered_support_id(&mut model, hover), None);
+        assert_eq!(
+            hovered_support_id(
+                &mut model,
+                GeometryHit {
+                    support: true,
+                    ..hover
+                }
+            ),
+            Some(support)
+        );
+        assert_eq!(
+            hovered_support_id(
+                &mut model,
+                GeometryHit {
+                    model: Model::from_mesh(Mesh::new(Vec::new(), Vec::new())).id,
                     support: true,
                     ..hover
                 }
