@@ -540,6 +540,42 @@ mod tests {
     }
 
     #[test]
+    fn auto_generation_routes_on_an_open_non_manifold_mesh() {
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(0.0, 0.0, 10.0),
+                Vector3::new(6.0, 0.0, 11.0),
+                Vector3::new(0.0, 6.0, 11.0),
+                Vector3::new(-6.0, 0.0, 11.0),
+                Vector3::new(0.0, -6.0, 11.0),
+            ],
+            vec![[0, 2, 1], [0, 3, 2], [0, 2, 4]],
+        );
+        let half_edge = HalfEdgeMesh::build_from_mesh(mesh.inner());
+        let bvh = Bvh::build(mesh.inner(), Progress::new());
+        let result = placement().generate_supports(
+            &mesh,
+            &half_edge,
+            &bvh,
+            &[],
+            &[],
+            &Progress::new(),
+            &AtomicBool::new(false),
+        );
+
+        assert!(result.candidates > 0);
+        assert!(!result.supports.is_empty());
+        assert!(result.supports.iter().all(|[contact, tip, middle]| {
+            [contact, tip, middle]
+                .iter()
+                .all(|point| point.iter().all(|value| value.is_finite()))
+                && (10.0..=11.0).contains(&contact.z)
+                && tip.z < contact.z
+                && middle.z > 1.0
+        }));
+    }
+
+    #[test]
     fn blocked_contact_does_not_suppress_a_nearby_routable_contact() {
         let mesh = Mesh::new(
             vec![
