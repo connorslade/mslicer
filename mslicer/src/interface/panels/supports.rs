@@ -613,7 +613,7 @@ mod tests {
             &platform,
             Vector3::new(std::f32::consts::FRAC_PI_4, 0.0, 0.0),
         );
-        model.align_to_bed();
+        model.align_to_bed(&platform);
         assert!(model.mesh.position().z > 5.0);
         assert!(
             slicer::geometry::bounds::Bounds3D::from_mesh(&model.mesh)

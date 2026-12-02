@@ -108,7 +108,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
                     let center = model.bounds.center();
                     model.set_rotation(&platform, rotation);
                     model.set_bounds_center(&platform, center);
-                    model.align_to_bed();
+                    model.align_to_bed(&platform);
                 }
             }
         }

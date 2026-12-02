@@ -191,8 +191,7 @@ pub fn model_properties(
             let old_pos = model.mesh.position();
             app.history.track_model(id, ModelAction::Position(old_pos));
 
-            model.align_to_bed();
-            model.update_oob(platform);
+            model.align_to_bed(platform);
         }
 
         if ui.button(concatcp!(SWAP, " Replace")).clicked() {

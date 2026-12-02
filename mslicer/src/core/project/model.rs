@@ -205,12 +205,11 @@ impl Model {
 }
 
 impl Model {
-    pub fn align_to_bed(&mut self) {
+    pub fn align_to_bed(&mut self, platform: &Vector3<Milimeters>) {
         let Bounds3D { min, .. } = self.bounds;
 
         let pos = self.mesh.position() - Vector3::z() * min.z;
-        self.mesh.set_position(pos);
-        self.supports.set_transform(&self.mesh);
+        self.set_position(platform, pos);
     }
 
     pub fn update_oob(&mut self, platform: &Vector3<Milimeters>) {
@@ -357,3 +356,38 @@ impl PartialEq for Model {
 }
 
 id_type!(ModelId, u32);
+
+#[cfg(test)]
+mod tests {
+    use std::f32::consts::FRAC_PI_2;
+
+    use common::units::Milimeters;
+    use nalgebra::Vector3;
+    use slicer::geometry::{bounds::Bounds3D, mesh::Mesh};
+
+    use super::{MeshWarnings, Model};
+
+    #[test]
+    fn align_to_bed_refreshes_bounds_and_out_of_bounds_warning() {
+        let platform = Vector3::repeat(Milimeters::new(20.0));
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(-2.0, 0.0, 4.0),
+                Vector3::new(2.0, 0.0, 4.0),
+                Vector3::new(0.0, 1.0, 6.0),
+            ],
+            vec![[0, 1, 2]],
+        );
+        let mut model = Model::from_mesh(mesh);
+        model.set_rotation(&platform, Vector3::new(0.0, FRAC_PI_2, 0.0));
+        assert!(model.bounds.min.z < 0.0);
+        assert!(model.warnings.contains(MeshWarnings::OutOfBounds));
+
+        model.align_to_bed(&platform);
+        let actual = Bounds3D::from_mesh(&model.mesh);
+        assert!(model.bounds.min.z.abs() < 1e-5);
+        assert!((model.bounds.min - actual.min).norm() < 1e-5);
+        assert!((model.bounds.max - actual.max).norm() < 1e-5);
+        assert!(!model.warnings.contains(MeshWarnings::OutOfBounds));
+    }
+}
