@@ -336,6 +336,18 @@ mod tests {
         let raster = Slicer::new(config.clone(), vec![slicer_model()]).slice_raster();
         assert!(raster[1].area > 0, "raft absent from raster layer");
         assert!(raster[25].area > 0, "post absent from raster layer");
+        for i in 9..=10 {
+            let lower = rle::decode_vec(&*raster[i].data);
+            let upper = rle::decode_vec(&*raster[i + 1].data);
+            assert!(
+                lower
+                    .iter()
+                    .zip(upper.iter())
+                    .any(|(&a, &b)| a > 0 && b > 0),
+                "post has no pixel connection to the raft between layers {i} and {}",
+                i + 1
+            );
+        }
         assert!(
             raster.iter().all(|layer| layer.defects == 0),
             "support or raft has raster scanline defects"
