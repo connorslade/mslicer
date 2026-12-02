@@ -27,6 +27,7 @@ pub struct UiState {
     pub queue_reset_ui: bool,
     pub line_support_debug: Vec<[Vector3<f32>; 2]>,
     pub tool: Tool,
+    pub(crate) tool_revision: u64,
 
     // support stuff
     pub workspace: WorkspaceHover,
@@ -79,7 +80,7 @@ pub enum PreviewMode {
     Static,
 }
 
-#[derive(Default, PartialEq, Eq)]
+#[derive(Default, Copy, Clone, PartialEq, Eq)]
 pub enum Tool {
     #[default]
     Select,
@@ -101,6 +102,19 @@ pub struct GeometryHit {
     pub face: u32,
     geometry_revision: u64,
     support_revision: u64,
+}
+
+impl UiState {
+    pub fn set_tool(&mut self, tool: Tool) {
+        if self.tool != tool {
+            self.tool = tool;
+            self.tool_revision = self.tool_revision.wrapping_add(1);
+        }
+    }
+
+    pub fn tool_revision(&self) -> u64 {
+        self.tool_revision
+    }
 }
 
 impl GeometryHit {

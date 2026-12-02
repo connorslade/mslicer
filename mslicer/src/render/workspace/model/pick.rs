@@ -39,8 +39,17 @@ pub struct ModelPicker {
     state: StateMachine,
 
     // area selection
-    areas: Vec<(Buffer, Extent3d, Arc<AtomicBool>, PickSnapshot)>,
+    areas: Vec<AreaPick>,
     rendered: PickSnapshot,
+}
+
+struct AreaPick {
+    buffer: Buffer,
+    extent: Extent3d,
+    ready: Arc<AtomicBool>,
+    snapshot: PickSnapshot,
+    tool: Tool,
+    tool_revision: u64,
 }
 
 enum StateMachine {
@@ -122,9 +131,14 @@ impl ModelPicker {
             let _ = gcx.device.poll(PollType::Poll);
         }
 
-        self.areas.retain(|(buffer, extent, ready, snapshot)| {
-            let ready = ready.load(Ordering::Relaxed);
-            ready.then(|| download_area(app, buffer, extent, snapshot));
+        self.areas.retain(|area| {
+            let ready = area.ready.load(Ordering::Relaxed);
+            if ready
+                && app.state.tool == area.tool
+                && app.state.tool_revision() == area.tool_revision
+            {
+                download_area(app, &area.buffer, &area.extent, &area.snapshot, area.tool);
+            }
 
             !ready
         });
@@ -197,7 +211,7 @@ impl ModelPicker {
 }
 
 pub fn pick_selection(app: &mut App, area: Bounds2D) {
-    if area.is_empty() {
+    if !matches!(app.state.tool, Tool::Select | Tool::Support) {
         return;
     }
 
@@ -211,17 +225,8 @@ pub fn pick_selection(app: &mut App, area: Bounds2D) {
     };
 
     let texture = viewport.model_target.texture();
-    let (Some(start), Some(end)) = (
-        uv_to_origin(texture.size(), area.min.map(|x| x.saturate())),
-        uv_to_origin(texture.size(), area.max.map(|x| x.saturate())),
-    ) else {
+    let Some((start, extent)) = area_to_pixels(texture.size(), area) else {
         return;
-    };
-
-    let extent = Extent3d {
-        width: end.x - start.x,
-        height: end.y - start.y,
-        depth_or_array_layers: 1,
     };
     let padded_width = (extent.width * 8).next_multiple_of(COPY_BYTES_PER_ROW_ALIGNMENT);
 
@@ -261,11 +266,52 @@ pub fn pick_selection(app: &mut App, area: Bounds2D) {
     );
 
     let snapshot = resources.model.picker.rendered.clone();
-    resources
-        .model
-        .picker
-        .areas
-        .push((staging, extent, ready, snapshot));
+    resources.model.picker.areas.push(AreaPick {
+        buffer: staging,
+        extent,
+        ready,
+        snapshot,
+        tool: app.state.tool,
+        tool_revision: app.state.tool_revision(),
+    });
+}
+
+fn area_to_pixels(size: Extent3d, area: Bounds2D) -> Option<(Origin3d, Extent3d)> {
+    if size.width == 0
+        || size.height == 0
+        || !area
+            .min
+            .iter()
+            .chain(area.max.iter())
+            .all(|x| x.is_finite())
+    {
+        return None;
+    }
+
+    let min = area.min.map(|x| x.saturate());
+    let max = area.max.map(|x| x.saturate());
+    if min.x >= max.x || min.y >= max.y {
+        return None;
+    }
+
+    let start = Origin3d {
+        x: (min.x * size.width as f32).floor() as u32,
+        y: (min.y * size.height as f32).floor() as u32,
+        z: 0,
+    };
+    let end = Origin3d {
+        x: (max.x * size.width as f32).ceil() as u32,
+        y: (max.y * size.height as f32).ceil() as u32,
+        z: 0,
+    };
+    Some((
+        start,
+        Extent3d {
+            width: end.x - start.x,
+            height: end.y - start.y,
+            depth_or_array_layers: 1,
+        },
+    ))
 }
 
 fn uv_to_origin(size: Extent3d, uv: Vector2<f32>) -> Option<Origin3d> {
@@ -279,7 +325,13 @@ fn uv_to_origin(size: Extent3d, uv: Vector2<f32>) -> Option<Origin3d> {
     in_bounds.then_some(pos)
 }
 
-fn download_area(app: &mut App, buffer: &Buffer, extent: &Extent3d, snapshot: &PickSnapshot) {
+fn download_area(
+    app: &mut App,
+    buffer: &Buffer,
+    extent: &Extent3d,
+    snapshot: &PickSnapshot,
+    tool: Tool,
+) {
     let view = buffer.slice(..).get_mapped_range();
     let data = bytemuck::cast_slice::<_, [u32; 2]>(&view);
 
@@ -298,7 +350,7 @@ fn download_area(app: &mut App, buffer: &Buffer, extent: &Extent3d, snapshot: &P
                 continue;
             }
 
-            match app.state.tool {
+            match tool {
                 Tool::Select if !support => app.state.selected.select_model(model_id),
                 Tool::Support if support => {
                     if let Some(support_id) = model.supports.support_for_face(face) {
@@ -313,12 +365,17 @@ fn download_area(app: &mut App, buffer: &Buffer, extent: &Extent3d, snapshot: &P
 
 #[cfg(test)]
 mod tests {
-    use nalgebra::Vector3;
+    use nalgebra::{Vector2, Vector3};
+    use slicer::geometry::bounds::Bounds2D;
     use slicer::geometry::mesh::Mesh;
     use tools::supports::mesh::SupportPreset;
+    use wgpu::Extent3d;
 
-    use super::{PickSnapshot, PickVersion};
-    use crate::core::project::model::Model;
+    use super::{PickSnapshot, PickVersion, area_to_pixels};
+    use crate::core::{
+        project::model::Model,
+        state::{Tool, UiState},
+    };
 
     #[test]
     fn stale_pick_rejects_changed_supports_mesh_transform_and_visibility() {
@@ -356,5 +413,52 @@ mod tests {
 
         model.hidden = true;
         assert!(!snapshot.accepts(&model, false));
+    }
+
+    #[test]
+    fn area_pick_uses_nonzero_pixels_and_accepts_viewport_edges() {
+        let size = Extent3d {
+            width: 100,
+            height: 80,
+            depth_or_array_layers: 1,
+        };
+        let area = |min, max| Bounds2D { min, max };
+
+        let (start, extent) = area_to_pixels(
+            size,
+            area(Vector2::new(0.201, 0.301), Vector2::new(0.202, 0.302)),
+        )
+        .unwrap();
+        assert_eq!(
+            (start.x, start.y, extent.width, extent.height),
+            (20, 24, 1, 1)
+        );
+
+        let (start, extent) =
+            area_to_pixels(size, area(Vector2::new(0.9, 0.9), Vector2::new(1.0, 1.0))).unwrap();
+        assert_eq!(
+            (start.x, start.y, extent.width, extent.height),
+            (90, 72, 10, 8)
+        );
+
+        assert!(area_to_pixels(size, area(Vector2::zeros(), Vector2::zeros())).is_none());
+        assert!(area_to_pixels(size, area(Vector2::new(-1.0, -1.0), Vector2::zeros())).is_none());
+        assert!(
+            area_to_pixels(
+                size,
+                area(Vector2::new(f32::NAN, 0.0), Vector2::new(1.0, 1.0))
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn area_pick_tool_generation_changes_even_if_original_tool_returns() {
+        let mut state = UiState::default();
+        let original = state.tool_revision();
+        state.set_tool(Tool::Support);
+        state.set_tool(Tool::Select);
+        assert!(state.tool == Tool::Select);
+        assert_ne!(state.tool_revision(), original);
     }
 }

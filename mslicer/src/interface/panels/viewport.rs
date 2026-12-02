@@ -183,7 +183,7 @@ fn paint_toolbar(app: &mut App, ctx: &Context, rect: &Rect) {
                             .on_hover_text(format!("{}\nShortcut: {}", tool.name(), i + 1));
 
                         let shortcut = app.config.keybinds.consume(ui.ctx(), tool.keybind());
-                        (button.clicked() || shortcut).then(|| app.state.tool = tool);
+                        (button.clicked() || shortcut).then(|| app.state.set_tool(tool));
                     }
 
                     ui.separator();
