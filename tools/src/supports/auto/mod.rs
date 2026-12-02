@@ -426,13 +426,155 @@ impl Default for PlacementConfig {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::sync::{Arc, atomic::AtomicBool};
 
-    use common::progress::Progress;
+    use common::{progress::Progress, units::Milimeters};
     use nalgebra::Vector3;
-    use slicer::geometry::{mesh::Mesh, partitioning::Bvh};
+    use slicer::geometry::{
+        mesh::{HalfEdgeMesh, Mesh},
+        partitioning::Bvh,
+    };
 
-    use super::{MeshObstacle, SupportPath, foot_fits_plate, intersects_any};
+    use super::{
+        AutoPlacement, MeshObstacle, PlacementConfig, SupportPath, foot_fits_plate, intersects_any,
+    };
+    use crate::supports::mesh::SupportPreset;
+
+    fn placement() -> AutoPlacement {
+        AutoPlacement::new(
+            PlacementConfig::default(),
+            SupportPreset::default(),
+            Vector3::repeat(Milimeters::new(40.0)),
+            1.0,
+            0.0,
+        )
+    }
+
+    fn raised_box() -> Mesh {
+        Mesh::new(
+            vec![
+                Vector3::new(-6.0, -6.0, 10.0),
+                Vector3::new(-6.0, 6.0, 10.0),
+                Vector3::new(6.0, -6.0, 10.0),
+                Vector3::new(6.0, 6.0, 10.0),
+                Vector3::new(-6.0, -6.0, 13.0),
+                Vector3::new(-6.0, 6.0, 13.0),
+                Vector3::new(6.0, -6.0, 13.0),
+                Vector3::new(6.0, 6.0, 13.0),
+            ],
+            vec![
+                [0, 1, 2],
+                [2, 1, 3],
+                [4, 6, 5],
+                [6, 7, 5],
+                [0, 2, 4],
+                [2, 6, 4],
+                [1, 5, 3],
+                [5, 7, 3],
+                [0, 4, 1],
+                [4, 5, 1],
+                [2, 3, 6],
+                [3, 7, 6],
+            ],
+        )
+    }
+
+    #[test]
+    fn auto_generation_routes_multiple_contacts_below_a_closed_box() {
+        let mesh = raised_box();
+        let half_edge = HalfEdgeMesh::build_from_mesh(mesh.inner());
+        let bvh = Bvh::build(mesh.inner(), Progress::new());
+        let result = placement().generate_supports(
+            &mesh,
+            &half_edge,
+            &bvh,
+            &[],
+            &[],
+            &Progress::new(),
+            &AtomicBool::new(false),
+        );
+
+        assert!(result.candidates >= 2);
+        assert!(
+            result.supports.len() >= 2,
+            "routed {} supports",
+            result.supports.len()
+        );
+        for [contact, tip, middle] in result.supports {
+            assert!((contact.z - 10.0).abs() < 1e-4);
+            assert!(((tip - contact).norm() - 2.0).abs() < 1e-4);
+            assert!(tip.z < contact.z);
+            assert!(middle.z > 1.0);
+            assert!(middle.iter().all(|value| value.is_finite()));
+        }
+    }
+
+    #[test]
+    fn blocked_contact_does_not_suppress_a_nearby_routable_contact() {
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(-4.0, -1.0, 10.0),
+                Vector3::new(-4.0, 1.0, 10.0),
+                Vector3::new(-2.0, 0.0, 10.0),
+                Vector3::new(2.0, -1.0, 10.0),
+                Vector3::new(2.0, 1.0, 10.0),
+                Vector3::new(4.0, 0.0, 10.0),
+            ],
+            vec![[0, 1, 2], [3, 4, 5]],
+        );
+        let half_edge = HalfEdgeMesh::build_from_mesh(mesh.inner());
+        let bvh = Bvh::build(mesh.inner(), Progress::new());
+        let blocker = Mesh::new(
+            vec![
+                Vector3::new(-7.0, -5.0, 9.0),
+                Vector3::new(-7.0, 5.0, 9.0),
+                Vector3::new(0.0, -5.0, 9.0),
+                Vector3::new(0.0, 5.0, 9.0),
+            ],
+            vec![[0, 1, 2], [2, 1, 3]],
+        );
+        let obstacles = [MeshObstacle {
+            bvh: Arc::new(Bvh::build(blocker.inner(), Progress::new())),
+            mesh: blocker,
+        }];
+        let mut placement = placement();
+        placement.placement.face_support_spacing = 50.0;
+        placement.placement.min_spacing = 8.0;
+
+        let result = placement.generate_supports(
+            &mesh,
+            &half_edge,
+            &bvh,
+            &obstacles,
+            &[],
+            &Progress::new(),
+            &AtomicBool::new(false),
+        );
+
+        assert_eq!(result.candidates, 2);
+        assert_eq!(result.supports.len(), 1);
+        assert!(result.supports[0][0].x > 0.0);
+    }
+
+    #[test]
+    fn pre_canceled_auto_generation_returns_no_contacts_or_paths() {
+        let mesh = raised_box();
+        let half_edge = HalfEdgeMesh::build_from_mesh(mesh.inner());
+        let bvh = Bvh::build(mesh.inner(), Progress::new());
+
+        let result = placement().generate_supports(
+            &mesh,
+            &half_edge,
+            &bvh,
+            &[],
+            &[],
+            &Progress::new(),
+            &AtomicBool::new(true),
+        );
+
+        assert_eq!(result.candidates, 0);
+        assert!(result.supports.is_empty());
+    }
 
     #[test]
     fn raft_footprint_reserves_clearance_at_plate_edge() {

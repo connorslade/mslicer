@@ -23,6 +23,10 @@ pub fn detect_islands(
         progress.set_finished();
         return Vec::new();
     }
+    if width == 0 || rows == 0 {
+        progress.set_finished();
+        return vec![Vec::new(); layers.len() - 1];
+    }
 
     let mut prev = Vec::new();
     let mut curr = condensed_layer_rows(&layers[0], width);
@@ -36,6 +40,20 @@ pub fn detect_islands(
 
         // Group areas of adjacent pixels
         let mut clusters = Clusters::default();
+        if let Some(first_row) = curr.first() {
+            let mut position = 0;
+            for (index, &size) in first_row.iter().enumerate() {
+                if index % 2 != 0 && size > 0 {
+                    clusters.insert(ClusterRun {
+                        row: 0,
+                        index,
+                        position,
+                        size,
+                    });
+                }
+                position += size;
+            }
+        }
         for row in 1..rows as usize {
             rle::bits::cluster_row_adjacency(&mut clusters, &curr, row - 1, row);
         }
@@ -99,10 +117,84 @@ fn row_overlaps(rows: &[Vec<u64>], run: &ClusterRun) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use common::{container::Run, slice::ExposureConfig, units::Milimeters};
+
+    fn layer(rows: &[&[u8]]) -> Layer {
+        let pixels = rows.iter().flat_map(|row| row.iter().copied());
+        let mut runs: Vec<Run> = Vec::new();
+        for value in pixels {
+            if let Some(last) = runs.last_mut()
+                && last.value == value
+            {
+                last.length += 1;
+                continue;
+            }
+            runs.push(Run::new(1, value));
+        }
+        Layer::new(runs, Milimeters::new(0.05), ExposureConfig::default())
+    }
 
     #[test]
     fn empty_slice_has_no_islands() {
         let islands = detect_islands(Vector2::new(8, 8), &[], Progress::new(), true);
         assert!(islands.is_empty());
+    }
+
+    #[test]
+    fn marks_only_the_cluster_disconnected_from_the_previous_layer() {
+        let layers = [
+            layer(&[&[0, 0, 0, 0], &[1, 0, 0, 0], &[0, 0, 0, 0]]),
+            layer(&[&[1, 0, 0, 0], &[1, 0, 0, 1], &[0, 0, 0, 0]]),
+        ];
+
+        let islands = detect_islands(Vector2::new(4, 3), &layers, Progress::new(), false);
+        assert_eq!(islands, vec![vec![7, 1]]);
+    }
+
+    #[test]
+    fn detects_an_island_in_the_first_raster_row() {
+        let layers = [
+            layer(&[&[0, 0, 0, 0], &[0, 0, 0, 0]]),
+            layer(&[&[0, 0, 1, 0], &[0, 0, 0, 0]]),
+        ];
+
+        let islands = detect_islands(Vector2::new(4, 2), &layers, Progress::new(), false);
+        assert_eq!(islands, vec![vec![2, 1]]);
+    }
+
+    #[test]
+    fn detects_an_island_in_a_single_row_layer() {
+        let layers = [layer(&[&[0, 0, 0, 0]]), layer(&[&[0, 0, 1, 0]])];
+
+        let islands = detect_islands(Vector2::new(4, 1), &layers, Progress::new(), false);
+        assert_eq!(islands, vec![vec![2, 1]]);
+    }
+
+    #[test]
+    fn zero_width_produces_empty_annotations_without_stalling() {
+        let layers = [layer(&[&[0, 0, 0, 0]]), layer(&[&[0, 0, 1, 0]])];
+        let progress = Progress::new();
+
+        let islands = detect_islands(Vector2::new(0, 1), &layers, progress.clone(), false);
+        assert_eq!(islands, vec![Vec::<u64>::new()]);
+        assert!(progress.complete());
+    }
+
+    #[test]
+    fn cascade_repeats_an_unsupported_island_on_higher_layers() {
+        let layers = [
+            layer(&[&[0, 0, 0, 0], &[0, 0, 0, 0]]),
+            layer(&[&[0, 0, 0, 0], &[0, 0, 1, 0]]),
+            layer(&[&[0, 0, 0, 0], &[0, 0, 1, 0]]),
+        ];
+
+        assert_eq!(
+            detect_islands(Vector2::new(4, 2), &layers, Progress::new(), true),
+            vec![vec![6, 1], vec![6, 1]]
+        );
+        assert_eq!(
+            detect_islands(Vector2::new(4, 2), &layers, Progress::new(), false),
+            vec![vec![6, 1], vec![]]
+        );
     }
 }

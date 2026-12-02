@@ -234,3 +234,151 @@ fn support_sources(models: &[Model], target: ModelId) -> Vec<(ModelId, Support)>
     }
     sources
 }
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        path::PathBuf,
+        sync::Arc,
+        thread,
+        time::{Duration, Instant},
+    };
+
+    use common::progress::Progress;
+    use nalgebra::Vector3;
+    use slicer::geometry::{
+        mesh::{HalfEdgeMesh, Mesh},
+        partitioning::Bvh,
+    };
+
+    use super::GenerateSupports;
+    use crate::{
+        core::{
+            config::Config,
+            history::History,
+            project::{Project, model::Model},
+            state::UiState,
+        },
+        interface::{panels::Panels, popup::PopupManager},
+        task::{
+            Task, TaskApp,
+            thread::{TaskResult, TaskThread},
+        },
+    };
+
+    fn applied_support_count_after(change: impl FnOnce(&mut Project)) -> (usize, usize) {
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(-5.0, -5.0, 10.0),
+                Vector3::new(-5.0, 5.0, 10.0),
+                Vector3::new(5.0, -5.0, 10.0),
+            ],
+            vec![[0, 1, 2]],
+        );
+        let mut model = Model::from_mesh(mesh);
+        model.bvh = Some(Arc::new(Bvh::build(model.mesh.inner(), Progress::new())));
+        model.half_edge = Some(Arc::new(HalfEdgeMesh::build_from_mesh(model.mesh.inner())));
+        let id = model.id;
+        let mut project = Project::default();
+        project.models.push(model);
+
+        let settings = &project.support_config;
+        let mut task = GenerateSupports::new(
+            project.slice_config.platform_size,
+            settings.auto_placement.clone(),
+            settings.preset.clone(),
+            settings.raft_height.raw(),
+            settings.raft_offset.raw(),
+            &project.models,
+            id,
+        )
+        .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let generated = loop {
+            match task.handle.poll_ignore_err() {
+                TaskResult::Completed(result) => break result,
+                TaskResult::Pending => {
+                    assert!(
+                        Instant::now() < deadline,
+                        "support generation did not finish"
+                    );
+                    thread::yield_now();
+                }
+                _ => panic!("support generation failed"),
+            }
+        };
+        assert!(!generated.supports.is_empty());
+
+        change(&mut project);
+        task.handle = TaskThread::complete(generated);
+        let mut config = Config::default();
+        let mut panels = Panels::new(&mut config);
+        let mut config_dir = PathBuf::new();
+        let mut popup = PopupManager::default();
+        let mut slice_operation = None;
+        let mut state = UiState::default();
+        let mut history = History::default();
+        let mut app = TaskApp {
+            config_dir: &mut config_dir,
+            panels: &mut panels,
+            popup: &mut popup,
+            slice_operation: &mut slice_operation,
+            state: &mut state,
+            config: &mut config,
+            project: &mut project,
+            history: &mut history,
+        };
+        let poll = task.poll(&mut app);
+        assert!(poll.complete);
+        (
+            project.models[0].supports.automatic().count(),
+            history.history.len(),
+        )
+    }
+
+    #[test]
+    fn stale_auto_generation_is_discarded_after_project_changes() {
+        let (supports, history) = applied_support_count_after(|_| {});
+        assert!(supports > 0);
+        assert_eq!(history, 1);
+
+        let settings_changed = applied_support_count_after(|project| {
+            project.support_config.auto_placement.min_spacing += 1.0;
+        });
+        assert_eq!(settings_changed, (0, 0));
+
+        let transform_changed = applied_support_count_after(|project| {
+            project.models[0]
+                .mesh
+                .set_position(Vector3::new(1.0, 0.0, 0.0));
+        });
+        assert_eq!(transform_changed, (0, 0));
+
+        let obstacles_changed = applied_support_count_after(|project| {
+            let mesh = project.models[0].mesh.clone();
+            project.models.push(Model::from_mesh(mesh));
+        });
+        assert_eq!(obstacles_changed, (0, 0));
+
+        let hidden_model_added = applied_support_count_after(|project| {
+            let mesh = project.models[0].mesh.clone();
+            project
+                .models
+                .push(Model::from_mesh(mesh).with_hidden(true));
+        });
+        assert!(hidden_model_added.0 > 0);
+        assert_eq!(hidden_model_added.1, 1);
+
+        let supports_changed = applied_support_count_after(|project| {
+            project.models[0].supports.add_manual(
+                &project.support_config.preset,
+                [
+                    Vector3::new(0.0, 0.0, 10.0),
+                    Vector3::new(0.0, 0.0, 8.0),
+                    Vector3::new(0.0, 0.0, 3.0),
+                ],
+            );
+        });
+        assert_eq!(supports_changed, (0, 0));
+    }
+}
