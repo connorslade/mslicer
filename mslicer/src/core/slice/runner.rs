@@ -157,6 +157,8 @@ fn transform_mesh(mesh: &mut Mesh, mm_to_px: Vector3<f32>, offset: Vector3<f32>)
 
 #[cfg(test)]
 mod tests {
+    use std::f32::consts::FRAC_PI_2;
+
     use common::{container::rle, slice::SliceConfig, units::Milimeters};
     use nalgebra::{Vector2, Vector3};
     use slicer::{geometry::mesh::Mesh, slicer::Slicer};
@@ -165,9 +167,8 @@ mod tests {
     use super::prepare_slicer_models;
     use crate::core::project::model::Model;
 
-    #[test]
-    fn slice_inputs_exclude_hidden_supports_and_inherit_model_exposure() {
-        let mesh = Mesh::new(
+    fn raised_box() -> Mesh {
+        Mesh::new(
             vec![
                 Vector3::new(-2.0, -2.0, 4.0),
                 Vector3::new(-2.0, 2.0, 4.0),
@@ -192,7 +193,12 @@ mod tests {
                 [2, 3, 6],
                 [3, 7, 6],
             ],
-        );
+        )
+    }
+
+    #[test]
+    fn slice_inputs_exclude_hidden_supports_and_inherit_model_exposure() {
+        let mesh = raised_box();
         let make_model = |hidden, exposure| {
             let mut model = Model::from_mesh(mesh.clone())
                 .with_hidden(hidden)
@@ -219,7 +225,9 @@ mod tests {
         assert!(out.iter().all(|model| model.exposure == 96));
         assert_eq!(
             triangles,
-            out.iter().map(|model| model.mesh.face_count() as u64).sum::<u64>()
+            out.iter()
+                .map(|model| model.mesh.face_count() as u64)
+                .sum::<u64>()
         );
 
         let mut config = SliceConfig::default();
@@ -235,5 +243,53 @@ mod tests {
                 .iter()
                 .all(|&pixel| pixel == 0 || pixel == expected)
         );
+    }
+
+    #[test]
+    fn scaled_moved_and_rotated_model_keeps_sliced_support_contact_and_bed_raft() {
+        let mut model = Model::from_mesh(raised_box());
+        model.supports.set_resolution(12);
+        model.supports.set_raft(1.0, 0.5);
+        model.supports.add_manual(
+            &SupportPreset::LIGHT,
+            [
+                Vector3::new(1.0, 0.0, 4.0),
+                Vector3::new(1.0, 0.0, 2.0),
+                Vector3::new(1.0, 0.0, 1.5),
+            ],
+        );
+        let platform = Vector3::new(32.0, 32.0, 10.0).map(Milimeters::new);
+        model.set_scale(&platform, Vector3::new(1.25, 0.75, 1.0));
+        model.set_rotation(&platform, Vector3::new(0.0, 0.0, FRAC_PI_2));
+        model.set_position(&platform, Vector3::new(3.0, 2.0, 1.0));
+
+        let (out, _) = prepare_slicer_models(
+            &mut [model],
+            Vector3::new(10.0, 10.0, 1.0),
+            Vector3::new(160.0, 160.0, -0.05),
+        );
+        let mut models = out.into_iter();
+        let model = models.next().unwrap();
+        let support = models.next().unwrap();
+        assert!(models.next().is_none());
+        let mut config = SliceConfig::default();
+        config.platform_resolution = Vector2::new(320, 320);
+        config.platform_size = platform;
+        config.slice_height = Milimeters::new(0.1);
+        let model_layers = Slicer::new(config.clone(), vec![model]).slice_raster();
+        let support_layers = Slicer::new(config, vec![support]).slice_raster();
+
+        assert!(support_layers[1].area > 0, "raft absent near the bed");
+        for i in 50..=51 {
+            let model_pixels = rle::decode_vec(&*model_layers[i].data);
+            let support_pixels = rle::decode_vec(&*support_layers[i].data);
+            assert!(
+                model_pixels
+                    .iter()
+                    .zip(support_pixels.iter())
+                    .any(|(&model, &support)| model > 0 && support > 0),
+                "transformed tip misses the model at layer {i}"
+            );
+        }
     }
 }
