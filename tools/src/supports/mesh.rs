@@ -359,97 +359,99 @@ mod tests {
     }
 
     #[test]
-    fn light_tip_overlaps_model_in_raster_layers() {
-        let model = Mesh::new(
-            vec![
-                Vector3::new(-2.0, -2.0, 4.0),
-                Vector3::new(-2.0, 2.0, 4.0),
-                Vector3::new(2.0, -2.0, 4.0),
-                Vector3::new(2.0, 2.0, 4.0),
-                Vector3::new(-2.0, -2.0, 6.0),
-                Vector3::new(-2.0, 2.0, 6.0),
-                Vector3::new(2.0, -2.0, 6.0),
-                Vector3::new(2.0, 2.0, 6.0),
-            ],
-            vec![
-                [0, 1, 2],
-                [2, 1, 3],
-                [4, 6, 5],
-                [6, 7, 5],
-                [0, 2, 4],
-                [2, 6, 4],
-                [1, 5, 3],
-                [5, 7, 3],
-                [0, 4, 1],
-                [4, 5, 1],
-                [2, 3, 6],
-                [3, 7, 6],
-            ],
-        );
-        let support = Support {
-            id: SupportId::new(),
-            points: [
-                Vector3::new(0.0, 0.0, 4.0),
-                Vector3::new(0.0, 0.0, 2.0),
-                Vector3::new(0.0, 0.0, 1.5),
-            ],
-            tip_radius: 0.2,
-            radius: 0.4,
-        };
-        let (support_mesh, _) = build_supports([&support].into_iter(), 12, 0.5, 1.0).unwrap();
-        let mut config = SliceConfig::default();
-        config.platform_resolution = Vector2::new(320, 320);
-        config.platform_size = Vector3::new(32.0, 32.0, 10.0).map(Milimeters::new);
-        config.slice_height = Milimeters::new(0.1);
-        let prepare = |mut mesh: Mesh| {
-            // Match the application conversion from model millimeters to pixels.
-            mesh.set_scale_unchecked(Vector3::new(10.0, 10.0, 1.0));
-            mesh.set_position_unchecked(Vector3::new(160.0, 160.0, -0.05));
-            mesh.update_transformation_matrix();
-            SlicerModel {
-                bounds: Bounds3D::from_mesh(&mesh),
-                mesh,
-                exposure: 255,
+    fn light_tip_overlaps_flat_and_sloped_models_in_raster_layers() {
+        for slope in [0.0, 0.5] {
+            let model = Mesh::new(
+                vec![
+                    Vector3::new(-2.0, -2.0, 4.0 - 2.0 * slope),
+                    Vector3::new(-2.0, 2.0, 4.0 - 2.0 * slope),
+                    Vector3::new(2.0, -2.0, 4.0 + 2.0 * slope),
+                    Vector3::new(2.0, 2.0, 4.0 + 2.0 * slope),
+                    Vector3::new(-2.0, -2.0, 6.0),
+                    Vector3::new(-2.0, 2.0, 6.0),
+                    Vector3::new(2.0, -2.0, 6.0),
+                    Vector3::new(2.0, 2.0, 6.0),
+                ],
+                vec![
+                    [0, 1, 2],
+                    [2, 1, 3],
+                    [4, 6, 5],
+                    [6, 7, 5],
+                    [0, 2, 4],
+                    [2, 6, 4],
+                    [1, 5, 3],
+                    [5, 7, 3],
+                    [0, 4, 1],
+                    [4, 5, 1],
+                    [2, 3, 6],
+                    [3, 7, 6],
+                ],
+            );
+            let support = Support {
+                id: SupportId::new(),
+                points: [
+                    Vector3::new(0.0, 0.0, 4.0),
+                    Vector3::new(0.0, 0.0, 2.0),
+                    Vector3::new(0.0, 0.0, 1.5),
+                ],
+                tip_radius: 0.2,
+                radius: 0.4,
+            };
+            let (support_mesh, _) = build_supports([&support].into_iter(), 12, 0.5, 1.0).unwrap();
+            let mut config = SliceConfig::default();
+            config.platform_resolution = Vector2::new(320, 320);
+            config.platform_size = Vector3::new(32.0, 32.0, 10.0).map(Milimeters::new);
+            config.slice_height = Milimeters::new(0.1);
+            let prepare = |mut mesh: Mesh| {
+                // Match the application conversion from model millimeters to pixels.
+                mesh.set_scale_unchecked(Vector3::new(10.0, 10.0, 1.0));
+                mesh.set_position_unchecked(Vector3::new(160.0, 160.0, -0.05));
+                mesh.update_transformation_matrix();
+                SlicerModel {
+                    bounds: Bounds3D::from_mesh(&mesh),
+                    mesh,
+                    exposure: 255,
+                }
+            };
+            let model = prepare(model);
+            let support = prepare(support_mesh);
+            let model_only = SlicerModel {
+                bounds: Bounds3D::from_mesh(&model.mesh),
+                mesh: model.mesh.clone(),
+                exposure: model.exposure,
+            };
+            let support_only = SlicerModel {
+                bounds: Bounds3D::from_mesh(&support.mesh),
+                mesh: support.mesh.clone(),
+                exposure: support.exposure,
+            };
+            let model_layers = Slicer::new(config.clone(), vec![model_only]).slice_raster();
+            let support_layers = Slicer::new(config.clone(), vec![support_only]).slice_raster();
+            let combined_layers = Slicer::new(config, vec![model, support]).slice_raster();
+            let contact_layers = 40..=41; // Slice planes at the underside and 0.1 mm inside.
+            for i in contact_layers {
+                let model_pixels = rle::decode_vec(&*model_layers[i].data);
+                let support_pixels = rle::decode_vec(&*support_layers[i].data);
+                let combined_pixels = rle::decode_vec(&*combined_layers[i].data);
+                assert!(
+                    model_pixels
+                        .iter()
+                        .zip(support_pixels.iter())
+                        .any(|(&model, &support)| model > 0 && support > 0),
+                    "light support tip has no sliced overlap with slope {slope} at layer {i}"
+                );
+                assert!(
+                    model_pixels
+                        .iter()
+                        .zip(support_pixels.iter())
+                        .zip(combined_pixels.iter())
+                        .all(|((&model, &support), &combined)| {
+                            (model == 0 && support == 0) || combined > 0
+                        }),
+                    "combined raster lost model or support pixels at layer {i}"
+                );
+                assert_eq!(combined_layers[i].defects, 0);
             }
-        };
-        let model = prepare(model);
-        let support = prepare(support_mesh);
-        let model_only = SlicerModel {
-            bounds: Bounds3D::from_mesh(&model.mesh),
-            mesh: model.mesh.clone(),
-            exposure: model.exposure,
-        };
-        let support_only = SlicerModel {
-            bounds: Bounds3D::from_mesh(&support.mesh),
-            mesh: support.mesh.clone(),
-            exposure: support.exposure,
-        };
-        let model_layers = Slicer::new(config.clone(), vec![model_only]).slice_raster();
-        let support_layers = Slicer::new(config.clone(), vec![support_only]).slice_raster();
-        let combined_layers = Slicer::new(config, vec![model, support]).slice_raster();
-        let contact_layers = 40..=41; // Slice planes at the underside and 0.1 mm inside.
-        for i in contact_layers {
-            let model_pixels = rle::decode_vec(&*model_layers[i].data);
-            let support_pixels = rle::decode_vec(&*support_layers[i].data);
-            let combined_pixels = rle::decode_vec(&*combined_layers[i].data);
-            assert!(
-                model_pixels
-                    .iter()
-                    .zip(support_pixels.iter())
-                    .any(|(&model, &support)| model > 0 && support > 0),
-                "light support tip has no sliced overlap with the model at layer {i}"
-            );
-            assert!(
-                model_pixels
-                    .iter()
-                    .zip(support_pixels.iter())
-                    .zip(combined_pixels.iter())
-                    .all(|((&model, &support), &combined)| {
-                        (model == 0 && support == 0) || combined > 0
-                    }),
-                "combined raster lost model or support pixels at layer {i}"
-            );
-            assert_eq!(combined_layers[i].defects, 0);
         }
     }
 
