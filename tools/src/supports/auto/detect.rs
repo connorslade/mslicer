@@ -19,6 +19,11 @@ pub struct SupportPlacement {
     pub normal: Vector3<f32>,
 }
 
+struct SharpEdge {
+    vertices: [u32; 2],
+    normal: Vector3<f32>,
+}
+
 fn world_normal(mesh: &Mesh, face: usize) -> Option<Vector3<f32>> {
     let normal = mesh.transform_normal(&mesh.normal(face));
     normal
@@ -115,6 +120,22 @@ impl AutoPlacement {
     ) -> Vec<HashSet<u32>> {
         let mut cluster = ArrayCluster::new(mesh.vertex_count());
 
+        for edge in self.sharp_edges(mesh, half_edge, overhangs, canceled) {
+            cluster.union(edge.vertices[0], edge.vertices[1]);
+        }
+
+        cluster.clusters().collect()
+    }
+
+    fn sharp_edges(
+        &self,
+        mesh: &Mesh,
+        half_edge: &HalfEdgeMesh,
+        overhangs: &[(usize, Vector3<f32>)],
+        canceled: &AtomicBool,
+    ) -> Vec<SharpEdge> {
+        let mut edges = BTreeMap::new();
+
         for (face, normal) in overhangs.iter() {
             if canceled.load(Ordering::Relaxed) {
                 break;
@@ -135,15 +156,17 @@ impl AutoPlacement {
 
                 // 0.1 rad ≈ 5°
                 if angle_diff > self.placement.edge_angle_delta {
-                    cluster.union(edge.origin_vertex, edge.vertex);
+                    let Some(normal) = (*normal + neighbor_normal).try_normalize(1e-6) else {
+                        continue;
+                    };
+                    let vertices = [edge.origin_vertex, edge.vertex];
+                    let key = (vertices[0].min(vertices[1]), vertices[0].max(vertices[1]));
+                    edges.entry(key).or_insert(SharpEdge { vertices, normal });
                 }
             }
         }
 
-        cluster
-            .clusters()
-            .map(|x| x.iter().copied().collect::<HashSet<_>>())
-            .collect()
+        edges.into_values().collect()
     }
 
     pub fn place_face_supports(
@@ -306,79 +329,65 @@ impl AutoPlacement {
         overhangs: &[(usize, Vector3<f32>)],
         canceled: &AtomicBool,
     ) -> Vec<SupportPlacement> {
-        let mut edge_runs = self.overhanging_edges(mesh, half_edge, overhangs, canceled);
-        edge_runs.sort_by_key(|run| run.iter().copied().min());
-        let mut out = Vec::new();
+        let edges = self.sharp_edges(mesh, half_edge, overhangs, canceled);
+        let mut adjacency = HashMap::<u32, Vec<usize>>::new();
+        for (index, edge) in edges.iter().enumerate() {
+            if canceled.load(Ordering::Relaxed) {
+                return Vec::new();
+            }
+            for vertex in edge.vertices {
+                adjacency.entry(vertex).or_default().push(index);
+            }
+        }
 
-        for run in edge_runs.iter() {
+        let mut out = Vec::new();
+        let mut seen = HashSet::new();
+        'edges: for (index, edge) in edges.iter().enumerate() {
             if canceled.load(Ordering::Relaxed) {
                 break;
             }
-            let mut seen = HashSet::new();
-            let Some(start) = run.iter().copied().min() else {
+            if seen.contains(&index) {
                 continue;
-            };
-            let mut stack = vec![(start, 0.0)];
+            }
+            let mut stack = vec![(edge.vertices[0], 0.0_f32)];
 
             while let Some((vertex, t)) = stack.pop() {
                 if canceled.load(Ordering::Relaxed) {
-                    break;
+                    break 'edges;
                 }
-                let Some(start_edge) = half_edge.incident_edge(vertex) else {
-                    continue;
-                };
-                let mut edge = start_edge;
-                let mut traversed = HashSet::new();
-
-                loop {
-                    if canceled.load(Ordering::Relaxed) {
-                        break;
-                    }
-                    if !traversed.insert((edge.origin_vertex, edge.vertex, edge.face)) {
-                        break;
-                    }
-                    if run.contains(&edge.vertex) {
-                        let canonical = (
-                            edge.origin_vertex.min(edge.vertex),
-                            edge.origin_vertex.max(edge.vertex),
-                        );
-
-                        if seen.insert(canonical)
-                            && let Some(twin) = edge.twin
-                        {
-                            let [a, b] = [edge.origin_vertex, edge.vertex]
-                                .map(|x| mesh.transform(&mesh.vertices()[x as usize]));
-
-                            let vector = b - a;
-                            let len = vector.magnitude();
-                            if len > 1e-6 {
-                                let unit = vector / len;
-                                if let Some(normal) = world_normal(mesh, edge.face as usize)
-                                    .zip(world_normal(mesh, half_edge.get_edge(twin).face as usize))
-                                    .and_then(|(a, b)| (a + b).try_normalize(1e-6))
-                                {
-                                    let mut t = t;
-                                    while t < len {
-                                        if canceled.load(Ordering::Relaxed) {
-                                            break;
-                                        }
-                                        let point = a + unit * t;
-                                        out.push(SupportPlacement { point, normal });
-                                        t += self.placement.edge_support_spacing.max(0.1);
-                                    }
-
-                                    stack.push((edge.vertex, t - len));
-                                }
-                            }
+                if let Some(incident) = adjacency.get(&vertex) {
+                    for &edge_index in incident {
+                        if !seen.insert(edge_index) {
+                            continue;
                         }
-                    }
+                        let edge = &edges[edge_index];
+                        let other = if edge.vertices[0] == vertex {
+                            edge.vertices[1]
+                        } else {
+                            edge.vertices[0]
+                        };
+                        let a = mesh.transform(&mesh.vertices()[vertex as usize]);
+                        let b = mesh.transform(&mesh.vertices()[other as usize]);
+                        let vector = b - a;
+                        let len = vector.magnitude();
+                        if len <= 1e-6 {
+                            stack.push((other, t));
+                            continue;
+                        }
 
-                    let Some(twin) = edge.twin else {
-                        break;
-                    };
-                    edge = half_edge.get_edge(half_edge.get_edge(twin).next);
-                    if edge == start_edge {
-                        break;
+                        let unit = vector / len;
+                        let mut next_t = t.max(0.0);
+                        while next_t < len {
+                            if canceled.load(Ordering::Relaxed) {
+                                break 'edges;
+                            }
+                            out.push(SupportPlacement {
+                                point: a + unit * next_t,
+                                normal: edge.normal,
+                            });
+                            next_t += self.placement.edge_support_spacing.max(0.1);
+                        }
+                        stack.push((other, next_t - len));
                     }
                 }
             }
@@ -754,6 +763,32 @@ mod tests {
                 .iter()
                 .all(|contact| contact.point.iter().all(|v| v.is_finite()))
         );
+    }
+
+    #[test]
+    fn sharp_edge_on_open_fan_gets_a_contact() {
+        let placement = AutoPlacement::new(
+            PlacementConfig::default(),
+            SupportPreset::default(),
+            Vector3::repeat(Milimeters::new(20.0)),
+            1.0,
+            0.0,
+        );
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(0.0, 0.0, 5.0),
+                Vector3::new(6.0, 0.0, 5.0),
+                Vector3::new(0.0, 6.0, 5.0),
+                Vector3::new(0.0, 0.0, 10.0),
+            ],
+            vec![[0, 1, 3], [0, 2, 1]],
+        );
+        let topology = HalfEdgeMesh::build_from_mesh(mesh.inner());
+        let canceled = AtomicBool::new(false);
+        let overhangs = placement.overhanging_faces(&mesh, &canceled);
+
+        let contacts = placement.place_edge_supports(&mesh, &topology, &overhangs, &canceled);
+        assert!(contacts.iter().any(|contact| contact.point.y == 0.0));
     }
 
     #[test]
