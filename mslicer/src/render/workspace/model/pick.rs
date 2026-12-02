@@ -166,7 +166,7 @@ impl ModelPicker {
         let texture = multi.model_target.texture();
         let size = texture.size();
 
-        let uv = app.state.workspace.uv.map(|x| x.saturate());
+        let uv = app.state.workspace.uv;
         let Some(pos) = uv_to_origin(size, uv) else {
             app.state.hovered_geometry = None;
             return;
@@ -315,9 +315,13 @@ fn area_to_pixels(size: Extent3d, area: Bounds2D) -> Option<(Origin3d, Extent3d)
 }
 
 fn uv_to_origin(size: Extent3d, uv: Vector2<f32>) -> Option<Origin3d> {
+    if !(0.0..1.0).contains(&uv.x) || !(0.0..1.0).contains(&uv.y) {
+        return None;
+    }
+
     let pos = Origin3d {
-        x: (uv.x * size.width as f32).round() as u32,
-        y: (uv.y * size.height as f32).round() as u32,
+        x: (uv.x * size.width as f32).floor() as u32,
+        y: (uv.y * size.height as f32).floor() as u32,
         z: 0,
     };
 
@@ -371,7 +375,7 @@ mod tests {
     use tools::supports::mesh::SupportPreset;
     use wgpu::Extent3d;
 
-    use super::{PickSnapshot, PickVersion, area_to_pixels};
+    use super::{PickSnapshot, PickVersion, area_to_pixels, uv_to_origin};
     use crate::core::{
         project::model::Model,
         state::{Tool, UiState},
@@ -460,5 +464,26 @@ mod tests {
         state.set_tool(Tool::Select);
         assert!(state.tool == Tool::Select);
         assert_ne!(state.tool_revision(), original);
+    }
+
+    #[test]
+    fn cursor_pick_rejects_offscreen_uv_and_reaches_last_pixel() {
+        let size = Extent3d {
+            width: 100,
+            height: 80,
+            depth_or_array_layers: 1,
+        };
+        let last = uv_to_origin(size, Vector2::new(0.999, 0.999)).unwrap();
+        assert_eq!((last.x, last.y), (99, 79));
+        for uv in [
+            Vector2::new(-0.001, 0.5),
+            Vector2::new(0.5, -0.001),
+            Vector2::new(1.0, 0.5),
+            Vector2::new(0.5, 1.0),
+            Vector2::new(1.001, 0.5),
+            Vector2::new(f32::NAN, 0.5),
+        ] {
+            assert!(uv_to_origin(size, uv).is_none());
+        }
     }
 }

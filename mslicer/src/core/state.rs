@@ -173,7 +173,7 @@ impl WorkspaceHover {
     }
 
     pub fn hovered(&self) -> bool {
-        self.uv.x >= 0.0 && self.uv.y >= 0.0
+        (0.0..1.0).contains(&self.uv.x) && (0.0..1.0).contains(&self.uv.y)
     }
 }
 
@@ -210,6 +210,31 @@ impl Tool {
             Tool::Select => "Select (Default)",
             Tool::Support => "Support Placement",
             Tool::Orient => "Orient to Face",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use egui::vec2;
+
+    use super::WorkspaceHover;
+
+    #[test]
+    fn workspace_ray_is_available_only_inside_viewport() {
+        let hovered = |x, y| WorkspaceHover::new(false, 1.0, vec2(x, y)).hovered();
+        assert!(hovered(0.0, 0.0));
+        assert!(hovered(0.999, 0.999));
+        for (x, y) in [
+            (-0.001, 0.5),
+            (0.5, -0.001),
+            (1.0, 0.5),
+            (0.5, 1.0),
+            (1.001, 0.5),
+            (0.5, 1.001),
+            (f32::NAN, 0.5),
+        ] {
+            assert!(!hovered(x, y), "off-viewport pointer ({x}, {y})");
         }
     }
 }
