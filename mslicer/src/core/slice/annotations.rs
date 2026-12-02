@@ -14,6 +14,7 @@ pub const ISLAND_COLOR: Color32 = Color32::from_rgb(159, 44, 54);
 pub struct Annotations {
     layers: Mutex<HashMap<usize, Vec<Run<Annotation>>>>,
     updated: AtomicBool,
+    island_scan_finished: AtomicBool,
 }
 
 pub struct LockedAnnotations<'a> {
@@ -38,6 +39,23 @@ impl Annotations {
 
     pub fn take_updated(&self) -> bool {
         self.updated.swap(false, Ordering::Relaxed)
+    }
+
+    pub fn island_layers(&self) -> Option<usize> {
+        self.island_scan_finished.load(Ordering::Acquire).then(|| {
+            self.layers
+                .lock()
+                .values()
+                .filter(|runs| {
+                    runs.iter()
+                        .any(|run| matches!(run.value, Annotation::Island))
+                })
+                .count()
+        })
+    }
+
+    pub fn finish_island_scan(&self) {
+        self.island_scan_finished.store(true, Ordering::Release);
     }
 }
 

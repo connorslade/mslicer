@@ -19,6 +19,11 @@ pub fn detect_islands(
     let [width, rows] = *resolution.cast::<u64>().as_ref();
     progress.set_total(layers.len() as u64);
 
+    if layers.is_empty() {
+        progress.set_finished();
+        return Vec::new();
+    }
+
     let mut prev = Vec::new();
     let mut curr = condensed_layer_rows(&layers[0], width);
 
@@ -89,4 +94,15 @@ fn row_overlaps(rows: &[Vec<u64>], run: &ClusterRun) -> bool {
     }
 
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_slice_has_no_islands() {
+        let islands = detect_islands(Vector2::new(8, 8), &[], Progress::new(), true);
+        assert!(islands.is_empty());
+    }
 }

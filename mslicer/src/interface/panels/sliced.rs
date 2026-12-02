@@ -67,7 +67,9 @@ use common::{
 const FILENAME_POPUP_TEXT: &str =
     "To ensure the file name is unique, some extra random characters will be added on the end.";
 const DETECT_ISLANDS_DESC: &str =
-    "Will color disconnected chunks of voxels red in the slice preview.";
+    "Compares adjacent raster layers and colors disconnected regions red in the slice preview.";
+const ISLAND_SCAN_LIMITATION: &str =
+    "This compares adjacent raster layers. It cannot verify support strength or print adhesion.";
 const SURFACE_AREA_DESC: &str = "Surface area in cm² of each layer. Layers with higher areas will adhere more to the FEP potentially causing print failures.";
 const SLICING_DEFECTS: &str = "There were (potential) slicing defects detected on {layers} layer{s}. Try using the mesh repair tool and slicing again.";
 const DEFECT_EXPL: &str = "Defective meshes can cause incorrect slicing. See how many defects were detected in each layer.";
@@ -899,6 +901,28 @@ fn sidebar(operation: &SliceOperation, result: &mut SliceResult, app: SidebarApp
 
     ui.add_space(8.0);
     ui.heading("Analysis");
+
+    if raster.detected_islands {
+        match raster.annotations.island_layers() {
+            Some(0) => {
+                ui.label("Island scan: no disconnected regions found")
+                    .on_hover_text(ISLAND_SCAN_LIMITATION);
+            }
+            Some(count) => {
+                ui.colored_label(
+                    ISLAND_COLOR,
+                    format!(
+                        "Island scan: potential islands on {count} layer{}",
+                        if count == 1 { "" } else { "s" }
+                    ),
+                )
+                .on_hover_text(ISLAND_SCAN_LIMITATION);
+            }
+            None => {
+                ui.label("Island scan: running…");
+            }
+        }
+    }
 
     CollapsingHeader::new("Resin Usage")
         .default_open(true)

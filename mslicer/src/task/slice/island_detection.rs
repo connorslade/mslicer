@@ -26,14 +26,17 @@ impl IslandDetection {
             handle: TaskThread::spawn(clone!([layers, progress], move || {
                 let islands = detect_islands(resolution, &layers, progress, true);
 
-                let mut annotations = annotations.lock();
-                for (layer, runs) in islands
-                    .into_iter()
-                    .enumerate()
-                    .filter(|(_, runs)| runs.len() > 1)
                 {
-                    annotations.insert_layer(Annotation::Island, layer + 1, &runs);
+                    let mut locked = annotations.lock();
+                    for (layer, runs) in islands
+                        .into_iter()
+                        .enumerate()
+                        .filter(|(_, runs)| runs.len() > 1)
+                    {
+                        locked.insert_layer(Annotation::Island, layer + 1, &runs);
+                    }
                 }
+                annotations.finish_island_scan();
             })),
             progress,
         }
