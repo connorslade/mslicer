@@ -162,7 +162,7 @@ impl AutoPlacement {
             let mut min = Vector2::repeat(f32::INFINITY);
             let mut max = Vector2::repeat(f32::NEG_INFINITY);
             let mut fallback = None;
-            let mut cell_fallbacks = BTreeMap::<(i32, i32), SupportPlacement>::new();
+            let mut cell_fallbacks = BTreeMap::<(i32, i32), Vec<SupportPlacement>>::new();
             let spacing = self.placement.face_support_spacing;
             let cell_for = |point: Vector3<f32>| {
                 (
@@ -205,13 +205,7 @@ impl AutoPlacement {
                     }
                     if spacing.is_finite() && spacing > 0.0 {
                         let cell = cell_for(center);
-                        let best = cell_fallbacks.entry(cell).or_insert(candidate);
-                        if center.z < best.point.z {
-                            *best = SupportPlacement {
-                                point: center,
-                                normal,
-                            };
-                        }
+                        cell_fallbacks.entry(cell).or_default().push(candidate);
                     }
                 }
             }
@@ -272,24 +266,26 @@ impl AutoPlacement {
                             .or_default()
                             .push(contact.point.xy());
                     }
-                    for contact in cell_fallbacks.into_values() {
-                        if canceled.load(Ordering::Relaxed) {
-                            break;
-                        }
-                        let point = contact.point.xy();
-                        let (x, y) = cover_cell(point);
-                        let nearby = (-1..=1).any(|dx| {
-                            (-1..=1).any(|dy| {
-                                covered.get(&(x + dx, y + dy)).is_some_and(|points| {
-                                    points.iter().any(|placed| {
-                                        (*placed - point).norm_squared() < covered_distance_sq
+                    'fallbacks: for contacts in cell_fallbacks.into_values() {
+                        for contact in contacts {
+                            if canceled.load(Ordering::Relaxed) {
+                                break 'fallbacks;
+                            }
+                            let point = contact.point.xy();
+                            let (x, y) = cover_cell(point);
+                            let nearby = (-1..=1).any(|dx| {
+                                (-1..=1).any(|dy| {
+                                    covered.get(&(x + dx, y + dy)).is_some_and(|points| {
+                                        points.iter().any(|placed| {
+                                            (*placed - point).norm_squared() < covered_distance_sq
+                                        })
                                     })
                                 })
-                            })
-                        });
-                        if !nearby {
-                            covered.entry((x, y)).or_default().push(point);
-                            out.push(contact);
+                            });
+                            if !nearby {
+                                covered.entry((x, y)).or_default().push(point);
+                                out.push(contact);
+                            }
                         }
                     }
                 } else if out.len() == start
@@ -660,6 +656,34 @@ mod tests {
         assert!(contacts.iter().any(|contact| contact.point.x > 18.0));
         assert!(contacts.iter().any(|contact| contact.point.y < -18.0));
         assert!(contacts.iter().any(|contact| contact.point.y > 18.0));
+    }
+
+    #[test]
+    fn connected_overhang_keeps_separated_fallbacks_in_one_cell() {
+        let placement = AutoPlacement::new(
+            PlacementConfig::default(),
+            SupportPreset::default(),
+            Vector3::repeat(Milimeters::new(20.0)),
+            1.0,
+            0.0,
+        );
+        // The three downward faces share edges. Their 6 x 2 mm bounds produce
+        // one grid sample at (3, 1), which falls outside all three faces.
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(0.0, 0.0, 10.0),
+                Vector3::new(0.0, 2.0, 10.0),
+                Vector3::new(1.0, 0.1, 10.0),
+                Vector3::new(4.0, 0.1, 10.0),
+                Vector3::new(6.0, 2.0, 10.0),
+            ],
+            vec![[0, 1, 2], [1, 3, 2], [2, 4, 3]],
+        );
+        let canceled = AtomicBool::new(false);
+        let overhangs = placement.overhanging_faces(&mesh, &canceled);
+        let contacts = placement.place_face_supports(&mesh, &overhangs, &canceled);
+        assert!(contacts.iter().any(|contact| contact.point.x < 1.0));
+        assert!(contacts.iter().any(|contact| contact.point.x > 3.5));
     }
 
     #[test]
