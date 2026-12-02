@@ -5,10 +5,10 @@ use const_format::concatcp;
 use egui::{Button, ComboBox, Context, DragValue, Ui, Widget};
 use egui_phosphor::regular::{LINE_SEGMENT, SELECTION_INVERSE, SPARKLE, TRASH};
 use nalgebra::Vector3;
-use slicer::geometry::{Hit, bounds::Bounds3D, mesh::MeshBuilder};
+use slicer::geometry::{Hit, bounds::Bounds3D};
 use tools::supports::{
     auto::{MeshObstacle, SupportPath, route_support},
-    mesh::{SupportPreset, build_support_path},
+    mesh::{SupportPreset, build_support_preview},
 };
 
 use crate::{
@@ -422,7 +422,7 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
         .flat_map(|model| model.supports.all().map(SupportPath::from))
         .collect();
 
-    let mut builder = MeshBuilder::new();
+    let mut preview = None;
     let mut before = None;
     let mut attempted = false;
     let model = &mut app.project.models[index];
@@ -476,12 +476,13 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
             ) {
                 let r = config.radius.get::<Milimeter>();
                 let path = [intersection, start, middle];
-                build_support_path(
-                    &mut builder,
+                preview = build_support_preview(
                     path,
                     r,
                     tip_r,
+                    model.supports.all(),
                     app.project.support_config.mesh_resolution,
+                    app.project.support_config.raft_offset.get::<Milimeter>(),
                     foot_height,
                 );
 
@@ -494,7 +495,7 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
         }
     }
 
-    app.state.support_preview = (!builder.is_empty()).then(|| builder.build());
+    app.state.support_preview = preview;
     if let Some(before) = before {
         app.history.track(Action::Supports {
             kind: SupportChange::Placed,

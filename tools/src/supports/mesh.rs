@@ -34,21 +34,13 @@ pub fn build_supports<'a>(
     for support in supports {
         let (r, p) = (support.radius, resolution);
         let points = support.points;
-        if r <= 0.0
-            || support.tip_radius <= 0.0
-            || points.iter().any(|x| !x.iter().all(|v| v.is_finite()))
-        {
+        if !valid_support_geometry(&points, r, support.tip_radius) {
             continue;
         }
 
         let start = builder.next_face_idx();
         build_support_path(&mut builder, points, r, support.tip_radius, p, raft_height);
-
-        for i in 0..(p * 2) {
-            let angle = i as f32 / p as f32 * PI;
-            let normal = Vector2::new(angle.cos(), angle.sin());
-            raft_points.push(points[2].xy() + normal * r);
-        }
+        append_foot_ring(&mut raft_points, points[2], r, p);
 
         let end = builder.next_face_idx();
         map.insert(support.id, Range::from(start..end));
@@ -68,6 +60,76 @@ pub fn build_supports<'a>(
         info!("Generated support mesh with {faces} faces in {duration:?}");
         (mesh, map)
     })
+}
+
+pub fn build_support_preview<'a>(
+    points: [Vector3<f32>; 3],
+    radius: f32,
+    tip_radius: f32,
+    existing: impl Iterator<Item = &'a Support>,
+    resolution: u32,
+    raft_offset: f32,
+    raft_height: f32,
+) -> Option<Mesh> {
+    if !valid_support_geometry(&points, radius, tip_radius) {
+        return None;
+    }
+
+    let resolution = resolution.max(4);
+    let raft_height = raft_height.max(0.0);
+    let mut builder = MeshBuilder::new();
+    let mut raft_points = Vec::new();
+    build_support_path(
+        &mut builder,
+        points,
+        radius,
+        tip_radius,
+        resolution,
+        raft_height,
+    );
+    if raft_height > 0.0 {
+        for support in existing {
+            if valid_support_geometry(&support.points, support.radius, support.tip_radius) {
+                append_foot_ring(
+                    &mut raft_points,
+                    support.points[2],
+                    support.radius,
+                    resolution,
+                );
+            }
+        }
+        append_foot_ring(&mut raft_points, points[2], radius, resolution);
+        build_raft(
+            raft_offset.max(0.0),
+            raft_height,
+            &raft_points,
+            &mut builder,
+        );
+    }
+    Some(builder.build())
+}
+
+fn valid_support_geometry(points: &[Vector3<f32>; 3], radius: f32, tip_radius: f32) -> bool {
+    radius.is_finite()
+        && radius > 0.0
+        && tip_radius.is_finite()
+        && tip_radius > 0.0
+        && points
+            .iter()
+            .all(|point| point.iter().all(|value| value.is_finite()))
+}
+
+fn append_foot_ring(
+    points: &mut Vec<Vector2<f32>>,
+    middle: Vector3<f32>,
+    radius: f32,
+    resolution: u32,
+) {
+    for i in 0..(resolution * 2) {
+        let angle = i as f32 / resolution as f32 * PI;
+        let normal = Vector2::new(angle.cos(), angle.sin());
+        points.push(middle.xy() + normal * radius);
+    }
 }
 
 pub fn build_support_path(
@@ -180,7 +242,7 @@ mod tests {
         slicer::{Slicer, SlicerModel},
     };
 
-    use super::{build_raft, build_supports};
+    use super::{build_raft, build_support_preview, build_supports};
     use crate::supports::{Support, SupportId};
 
     fn assert_closed_outward_shells(mesh: &Mesh, faces: &[[u32; 3]]) {
@@ -282,6 +344,61 @@ mod tests {
         let vector = Slicer::new(config, vec![slicer_model()]).slice_vector();
         assert!(!vector[1].is_empty(), "raft absent from vector layer");
         assert!(!vector[25].is_empty(), "post absent from vector layer");
+    }
+
+    #[test]
+    fn manual_preview_uses_final_strut_and_combined_raft() {
+        let support_at = |x| Support {
+            id: SupportId::new(),
+            points: [
+                Vector3::new(x, 0.0, 5.0),
+                Vector3::new(x, 0.0, 4.0),
+                Vector3::new(x, 0.0, 2.0),
+            ],
+            tip_radius: 0.2,
+            radius: 0.6,
+        };
+        let existing = support_at(-4.0);
+        let candidate = support_at(4.0);
+        let preview = build_support_preview(
+            candidate.points,
+            candidate.radius,
+            candidate.tip_radius,
+            [&existing].into_iter(),
+            12,
+            0.5,
+            1.0,
+        )
+        .unwrap();
+        let (final_mesh, map) =
+            build_supports([&existing, &candidate].into_iter(), 12, 0.5, 1.0).unwrap();
+        let candidate_range = &map[&candidate.id];
+        let candidate_faces = (candidate_range.end - candidate_range.start) as usize;
+        let final_raft_start = map.values().map(|range| range.end).max().unwrap() as usize;
+        assert_eq!(
+            preview.face_count(),
+            candidate_faces + final_mesh.face_count() - final_raft_start
+        );
+        let face_vertices =
+            |mesh: &Mesh, face: &[u32; 3]| face.map(|index| mesh.vertices()[index as usize]);
+        for (preview_face, final_face) in preview.faces()[..candidate_faces]
+            .iter()
+            .zip(&final_mesh.faces()[candidate_range.start as usize..candidate_range.end as usize])
+        {
+            assert_eq!(
+                face_vertices(&preview, preview_face),
+                face_vertices(&final_mesh, final_face)
+            );
+        }
+        for (preview_face, final_face) in preview.faces()[candidate_faces..]
+            .iter()
+            .zip(&final_mesh.faces()[final_raft_start..])
+        {
+            assert_eq!(
+                face_vertices(&preview, preview_face),
+                face_vertices(&final_mesh, final_face)
+            );
+        }
     }
 
     #[test]
