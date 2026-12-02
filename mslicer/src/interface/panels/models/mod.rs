@@ -20,7 +20,7 @@ use crate::{
             model::model_properties,
         },
     },
-    task::BuildAccelerationStructures,
+    task::{BuildAccelerationStructures, TaskCancellationKey},
 };
 
 mod collection;
@@ -62,6 +62,9 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
         match action {
             UiAction::Remove(i) => {
                 let model = Box::new(app.project.models.remove(i));
+                app.tasks
+                    .cancel(TaskCancellationKey::SupportGeneration(model.id));
+                app.state.forget_model(model.id);
                 app.history.track(Action::ModelRemoved { index: i, model });
             }
             UiAction::Duplicate(i) => {
@@ -193,6 +196,9 @@ fn selection_properties(app: &mut App, ui: &mut Ui) {
             for id in selected {
                 if let Some(index) = app.project.models.iter().position(|x| x.id == id) {
                     let model = Box::new(app.project.models.remove(index));
+                    app.tasks
+                        .cancel(TaskCancellationKey::SupportGeneration(model.id));
+                    app.state.forget_model(model.id);
                     app.history.track(Action::ModelRemoved { index, model });
                 }
             }

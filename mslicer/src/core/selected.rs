@@ -78,6 +78,15 @@ impl SelectedModel {
         }
     }
 
+    pub fn remove_model(&mut self, id: ModelId) {
+        if let SelectedModel::Models(set) = self {
+            set.remove(&id);
+            if set.is_empty() {
+                *self = SelectedModel::None;
+            }
+        }
+    }
+
     pub fn selected_models(&self) -> impl Iterator<Item = ModelId> {
         match self {
             SelectedModel::None | SelectedModel::Collection(_) => Either::Left(iter::empty()),

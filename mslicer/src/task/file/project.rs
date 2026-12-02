@@ -90,6 +90,7 @@ impl Task for ProjectLoad {
         (self.handle.poll(app, "Failed to Load Project")).into_poll_result(|project| {
             app.config.ui.recents.add_recent(self.path.to_path_buf());
             *app.project = project;
+            app.state.clear_project_geometry_state();
             app.history.clear();
             app.state.anisotropic_aa = app.project.slice_config.supersample.is_anisotropic();
 

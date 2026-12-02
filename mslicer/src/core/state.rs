@@ -105,6 +105,24 @@ pub struct GeometryHit {
 }
 
 impl UiState {
+    pub fn forget_model(&mut self, id: ModelId) {
+        self.selected.remove_model(id);
+        self.selected_supports.clear_model(id);
+        if self.hovered_geometry.is_some_and(|hover| hover.model == id) {
+            self.hovered_geometry = None;
+        }
+        self.support_preview = None;
+    }
+
+    pub fn clear_project_geometry_state(&mut self) {
+        self.selected.clear();
+        self.selected_supports.clear();
+        self.hovered_geometry = None;
+        self.support_preview = None;
+        self.select_start = None;
+        self.selected_remap_point = None;
+    }
+
     pub fn set_tool(&mut self, tool: Tool) {
         if self.tool != tool {
             self.tool = tool;
@@ -217,8 +235,11 @@ impl Tool {
 #[cfg(test)]
 mod tests {
     use egui::vec2;
+    use slicer::geometry::mesh::Mesh;
+    use tools::supports::SupportId;
 
-    use super::WorkspaceHover;
+    use super::{GeometryHit, UiState, WorkspaceHover};
+    use crate::core::project::model::Model;
 
     #[test]
     fn workspace_ray_is_available_only_inside_viewport() {
@@ -236,5 +257,34 @@ mod tests {
         ] {
             assert!(!hovered(x, y), "off-viewport pointer ({x}, {y})");
         }
+    }
+
+    #[test]
+    fn removing_model_and_replacing_project_clear_only_obsolete_support_state() {
+        let first = Model::from_mesh(Mesh::new(Vec::new(), Vec::new()));
+        let second = Model::from_mesh(Mesh::new(Vec::new(), Vec::new()));
+        let mut state = UiState::default();
+        state
+            .selected_supports
+            .select_support(first.id, SupportId::new());
+        state
+            .selected_supports
+            .select_support(second.id, SupportId::new());
+        state.hovered_geometry = Some(GeometryHit::new(&first, false, 0));
+        state.support_preview = Some(Mesh::new(Vec::new(), Vec::new()));
+        state.selected.select_model(first.id);
+        state.selected.select_model(second.id);
+
+        state.forget_model(first.id);
+        assert_eq!(state.selected_supports.count(), 1);
+        assert_eq!(state.selected_supports.for_model(second.id).count(), 1);
+        assert!(!state.selected.contains_model(first.id));
+        assert!(state.selected.contains_model(second.id));
+        assert!(state.hovered_geometry.is_none());
+        assert!(state.support_preview.is_none());
+
+        state.clear_project_geometry_state();
+        assert_eq!(state.selected_supports.count(), 0);
+        assert!(!state.selected.has_any());
     }
 }

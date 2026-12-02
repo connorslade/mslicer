@@ -29,6 +29,7 @@ use crate::{
         },
         selected::SelectedSupports,
     },
+    task::TaskCancellationKey,
 };
 
 const MAX_HISTORY: usize = 0x80; // random number i picked
@@ -249,6 +250,8 @@ impl Action {
             Self::ModelAdded { id } => {
                 let index = app.project.models.iter().position(|x| x.id == id)?;
                 let model = Box::new(app.project.models.remove(index));
+                app.tasks.cancel(TaskCancellationKey::SupportGeneration(id));
+                app.state.forget_model(id);
                 Some(Self::ModelRemoved { index, model })
             }
             Self::ModelRemoved { index, model } => {
