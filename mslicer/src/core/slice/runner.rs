@@ -10,6 +10,7 @@ use tracing::info;
 use crate::{
     core::{
         App,
+        project::model::Model,
         slice::{InteractivePreviews, SliceOperation},
         state::PreviewModel,
     },
@@ -29,20 +30,7 @@ use slicer::{
 impl App {
     pub fn slice(&mut self) {
         let device = &self.render_state.device;
-        let meshes = (self.project.models.iter_mut())
-            .filter(|x| !x.hidden)
-            .map(|x| {
-                (
-                    (
-                        x.supports.mesh().as_ref().map(|x| x.0.clone()),
-                        x.supports.preview(device, invert_color(x.color)),
-                    ),
-                    x.clone(),
-                )
-            })
-            .collect::<Vec<_>>();
-
-        if meshes.is_empty() {
+        if !self.project.models.iter().any(|model| !model.hidden) {
             const NO_MODELS_ERROR: &str = concatcp!(
                 "There are no models to slice. Add one by going to File ",
                 CARET_RIGHT,
@@ -65,47 +53,18 @@ impl App {
         let platform = slice_config.platform_resolution.cast::<f32>();
         let mm_to_px = platform.component_div(&platform_size).push(1.0);
 
-        // Transform models from world-space to platform-space
-        let mut out = Vec::new();
         let mut preview_models = Vec::new();
-
-        let mut triangles = 0;
         let mut bounds = Bounds3D::empty();
-
-        for (supports, mut model) in meshes.into_iter() {
-            // preview
+        for model in self.project.models.iter_mut().filter(|model| !model.hidden) {
             bounds.extend(&model.bounds);
-            preview_models.push(PreviewModel::for_model(device, &mut model));
-
-            // slicing
-            let (mut mesh, exposure) = (model.mesh, model.exposure);
-            let offset = (platform / 2.0).push(-slice_height / 2.0);
-
-            transform_mesh(&mut mesh, mm_to_px, offset);
-            triangles += mesh.face_count() as u64;
-            let bounds = Bounds3D::from_mesh(&mesh); // todo: no need to reaclc since only translation and scale are applied
-            out.push(SlicerModel {
-                mesh,
-                bounds,
-                exposure,
-            });
-
-            let (support_mesh, support_preview) = supports;
-            if let Some(preview) = support_preview {
+            preview_models.push(PreviewModel::for_model(device, model));
+            if let Some(preview) = model.supports.preview(device, invert_color(model.color)) {
                 preview_models.push(preview);
             }
-
-            if let Some(mut mesh) = support_mesh {
-                transform_mesh(&mut mesh, mm_to_px, offset);
-                triangles += mesh.face_count() as u64;
-                let bounds = Bounds3D::from_mesh(&mesh);
-                out.push(SlicerModel {
-                    mesh,
-                    bounds,
-                    exposure,
-                });
-            }
         }
+
+        let offset = (platform / 2.0).push(-slice_height / 2.0);
+        let (out, triangles) = prepare_slicer_models(&mut self.project.models, mm_to_px, offset);
 
         let preview = &self.config.render.preview;
 
@@ -159,8 +118,122 @@ impl App {
     }
 }
 
+fn prepare_slicer_models(
+    models: &mut [Model],
+    mm_to_px: Vector3<f32>,
+    offset: Vector3<f32>,
+) -> (Vec<SlicerModel>, u64) {
+    let mut out = Vec::new();
+    let mut triangles = 0;
+    for model in models.iter_mut().filter(|model| !model.hidden) {
+        let mut mesh = model.mesh.clone();
+        transform_mesh(&mut mesh, mm_to_px, offset);
+        triangles += mesh.face_count() as u64;
+        out.push(SlicerModel {
+            bounds: Bounds3D::from_mesh(&mesh),
+            mesh,
+            exposure: model.exposure,
+        });
+
+        if let Some((support_mesh, _)) = model.supports.mesh() {
+            let mut mesh = support_mesh.clone();
+            transform_mesh(&mut mesh, mm_to_px, offset);
+            triangles += mesh.face_count() as u64;
+            out.push(SlicerModel {
+                bounds: Bounds3D::from_mesh(&mesh),
+                mesh,
+                exposure: model.exposure,
+            });
+        }
+    }
+    (out, triangles)
+}
+
 fn transform_mesh(mesh: &mut Mesh, mm_to_px: Vector3<f32>, offset: Vector3<f32>) {
     mesh.set_scale_unchecked(mesh.scale().component_mul(&mm_to_px));
     mesh.set_position_unchecked(mesh.position().component_mul(&mm_to_px) + offset);
     mesh.update_transformation_matrix();
+}
+
+#[cfg(test)]
+mod tests {
+    use common::{container::rle, slice::SliceConfig, units::Milimeters};
+    use nalgebra::{Vector2, Vector3};
+    use slicer::{geometry::mesh::Mesh, slicer::Slicer};
+    use tools::supports::mesh::SupportPreset;
+
+    use super::prepare_slicer_models;
+    use crate::core::project::model::Model;
+
+    #[test]
+    fn slice_inputs_exclude_hidden_supports_and_inherit_model_exposure() {
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(-2.0, -2.0, 4.0),
+                Vector3::new(-2.0, 2.0, 4.0),
+                Vector3::new(2.0, -2.0, 4.0),
+                Vector3::new(2.0, 2.0, 4.0),
+                Vector3::new(-2.0, -2.0, 6.0),
+                Vector3::new(-2.0, 2.0, 6.0),
+                Vector3::new(2.0, -2.0, 6.0),
+                Vector3::new(2.0, 2.0, 6.0),
+            ],
+            vec![
+                [0, 1, 2],
+                [2, 1, 3],
+                [4, 6, 5],
+                [6, 7, 5],
+                [0, 2, 4],
+                [2, 6, 4],
+                [1, 5, 3],
+                [5, 7, 3],
+                [0, 4, 1],
+                [4, 5, 1],
+                [2, 3, 6],
+                [3, 7, 6],
+            ],
+        );
+        let make_model = |hidden, exposure| {
+            let mut model = Model::from_mesh(mesh.clone())
+                .with_hidden(hidden)
+                .with_exposure(exposure);
+            model.supports.set_resolution(12);
+            model.supports.set_raft(1.0, 0.5);
+            model.supports.add_manual(
+                &SupportPreset::LIGHT,
+                [
+                    Vector3::new(0.0, 0.0, 4.0),
+                    Vector3::new(0.0, 0.0, 2.0),
+                    Vector3::new(0.0, 0.0, 1.5),
+                ],
+            );
+            model
+        };
+        let mut models = [make_model(false, 96), make_model(true, 200)];
+        let (out, triangles) = prepare_slicer_models(
+            &mut models,
+            Vector3::new(10.0, 10.0, 1.0),
+            Vector3::new(160.0, 160.0, -0.05),
+        );
+        assert_eq!(out.len(), 2, "one visible model and its support mesh");
+        assert!(out.iter().all(|model| model.exposure == 96));
+        assert_eq!(
+            triangles,
+            out.iter().map(|model| model.mesh.face_count() as u64).sum::<u64>()
+        );
+
+        let mut config = SliceConfig::default();
+        config.platform_resolution = Vector2::new(320, 320);
+        config.platform_size = Vector3::new(32.0, 32.0, 10.0).map(Milimeters::new);
+        config.slice_height = Milimeters::new(0.1);
+        let expected = config.exposure_remap.table()[96];
+        let layers = Slicer::new(config, out).slice_raster();
+        let support_only_pixels = rle::decode_vec(&*layers[25].data);
+        assert!(support_only_pixels.iter().any(|&pixel| pixel == expected));
+        assert!(
+            support_only_pixels
+                .iter()
+                .all(|&pixel| pixel == 0 || pixel == expected)
+        );
+    }
 }
