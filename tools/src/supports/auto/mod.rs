@@ -18,6 +18,7 @@ use slicer::geometry::{
 use tracing::info;
 
 use crate::supports::{Support, mesh::SupportPreset};
+use detect::SupportPlacement;
 
 pub mod detect;
 pub mod quazirandom;
@@ -113,7 +114,6 @@ impl AutoPlacement {
         let mut overhangs = Vec::new();
         let radius = (self.support.radius + self.support.margin).get::<Milimeter>();
         let bed_size = self.bed_size.map(|v| v.raw());
-        let min_dist_sq = self.placement.min_spacing.max(0.0).powi(2);
         for mut candidates in [points, edges, faces] {
             candidates.sort_by(|a, b| {
                 a.point
@@ -136,11 +136,45 @@ impl AutoPlacement {
         }
         info!("Placed {} candidate supports", overhangs.len());
 
+        self.route_candidates(
+            overhangs,
+            existing_supports,
+            progress,
+            canceled,
+            |contact, tip_start, paths| {
+                route_support(
+                    mesh,
+                    bvh,
+                    obstacles,
+                    paths,
+                    radius,
+                    contact,
+                    tip_start,
+                    bed_size,
+                    self.foot_height,
+                    self.raft_offset,
+                )
+            },
+        )
+    }
+
+    fn route_candidates(
+        &self,
+        overhangs: Vec<SupportPlacement>,
+        existing_supports: &[SupportPath],
+        progress: &Progress,
+        canceled: &AtomicBool,
+        mut route: impl FnMut(Vector3<f32>, Vector3<f32>, &[SupportPath]) -> Option<Vector3<f32>>,
+    ) -> PlacementResult {
+        if canceled.load(Ordering::Relaxed) {
+            return PlacementResult::default();
+        }
         let candidates = overhangs.len();
         progress.set_total(candidates as u64);
         let mut paths = existing_supports.to_vec();
         let mut routed = Vec::new();
         let mut accepted_contacts = Vec::new();
+        let min_dist_sq = self.placement.min_spacing.max(0.0).powi(2);
         for candidate in overhangs {
             if canceled.load(Ordering::Relaxed) {
                 return PlacementResult::default();
@@ -154,18 +188,7 @@ impl AutoPlacement {
             }
             let tip_start =
                 candidate.point + candidate.normal * self.support.tip_length.get::<Milimeter>();
-            let mid = route_support(
-                mesh,
-                bvh,
-                obstacles,
-                &paths,
-                radius,
-                candidate.point,
-                tip_start,
-                bed_size,
-                self.foot_height,
-                self.raft_offset,
-            );
+            let mid = route(candidate.point, tip_start, &paths);
             progress.add_complete(1);
             if let Some(mid) = mid {
                 let points = [candidate.point, tip_start, mid];
@@ -176,6 +199,9 @@ impl AutoPlacement {
                 });
                 routed.push(points);
             }
+        }
+        if canceled.load(Ordering::Relaxed) {
+            return PlacementResult::default();
         }
         PlacementResult {
             candidates,
@@ -426,7 +452,10 @@ impl Default for PlacementConfig {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{Arc, atomic::AtomicBool};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
 
     use common::{progress::Progress, units::Milimeters};
     use nalgebra::Vector3;
@@ -436,7 +465,8 @@ mod tests {
     };
 
     use super::{
-        AutoPlacement, MeshObstacle, PlacementConfig, SupportPath, foot_fits_plate, intersects_any,
+        AutoPlacement, MeshObstacle, PlacementConfig, SupportPath, detect::SupportPlacement,
+        foot_fits_plate, intersects_any,
     };
     use crate::supports::mesh::SupportPreset;
 
@@ -574,6 +604,38 @@ mod tests {
 
         assert_eq!(result.candidates, 0);
         assert!(result.supports.is_empty());
+    }
+
+    #[test]
+    fn cancellation_during_routing_discards_even_the_final_path() {
+        for candidate_count in [1, 2] {
+            let canceled = AtomicBool::new(false);
+            let progress = Progress::new();
+            let mut routes = 0;
+            let candidates = (0..candidate_count)
+                .map(|x| SupportPlacement {
+                    point: Vector3::new(x as f32 * 6.0, 0.0, 10.0),
+                    normal: -Vector3::z(),
+                })
+                .collect();
+
+            let result = placement().route_candidates(
+                candidates,
+                &[],
+                &progress,
+                &canceled,
+                |contact, _, _| {
+                    routes += 1;
+                    canceled.store(true, Ordering::Relaxed);
+                    Some(contact.xy().push(3.0))
+                },
+            );
+
+            assert_eq!(routes, 1);
+            assert_eq!(progress.get_complete(), 1);
+            assert_eq!(result.candidates, 0);
+            assert!(result.supports.is_empty());
+        }
     }
 
     #[test]

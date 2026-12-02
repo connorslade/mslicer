@@ -267,6 +267,13 @@ mod tests {
     };
 
     fn applied_support_count_after(change: impl FnOnce(&mut Project)) -> (usize, usize) {
+        applied_support_count_after_with_cancel(change, false)
+    }
+
+    fn applied_support_count_after_with_cancel(
+        change: impl FnOnce(&mut Project),
+        cancel_before_poll: bool,
+    ) -> (usize, usize) {
         let mesh = Mesh::new(
             vec![
                 Vector3::new(-5.0, -5.0, 10.0),
@@ -311,6 +318,9 @@ mod tests {
 
         change(&mut project);
         task.handle = TaskThread::complete(generated);
+        if cancel_before_poll {
+            task.cancel();
+        }
         let mut config = Config::default();
         let mut panels = Panels::new(&mut config);
         let mut config_dir = PathBuf::new();
@@ -380,5 +390,13 @@ mod tests {
             );
         });
         assert_eq!(supports_changed, (0, 0));
+    }
+
+    #[test]
+    fn canceled_completed_generation_does_not_apply_paths() {
+        assert_eq!(
+            applied_support_count_after_with_cancel(|_| {}, true),
+            (0, 0)
+        );
     }
 }
