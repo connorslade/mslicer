@@ -27,6 +27,15 @@ const CANT_SUPPORT: &str =
 const TOGGLE_HOVER_TIP: &str = "Toggle hover overlay.\nShift click to toggle detailed view.";
 
 pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
+    if app.state.hovered_geometry.is_some_and(|hover| {
+        !app.project
+            .models
+            .iter()
+            .any(|model| hover.valid_for(model))
+    }) {
+        app.state.hovered_geometry = None;
+    }
+
     let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
 
     let aspect = rect.width() / rect.height();
@@ -379,13 +388,13 @@ fn hover_rotation(model: &Model, face: usize) -> Vector3<f32> {
 }
 
 fn hovered_model_face(model: &Model, hover: GeometryHit) -> Option<usize> {
-    (!hover.support)
+    (hover.valid_for(model) && !hover.support)
         .then_some(hover.face as usize)
         .filter(|&face| face < model.mesh.face_count())
 }
 
 fn hovered_support_id(model: &mut Model, hover: GeometryHit) -> Option<SupportId> {
-    if !hover.support || hover.model != model.id {
+    if !hover.support || !hover.valid_for(model) {
         return None;
     }
     model.supports.support_for_face(hover.face)
@@ -393,6 +402,7 @@ fn hovered_support_id(model: &mut Model, hover: GeometryHit) -> Option<SupportId
 
 #[cfg(test)]
 mod tests {
+    use common::units::Milimeters;
     use nalgebra::Vector3;
     use slicer::geometry::mesh::Mesh;
 
@@ -407,24 +417,14 @@ mod tests {
             vec![[0, 1, 2]],
         );
         let model = Model::from_mesh(mesh);
-        let hover = GeometryHit {
-            model: model.id,
-            support: false,
-            face: 0,
-        };
+        let hover = GeometryHit::new(&model, false, 0);
         assert_eq!(hovered_model_face(&model, hover), Some(0));
         assert_eq!(
-            hovered_model_face(&model, GeometryHit { face: 1, ..hover }),
+            hovered_model_face(&model, GeometryHit::new(&model, false, 1)),
             None
         );
         assert_eq!(
-            hovered_model_face(
-                &model,
-                GeometryHit {
-                    support: true,
-                    ..hover
-                }
-            ),
+            hovered_model_face(&model, GeometryHit::new(&model, true, 0)),
             None
         );
     }
@@ -448,32 +448,58 @@ mod tests {
         );
         let support = model.supports.manual().next().unwrap().id;
         let face = 0;
-        let hover = GeometryHit {
-            model: model.id,
-            support: false,
-            face,
-        };
+        let hover = GeometryHit::new(&model, false, face);
         assert_eq!(hovered_support_id(&mut model, hover), None);
-        assert_eq!(
-            hovered_support_id(
-                &mut model,
-                GeometryHit {
-                    support: true,
-                    ..hover
-                }
-            ),
-            Some(support)
+        let support_hover = GeometryHit::new(&model, true, 0);
+        assert_eq!(hovered_support_id(&mut model, support_hover), Some(support));
+        let mut wrong_model = GeometryHit::new(&model, true, 0);
+        wrong_model.model = Model::from_mesh(Mesh::new(Vec::new(), Vec::new())).id;
+        assert_eq!(hovered_support_id(&mut model, wrong_model), None);
+    }
+
+    #[test]
+    fn hover_cannot_select_a_rebuilt_support_or_changed_model_face() {
+        let mesh = Mesh::new(
+            vec![Vector3::zeros(), Vector3::x(), Vector3::y()],
+            vec![[0, 1, 2]],
         );
+        let mut model = Model::from_mesh(mesh);
+        model.supports.set_resolution(12);
+        for x in [0.0, 2.0] {
+            model.supports.add_manual(
+                &SupportPreset::LIGHT,
+                [
+                    Vector3::new(x, 0.0, 4.0),
+                    Vector3::new(x, 0.0, 2.0),
+                    Vector3::new(x, 0.0, 1.5),
+                ],
+            );
+        }
+
+        let first_id = model.supports.manual().next().unwrap().id;
+        let support_hover = GeometryHit::new(&model, true, 0);
         assert_eq!(
-            hovered_support_id(
-                &mut model,
-                GeometryHit {
-                    model: Model::from_mesh(Mesh::new(Vec::new(), Vec::new())).id,
-                    support: true,
-                    ..hover
-                }
-            ),
-            None
+            hovered_support_id(&mut model, support_hover),
+            Some(first_id)
         );
+        model.supports.remove(first_id);
+        assert_eq!(hovered_support_id(&mut model, support_hover), None);
+
+        let face_hover = GeometryHit::new(&model, false, 0);
+        assert_eq!(hovered_model_face(&model, face_hover), Some(0));
+        let platform = Vector3::repeat(Milimeters::new(20.0));
+        model.set_position(&platform, Vector3::new(1.0, 0.0, 0.0));
+        assert_eq!(hovered_model_face(&model, face_hover), None);
+
+        let replacement_hover = GeometryHit::new(&model, false, 0);
+        model.replace_mesh(
+            Mesh::new(
+                vec![Vector3::zeros(), Vector3::y(), Vector3::z()],
+                vec![[0, 1, 2]],
+            ),
+            None,
+            &platform,
+        );
+        assert_eq!(hovered_model_face(&model, replacement_hover), None);
     }
 }

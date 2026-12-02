@@ -191,11 +191,7 @@ impl ModelPicker {
             .project
             .model(model)
             .filter(|model| snapshot.accepts(model, support))
-            .map(|_| GeometryHit {
-                model,
-                support,
-                face,
-            });
+            .map(|model| GeometryHit::new(model, support, face));
         self.state = StateMachine::None;
     }
 }

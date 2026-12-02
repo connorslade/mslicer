@@ -99,6 +99,27 @@ pub struct GeometryHit {
     pub support: bool,
 
     pub face: u32,
+    geometry_revision: u64,
+    support_revision: u64,
+}
+
+impl GeometryHit {
+    pub fn new(model: &Model, support: bool, face: u32) -> Self {
+        Self {
+            model: model.id,
+            support,
+            face,
+            geometry_revision: model.geometry_revision(),
+            support_revision: model.supports.revision(),
+        }
+    }
+
+    pub fn valid_for(self, model: &Model) -> bool {
+        self.model == model.id
+            && !model.hidden
+            && self.geometry_revision == model.geometry_revision()
+            && (!self.support || self.support_revision == model.supports.revision())
+    }
 }
 
 #[derive(Default)]

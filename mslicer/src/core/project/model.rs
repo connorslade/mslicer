@@ -31,6 +31,7 @@ pub struct Model {
     pub bvh: Option<Arc<Bvh>>,
     pub half_edge: Option<Arc<HalfEdgeMesh>>,
     pub supports: Supports,
+    geometry_revision: u64,
     base_volume: Option<CubicMilimeters>,
 
     pub unit: MeshUnit,
@@ -87,6 +88,7 @@ impl Model {
             bvh: None,
             half_edge: None,
             supports,
+            geometry_revision: 0,
             bounds: Bounds3D::from_mesh(&mesh),
             mesh,
 
@@ -193,6 +195,10 @@ impl Model {
         self.update_oob(platform);
     }
 
+    pub fn geometry_revision(&self) -> u64 {
+        self.geometry_revision
+    }
+
     pub fn set_base_volume(&mut self, volume: CubicMilimeters) {
         self.base_volume.get_or_insert(volume);
     }
@@ -213,6 +219,7 @@ impl Model {
     }
 
     pub fn update_oob(&mut self, platform: &Vector3<Milimeters>) {
+        self.geometry_revision = self.geometry_revision.wrapping_add(1);
         self.supports.set_transform(&self.mesh);
 
         let bounds @ Bounds3D { min, max } = Bounds3D::from_mesh(&self.mesh);
@@ -324,6 +331,7 @@ impl Clone for Model {
             bvh: self.bvh.clone(),
             half_edge: self.half_edge.clone(),
             supports: Supports::default(),
+            geometry_revision: self.geometry_revision,
             base_volume: self.base_volume,
 
             unit: self.unit,

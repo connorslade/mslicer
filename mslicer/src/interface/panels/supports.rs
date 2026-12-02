@@ -376,7 +376,9 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
         app.state.support_preview = None;
         return;
     }
-    if app.state.hovered_geometry.is_some_and(|hit| hit.support) {
+    if app.state.hovered_geometry.is_some_and(|hit| {
+        hit.support && app.project.models.iter().any(|model| hit.valid_for(model))
+    }) {
         app.state.support_preview = None;
         return;
     }
