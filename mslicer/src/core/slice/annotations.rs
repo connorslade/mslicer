@@ -1,7 +1,7 @@
 use std::{
     collections::HashMap,
     mem,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicU8, Ordering},
 };
 
 use common::container::Run;
@@ -9,12 +9,15 @@ use egui::Color32;
 use parking_lot::{Mutex, MutexGuard};
 
 pub const ISLAND_COLOR: Color32 = Color32::from_rgb(159, 44, 54);
+const SCAN_RUNNING: u8 = 0;
+const SCAN_FINISHED: u8 = 1;
+const SCAN_FAILED: u8 = 2;
 
 #[derive(Default)]
 pub struct Annotations {
     layers: Mutex<HashMap<usize, Vec<Run<Annotation>>>>,
     updated: AtomicBool,
-    island_scan_finished: AtomicBool,
+    island_scan_state: AtomicU8,
 }
 
 pub struct LockedAnnotations<'a> {
@@ -42,7 +45,7 @@ impl Annotations {
     }
 
     pub fn island_layers(&self) -> Option<usize> {
-        self.island_scan_finished.load(Ordering::Acquire).then(|| {
+        (self.island_scan_state.load(Ordering::Acquire) == SCAN_FINISHED).then(|| {
             self.layers
                 .lock()
                 .values()
@@ -54,8 +57,54 @@ impl Annotations {
         })
     }
 
+    pub fn island_scan_failed(&self) -> bool {
+        self.island_scan_state.load(Ordering::Acquire) == SCAN_FAILED
+    }
+
+    pub fn start_island_scan(&self) {
+        self.layers.lock().clear();
+        self.updated.store(true, Ordering::Release);
+        self.island_scan_state
+            .store(SCAN_RUNNING, Ordering::Release);
+    }
+
     pub fn finish_island_scan(&self) {
-        self.island_scan_finished.store(true, Ordering::Release);
+        self.island_scan_state
+            .store(SCAN_FINISHED, Ordering::Release);
+    }
+
+    pub fn fail_island_scan(&self) {
+        self.layers.lock().clear();
+        self.updated.store(true, Ordering::Release);
+        self.island_scan_state.store(SCAN_FAILED, Ordering::Release);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Annotation, Annotations};
+
+    #[test]
+    fn failed_island_scan_clears_partial_annotations_and_can_restart() {
+        let annotations = Annotations::default();
+        annotations.start_island_scan();
+        annotations
+            .lock()
+            .insert_layer(Annotation::Island, 1, &[1, 1]);
+        annotations.fail_island_scan();
+
+        assert!(annotations.island_scan_failed());
+        assert_eq!(annotations.island_layers(), None);
+        assert!(!annotations.lock().contains(1));
+        assert!(annotations.take_updated());
+
+        annotations.start_island_scan();
+        assert!(!annotations.island_scan_failed());
+        annotations
+            .lock()
+            .insert_layer(Annotation::Island, 2, &[1, 1]);
+        annotations.finish_island_scan();
+        assert_eq!(annotations.island_layers(), Some(1));
     }
 }
 

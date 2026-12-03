@@ -210,7 +210,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                         // todo: these functions shouldn't available if slice is
                         // not raster
                         let can_detect = (result.inner.as_raster())
-                            .map(|x| !x.detected_islands)
+                            .map(|x| !x.detected_islands || x.annotations.island_scan_failed())
                             .unwrap_or_default();
                         ui.add_enabled_ui(can_detect, |ui| {
                             if ui
@@ -903,23 +903,30 @@ fn sidebar(operation: &SliceOperation, result: &mut SliceResult, app: SidebarApp
     ui.heading("Analysis");
 
     if raster.detected_islands {
-        match raster.annotations.island_layers() {
-            Some(0) => {
-                ui.label("Island scan: no disconnected regions found")
+        if raster.annotations.island_scan_failed() {
+            ui.colored_label(
+                ISLAND_COLOR,
+                "Island scan failed; use Detect Islands to retry.",
+            );
+        } else {
+            match raster.annotations.island_layers() {
+                Some(0) => {
+                    ui.label("Island scan: no disconnected regions found")
+                        .on_hover_text(ISLAND_SCAN_LIMITATION);
+                }
+                Some(count) => {
+                    ui.colored_label(
+                        ISLAND_COLOR,
+                        format!(
+                            "Island scan: potential islands on {count} layer{}",
+                            if count == 1 { "" } else { "s" }
+                        ),
+                    )
                     .on_hover_text(ISLAND_SCAN_LIMITATION);
-            }
-            Some(count) => {
-                ui.colored_label(
-                    ISLAND_COLOR,
-                    format!(
-                        "Island scan: potential islands on {count} layer{}",
-                        if count == 1 { "" } else { "s" }
-                    ),
-                )
-                .on_hover_text(ISLAND_SCAN_LIMITATION);
-            }
-            None => {
-                ui.label("Island scan: running…");
+                }
+                None => {
+                    ui.label("Island scan: running…");
+                }
             }
         }
     }
