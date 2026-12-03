@@ -240,24 +240,42 @@ impl AutoPlacement {
             }
 
             let start = out.len();
-            for pos in quazirandom_rect_2d(size, self.placement.face_support_spacing) {
+            // Sweep samples across X so each one only checks triangles whose
+            // projected bounds can contain it. Dense spacing otherwise checks
+            // every triangle for every sample in a connected overhang.
+            faces.sort_by(|a, b| a.2.x.total_cmp(&b.2.x));
+            let mut samples = Vec::new();
+            for pos in quazirandom_rect_2d(size, spacing) {
                 if canceled.load(Ordering::Relaxed) {
                     break;
                 }
-                let pos = pos + min;
+                samples.push(pos + min);
+            }
+            if canceled.load(Ordering::Relaxed) {
+                break;
+            }
+            samples.sort_by(|a, b| a.x.total_cmp(&b.x));
+            let mut next_face = 0;
+            let mut active_faces = Vec::new();
+            for pos in samples {
+                if canceled.load(Ordering::Relaxed) {
+                    break;
+                }
+                while next_face < faces.len() && faces[next_face].2.x <= pos.x {
+                    active_faces.push(next_face);
+                    next_face += 1;
+                }
+                active_faces.retain(|&index| faces[index].3.x >= pos.x);
                 let ray = Ray {
                     origin: mesh.inv_transform(&pos.push(0.0)),
                     direction: ray_direction,
                 };
-                for &(idx, normal, face_min, face_max) in &faces {
+                for &index in &active_faces {
                     if canceled.load(Ordering::Relaxed) {
                         break;
                     }
-                    if pos.x < face_min.x
-                        || pos.x > face_max.x
-                        || pos.y < face_min.y
-                        || pos.y > face_max.y
-                    {
+                    let (idx, normal, face_min, face_max) = faces[index];
+                    if pos.y < face_min.y || pos.y > face_max.y {
                         continue;
                     }
                     let face = (mesh.face_verts_raw(idx), mesh.normal(idx));
@@ -452,13 +470,19 @@ impl AutoPlacement {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::{
+        collections::HashSet,
+        sync::atomic::{AtomicBool, Ordering},
+    };
 
     use common::units::Milimeters;
-    use nalgebra::Vector3;
+    use nalgebra::{Vector2, Vector3};
     use slicer::geometry::mesh::{HalfEdgeMesh, Mesh};
 
-    use crate::supports::{auto::PlacementConfig, mesh::SupportPreset};
+    use crate::supports::{
+        auto::{PlacementConfig, quazirandom::quazirandom_rect_2d},
+        mesh::SupportPreset,
+    };
 
     use super::AutoPlacement;
 
@@ -519,6 +543,56 @@ mod tests {
             "only {} face contacts",
             contacts.len()
         );
+    }
+
+    #[test]
+    fn dense_sampling_covers_each_cell_on_a_tessellated_overhang() {
+        let mut config = PlacementConfig::default();
+        config.face_support_spacing = 0.25;
+        let placement = AutoPlacement::new(
+            config,
+            SupportPreset::default(),
+            Vector3::repeat(Milimeters::new(30.0)),
+            1.0,
+            0.0,
+        );
+        let mut vertices = Vec::new();
+        for y in 0..=10 {
+            for x in 0..=10 {
+                vertices.push(Vector3::new(x as f32, y as f32, 5.0));
+            }
+        }
+        let mut faces = Vec::new();
+        for y in 0..10 {
+            for x in 0..10 {
+                let a = y * 11 + x;
+                let b = a + 11;
+                let c = a + 1;
+                let d = b + 1;
+                faces.extend([[a, b, c], [c, b, d]]);
+            }
+        }
+        let mesh = Mesh::new(vertices, faces);
+        let canceled = AtomicBool::new(false);
+        let overhangs = placement.overhanging_faces(&mesh, &canceled);
+        assert_eq!(overhangs.len(), 200);
+        let contacts = placement.place_face_supports(&mesh, &overhangs, &canceled);
+        let xy = |point: Vector2<f32>| {
+            (
+                (point.x * 1000.0).round() as i32,
+                (point.y * 1000.0).round() as i32,
+            )
+        };
+        let covered = contacts
+            .iter()
+            .map(|contact| xy(contact.point.xy()))
+            .collect::<HashSet<_>>();
+        for sample in quazirandom_rect_2d(Vector2::repeat(10.0), 0.25) {
+            assert!(
+                covered.contains(&xy(sample)),
+                "missing sample at {sample:?}"
+            );
+        }
     }
 
     #[test]
