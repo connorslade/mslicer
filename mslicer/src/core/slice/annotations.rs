@@ -1,6 +1,5 @@
 use std::{
     collections::HashMap,
-    mem,
     sync::atomic::{AtomicBool, AtomicU8, Ordering},
 };
 
@@ -83,6 +82,7 @@ impl Annotations {
 #[cfg(test)]
 mod tests {
     use super::{Annotation, Annotations};
+    use common::container::Run;
 
     #[test]
     fn failed_island_scan_clears_partial_annotations_and_can_restart() {
@@ -106,6 +106,25 @@ mod tests {
         annotations.finish_island_scan();
         assert_eq!(annotations.island_layers(), Some(1));
     }
+
+    #[test]
+    fn island_annotations_preserve_run_lengths_and_values() {
+        let annotations = Annotations::default();
+        annotations
+            .lock()
+            .insert_layer(Annotation::Island, 3, &[2, 4, 1, 5]);
+
+        assert_eq!(
+            annotations.lock().get_layer(3),
+            vec![
+                Run::new(2, Annotation::None as u8),
+                Run::new(4, Annotation::Island as u8),
+                Run::new(1, Annotation::None as u8),
+                Run::new(5, Annotation::Island as u8),
+            ]
+        );
+        assert!(annotations.lock().get_layer(4).is_empty());
+    }
 }
 
 impl<'a> LockedAnnotations<'a> {
@@ -122,8 +141,10 @@ impl<'a> LockedAnnotations<'a> {
             return Vec::new();
         };
 
-        // SAFETY: Annotation has repr(u8), so can be safely interpreted as a u8
-        unsafe { mem::transmute::<Vec<Run<Annotation>>, Vec<Run<u8>>>(layer.clone()) }
+        layer
+            .iter()
+            .map(|run| Run::new(run.length, run.value as u8))
+            .collect()
     }
 
     pub fn insert_layer(&mut self, annotation: Annotation, layer: usize, runs: &[u64]) {
