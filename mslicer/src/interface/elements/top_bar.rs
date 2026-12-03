@@ -337,12 +337,13 @@ fn tasks_button(app: &mut App, ctx: &Context, ui: &mut Ui) {
     }
 
     let anchor = PopupAnchor::Position(response.rect.max + vec2(0.0, 4.0));
+    let mut cancel_task = None;
     egui::Popup::new(Id::new("tasks"), ctx.clone(), anchor, ui.layer_id())
         .open(app.config.ui.tasks && app.tasks.any_with_status())
         .show(|ui| {
             ui.set_width(300.0);
             Grid::new("slice_config")
-                .num_columns(2)
+                .num_columns(3)
                 .spacing([40.0, 4.0])
                 .striped(true)
                 .show(ui, |ui| {
@@ -358,10 +359,21 @@ fn tasks_button(app: &mut App, ctx: &Context, ui: &mut Ui) {
                             res2.on_hover_text(details);
                         }
 
+                        if let Some(key) = task.cancellation_key() {
+                            if ui.small_button("Cancel").clicked() {
+                                cancel_task = Some(key);
+                            }
+                        } else {
+                            ui.label("");
+                        }
+
                         ui.end_row();
                     }
                 });
         });
+    if let Some(key) = cancel_task {
+        app.tasks.cancel(key);
+    }
 }
 
 enum RecentAction {

@@ -398,7 +398,9 @@ impl BaseResources {
 
                 let mut selected = Selected::default();
                 for support in app.state.selected_supports.for_model(model.id) {
-                    selected.set_selected_range(support_faces[&support]);
+                    if let Some(range) = support_faces.get(&support) {
+                        selected.set_selected_range(range.clone());
+                    }
                 }
 
                 out.push((uniform, selected.into_inner()));

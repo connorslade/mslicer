@@ -1,4 +1,7 @@
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+};
 
 use crate::{
     core::project::model::{Model, ModelId},
@@ -21,6 +24,7 @@ pub mod supports;
 
 #[derive(Default, Clone)]
 pub struct Project {
+    pub(crate) session_id: ProjectSessionId,
     pub path: Option<PathBuf>,
     pub notes: String,
     pub slice_config: SliceConfig,
@@ -30,7 +34,17 @@ pub struct Project {
     pub collections: Vec<Collection>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ProjectSessionId(u64);
+
+impl Default for ProjectSessionId {
+    fn default() -> Self {
+        static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+        Self(NEXT_ID.fetch_add(1, Ordering::Relaxed))
+    }
+}
+
+#[derive(Clone, PartialEq)]
 pub struct SupportConfig {
     pub auto_placement: PlacementConfig,
     pub preset: SupportPreset,
@@ -65,6 +79,14 @@ pub enum RenameState {
 }
 
 impl Project {
+    fn snapshot_for_save(&self) -> Self {
+        let mut snapshot = self.clone();
+        for (source, saved) in self.models.iter().zip(&mut snapshot.models) {
+            saved.supports = source.supports.snapshot_for_save();
+        }
+        snapshot
+    }
+
     pub fn with_path(self, path: PathBuf) -> Self {
         Self {
             path: Some(path),
@@ -73,9 +95,11 @@ impl Project {
     }
 
     pub fn reset(&mut self, default_config: &SliceConfig) {
+        self.session_id = ProjectSessionId::default();
         self.path = None;
         self.notes.clear();
         self.slice_config = default_config.clone();
+        self.support_config = SupportConfig::default();
         self.post_processing = Default::default();
         self.models.clear();
         self.collections.clear();
@@ -91,7 +115,12 @@ impl Project {
 
     pub fn update(&mut self) {
         let res = self.support_config.mesh_resolution;
-        (self.models.iter_mut()).for_each(|x| x.supports.set_resolution(res));
+        let height = self.support_config.raft_height.raw();
+        let offset = self.support_config.raft_offset.raw();
+        for model in &mut self.models {
+            model.supports.set_resolution(res);
+            model.supports.set_raft(height, offset);
+        }
     }
 }
 
@@ -106,8 +135,19 @@ impl Project {
         &self,
         callback: impl FnOnce(&mut TaskApp) -> Vec<Box<dyn Task>> + 'static,
     ) -> Box<dyn Task> {
+        let session_id = self.session_id;
         if let Some(path) = self.path.clone() {
-            Box::new(ProjectSave::new(self.clone(), path.to_path_buf()).with_callback(callback))
+            Box::new(
+                ProjectSave::new(self.snapshot_for_save(), path.to_path_buf()).with_callback(
+                    move |app| {
+                        if app.project.session_id == session_id {
+                            callback(app)
+                        } else {
+                            Vec::new()
+                        }
+                    },
+                ),
+            )
         } else {
             Box::new(self.save_as(callback))
         }
@@ -117,13 +157,42 @@ impl Project {
         &self,
         callback: impl FnOnce(&mut TaskApp) -> Vec<Box<dyn Task>> + 'static,
     ) -> FileDialog {
-        FileDialog::save_file(("mslicer project", &["mslicer"]), |app, path, tasks| {
-            let path = path.with_extension("mslicer");
-            tasks.push(Box::new(
-                ProjectSave::new(app.project.clone(), path.to_path_buf()).with_callback(callback),
-            ));
-            app.project.path = Some(path);
-        })
+        let session_id = self.session_id;
+        FileDialog::save_file(
+            ("mslicer project", &["mslicer"]),
+            move |app, path, tasks| {
+                if app.project.session_id != session_id {
+                    return;
+                }
+                let path = path.with_extension("mslicer");
+                tasks.push(Box::new(
+                    ProjectSave::new(app.project.snapshot_for_save(), path.to_path_buf())
+                        .with_callback(move |app| {
+                            if app.project.session_id != session_id {
+                                return Vec::new();
+                            }
+                            app.project.path = Some(path.clone());
+                            callback(app)
+                        }),
+                ));
+            },
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Project;
+
+    #[test]
+    fn project_session_identity_survives_snapshot_but_changes_on_reset() {
+        let mut project = Project::default();
+        let session_id = project.session_id;
+        assert_eq!(project.snapshot_for_save().session_id, session_id);
+        assert_ne!(Project::default().session_id, session_id);
+
+        project.reset(&Default::default());
+        assert_ne!(project.session_id, session_id);
     }
 }
 

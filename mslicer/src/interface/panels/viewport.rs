@@ -6,6 +6,7 @@ use egui_phosphor::regular::{INFO, MAGNIFYING_GLASS};
 use egui_wgpu::Callback;
 use nalgebra::{Matrix4, Rotation3, Vector2, Vector3};
 use slicer::geometry::bounds::Bounds2D;
+use tools::supports::SupportId;
 
 use crate::{
     core::{
@@ -26,6 +27,15 @@ const CANT_SUPPORT: &str =
 const TOGGLE_HOVER_TIP: &str = "Toggle hover overlay.\nShift click to toggle detailed view.";
 
 pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
+    if app.state.hovered_geometry.is_some_and(|hover| {
+        !app.project
+            .models
+            .iter()
+            .any(|model| hover.valid_for(model))
+    }) {
+        app.state.hovered_geometry = None;
+    }
+
     let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
 
     let aspect = rect.width() / rect.height();
@@ -85,7 +95,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
 
                 if let Some(hover) = app.state.hovered_geometry
                     && let Some(model) = app.project.model(hover.model)
-                    && let Some(support) = model.supports.support_for_face(hover.face)
+                    && let Some(support) = hovered_support_id(model, hover)
                 {
                     (app.state.selected_supports).support_clicked(model.id, support);
                 }
@@ -101,13 +111,14 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
                 let platform = app.project.slice_config.platform_size;
                 if let Some(hover) = app.state.hovered_geometry
                     && let Some(model) = app.project.model(hover.model)
+                    && let Some(face) = hovered_model_face(model, hover)
                 {
-                    let rotation = hover_rotation(model, hover.face as usize);
+                    let rotation = hover_rotation(model, face);
 
                     let center = model.bounds.center();
                     model.set_rotation(&platform, rotation);
                     model.set_bounds_center(&platform, center);
-                    model.align_to_bed();
+                    model.align_to_bed(&platform);
                 }
             }
         }
@@ -172,7 +183,7 @@ fn paint_toolbar(app: &mut App, ctx: &Context, rect: &Rect) {
                             .on_hover_text(format!("{}\nShortcut: {}", tool.name(), i + 1));
 
                         let shortcut = app.config.keybinds.consume(ui.ctx(), tool.keybind());
-                        (button.clicked() || shortcut).then(|| app.state.tool = tool);
+                        (button.clicked() || shortcut).then(|| app.state.set_tool(tool));
                     }
 
                     ui.separator();
@@ -259,14 +270,14 @@ fn paint_hover_overlay(ui: &mut Ui, app: &mut App, hover: GeometryHit, px: Pos2)
                             ui.label(&model.name);
                             ui.end_row();
 
-                            if detail && !hover.support {
+                            if detail && let Some(face) = hovered_model_face(model, hover) {
                                 ui.label("Face");
-                                let [a, b, c] = model.mesh.face(hover.face as usize);
+                                let [a, b, c] = model.mesh.face(face);
                                 ui.label(format!("{} ({a}, {b}, {c})", hover.face));
                                 ui.end_row();
 
                                 ui.label("Normal");
-                                let normal = model.mesh.normal(hover.face as usize);
+                                let normal = model.mesh.normal(face);
                                 let transformed_normal = model.mesh.transform_normal(&normal);
                                 ui.vertical(|ui| {
                                     ui.label(format_vector(&normal));
@@ -281,8 +292,7 @@ fn paint_hover_overlay(ui: &mut Ui, app: &mut App, hover: GeometryHit, px: Pos2)
                                 ui.end_row();
                             }
 
-                            if hover.support
-                                && let Some(id) = model.supports.support_for_face(hover.face)
+                            if let Some(id) = hovered_support_id(model, hover)
                                 && let Some(support) = model.supports.get(id)
                             {
                                 ui.label("Support");
@@ -308,10 +318,11 @@ fn paint_hover_overlay(ui: &mut Ui, app: &mut App, hover: GeometryHit, px: Pos2)
                                 ui.end_row();
                             }
 
-                            if app.state.tool == Tool::Orient {
+                            if app.state.tool == Tool::Orient
+                                && let Some(face) = hovered_model_face(model, hover)
+                            {
                                 ui.label("Rotation");
-                                let rotation = hover_rotation(model, hover.face as usize)
-                                    .map(|x| x.to_degrees());
+                                let rotation = hover_rotation(model, face).map(|x| x.to_degrees());
                                 ui.label(format!(
                                     "{:.2}° × {:.2}° × {:.2}°",
                                     rotation.x, rotation.y, rotation.z
@@ -373,5 +384,122 @@ fn hover_rotation(model: &Model, face: usize) -> Vector3<f32> {
         Vector3::new(roll, pitch, yaw)
     } else {
         Vector3::zeros()
+    }
+}
+
+fn hovered_model_face(model: &Model, hover: GeometryHit) -> Option<usize> {
+    (hover.valid_for(model) && !hover.support)
+        .then_some(hover.face as usize)
+        .filter(|&face| face < model.mesh.face_count())
+}
+
+fn hovered_support_id(model: &mut Model, hover: GeometryHit) -> Option<SupportId> {
+    if !hover.support || !hover.valid_for(model) {
+        return None;
+    }
+    model.supports.support_for_face(hover.face)
+}
+
+#[cfg(test)]
+mod tests {
+    use common::units::Milimeters;
+    use nalgebra::Vector3;
+    use slicer::geometry::mesh::Mesh;
+
+    use super::{hovered_model_face, hovered_support_id};
+    use crate::core::{project::model::Model, state::GeometryHit};
+    use tools::supports::mesh::SupportPreset;
+
+    #[test]
+    fn support_and_stale_hover_faces_are_not_model_faces() {
+        let mesh = Mesh::new(
+            vec![Vector3::zeros(), Vector3::x(), Vector3::y()],
+            vec![[0, 1, 2]],
+        );
+        let model = Model::from_mesh(mesh);
+        let hover = GeometryHit::new(&model, false, 0);
+        assert_eq!(hovered_model_face(&model, hover), Some(0));
+        assert_eq!(
+            hovered_model_face(&model, GeometryHit::new(&model, false, 1)),
+            None
+        );
+        assert_eq!(
+            hovered_model_face(&model, GeometryHit::new(&model, true, 0)),
+            None
+        );
+    }
+
+    #[test]
+    fn model_face_number_cannot_select_a_support() {
+        let mesh = Mesh::new(
+            vec![Vector3::zeros(), Vector3::x(), Vector3::y()],
+            vec![[0, 1, 2]],
+        );
+        let mut model = Model::from_mesh(mesh);
+        model.supports.set_resolution(12);
+        model.supports.set_raft(1.0, 0.5);
+        model.supports.add_manual(
+            &SupportPreset::LIGHT,
+            [
+                Vector3::new(0.0, 0.0, 4.0),
+                Vector3::new(0.0, 0.0, 2.0),
+                Vector3::new(0.0, 0.0, 1.5),
+            ],
+        );
+        let support = model.supports.manual().next().unwrap().id;
+        let face = 0;
+        let hover = GeometryHit::new(&model, false, face);
+        assert_eq!(hovered_support_id(&mut model, hover), None);
+        let support_hover = GeometryHit::new(&model, true, 0);
+        assert_eq!(hovered_support_id(&mut model, support_hover), Some(support));
+        let mut wrong_model = GeometryHit::new(&model, true, 0);
+        wrong_model.model = Model::from_mesh(Mesh::new(Vec::new(), Vec::new())).id;
+        assert_eq!(hovered_support_id(&mut model, wrong_model), None);
+    }
+
+    #[test]
+    fn hover_cannot_select_a_rebuilt_support_or_changed_model_face() {
+        let mesh = Mesh::new(
+            vec![Vector3::zeros(), Vector3::x(), Vector3::y()],
+            vec![[0, 1, 2]],
+        );
+        let mut model = Model::from_mesh(mesh);
+        model.supports.set_resolution(12);
+        for x in [0.0, 2.0] {
+            model.supports.add_manual(
+                &SupportPreset::LIGHT,
+                [
+                    Vector3::new(x, 0.0, 4.0),
+                    Vector3::new(x, 0.0, 2.0),
+                    Vector3::new(x, 0.0, 1.5),
+                ],
+            );
+        }
+
+        let first_id = model.supports.manual().next().unwrap().id;
+        let support_hover = GeometryHit::new(&model, true, 0);
+        assert_eq!(
+            hovered_support_id(&mut model, support_hover),
+            Some(first_id)
+        );
+        model.supports.remove(first_id);
+        assert_eq!(hovered_support_id(&mut model, support_hover), None);
+
+        let face_hover = GeometryHit::new(&model, false, 0);
+        assert_eq!(hovered_model_face(&model, face_hover), Some(0));
+        let platform = Vector3::repeat(Milimeters::new(20.0));
+        model.set_position(&platform, Vector3::new(1.0, 0.0, 0.0));
+        assert_eq!(hovered_model_face(&model, face_hover), None);
+
+        let replacement_hover = GeometryHit::new(&model, false, 0);
+        model.replace_mesh(
+            Mesh::new(
+                vec![Vector3::zeros(), Vector3::y(), Vector3::z()],
+                vec![[0, 1, 2]],
+            ),
+            None,
+            &platform,
+        );
+        assert_eq!(hovered_model_face(&model, replacement_hover), None);
     }
 }

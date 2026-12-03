@@ -31,6 +31,7 @@ pub struct Model {
     pub bvh: Option<Arc<Bvh>>,
     pub half_edge: Option<Arc<HalfEdgeMesh>>,
     pub supports: Supports,
+    geometry_revision: u64,
     base_volume: Option<CubicMilimeters>,
 
     pub unit: MeshUnit,
@@ -69,7 +70,15 @@ pub enum MeshUnit {
 }
 
 impl Model {
+    pub fn duplicate_with_supports(&self) -> Self {
+        let mut copy = self.clone();
+        copy.supports = self.supports.duplicate_with_new_ids();
+        copy
+    }
+
     pub fn from_mesh(mesh: Mesh) -> Self {
+        let mut supports = Supports::default();
+        supports.set_transform(&mesh);
         Self {
             name: String::new(),
             id: ModelId::new(),
@@ -78,7 +87,8 @@ impl Model {
             base_volume: None,
             bvh: None,
             half_edge: None,
-            supports: Supports::default(),
+            supports,
+            geometry_revision: 0,
             bounds: Bounds3D::from_mesh(&mesh),
             mesh,
 
@@ -181,7 +191,12 @@ impl Model {
         self.bvh = None;
         self.half_edge = None;
         self.buffers = None;
+        self.supports.clear();
         self.update_oob(platform);
+    }
+
+    pub fn geometry_revision(&self) -> u64 {
+        self.geometry_revision
     }
 
     pub fn set_base_volume(&mut self, volume: CubicMilimeters) {
@@ -196,19 +211,16 @@ impl Model {
 }
 
 impl Model {
-    pub fn align_to_bed(&mut self) {
+    pub fn align_to_bed(&mut self, platform: &Vector3<Milimeters>) {
         let Bounds3D { min, .. } = self.bounds;
 
         let pos = self.mesh.position() - Vector3::z() * min.z;
-        self.mesh.set_position(pos);
+        self.set_position(platform, pos);
     }
 
     pub fn update_oob(&mut self, platform: &Vector3<Milimeters>) {
-        self.supports.set_transform(
-            self.mesh.position(),
-            self.mesh.scale(),
-            self.mesh.rotation(),
-        );
+        self.geometry_revision = self.geometry_revision.wrapping_add(1);
+        self.supports.set_transform(&self.mesh);
 
         let bounds @ Bounds3D { min, max } = Bounds3D::from_mesh(&self.mesh);
         let half = platform.map(|x| x.raw()) / 2.0;
@@ -319,6 +331,7 @@ impl Clone for Model {
             bvh: self.bvh.clone(),
             half_edge: self.half_edge.clone(),
             supports: Supports::default(),
+            geometry_revision: self.geometry_revision,
             base_volume: self.base_volume,
 
             unit: self.unit,
@@ -351,3 +364,38 @@ impl PartialEq for Model {
 }
 
 id_type!(ModelId, u32);
+
+#[cfg(test)]
+mod tests {
+    use std::f32::consts::FRAC_PI_2;
+
+    use common::units::Milimeters;
+    use nalgebra::Vector3;
+    use slicer::geometry::{bounds::Bounds3D, mesh::Mesh};
+
+    use super::{MeshWarnings, Model};
+
+    #[test]
+    fn align_to_bed_refreshes_bounds_and_out_of_bounds_warning() {
+        let platform = Vector3::repeat(Milimeters::new(20.0));
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(-2.0, 0.0, 4.0),
+                Vector3::new(2.0, 0.0, 4.0),
+                Vector3::new(0.0, 1.0, 6.0),
+            ],
+            vec![[0, 1, 2]],
+        );
+        let mut model = Model::from_mesh(mesh);
+        model.set_rotation(&platform, Vector3::new(0.0, FRAC_PI_2, 0.0));
+        assert!(model.bounds.min.z < 0.0);
+        assert!(model.warnings.contains(MeshWarnings::OutOfBounds));
+
+        model.align_to_bed(&platform);
+        let actual = Bounds3D::from_mesh(&model.mesh);
+        assert!(model.bounds.min.z.abs() < 1e-5);
+        assert!((model.bounds.min - actual.min).norm() < 1e-5);
+        assert!((model.bounds.max - actual.max).norm() < 1e-5);
+        assert!(!model.warnings.contains(MeshWarnings::OutOfBounds));
+    }
+}

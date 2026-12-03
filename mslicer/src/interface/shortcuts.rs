@@ -97,6 +97,7 @@ fn import_teapot(app: &mut App, _ctx: &Context) {
 fn new(app: &mut App, _ctx: &Context) {
     confirm_unsaved(app, |app| {
         app.project.reset(&app.config.default_slice_config);
+        app.state.clear_project_geometry_state();
         app.history.clear();
         Vec::new()
     });
