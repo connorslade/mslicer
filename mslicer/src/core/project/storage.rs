@@ -284,6 +284,7 @@ impl Project {
 
         progress.set_finished();
         let mut project = Self {
+            session_id: Default::default(),
             path: None,
             notes,
             slice_config,
@@ -547,6 +548,8 @@ mod tests {
         let bytes = ser.into_inner();
         let mut loaded =
             Project::deserialize(&mut SliceDeserializer::new(&bytes), Progress::new()).unwrap();
+
+        assert_ne!(loaded.session_id, project.session_id);
 
         assert_eq!(
             loaded.support_config.auto_placement.face_support_spacing,

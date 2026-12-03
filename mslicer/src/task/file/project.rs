@@ -200,15 +200,76 @@ fn create_temporary_file(directory: &Path) -> io::Result<(TemporaryFile, File)> 
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, io};
+    use std::{
+        cell::Cell,
+        fs, io,
+        path::PathBuf,
+        rc::Rc,
+        thread,
+        time::{Duration, Instant},
+    };
 
     use nalgebra::Vector3;
     use slicer::geometry::mesh::Mesh;
 
-    use crate::core::project::{Project, model::Model};
+    use crate::{
+        core::{
+            config::Config,
+            history::History,
+            project::{Project, model::Model},
+            state::UiState,
+        },
+        interface::{panels::Panels, popup::PopupManager},
+        task::TaskApp,
+    };
     use common::progress::Progress;
 
     use super::{load_project, save_atomically, save_project};
+
+    #[test]
+    fn save_finishing_after_project_reset_does_not_run_callback() {
+        let directory =
+            std::env::temp_dir().join(format!("mslicer-save-test-{}", rand::random::<u64>()));
+        fs::create_dir(&directory).unwrap();
+        let path = directory.join("previous.mslicer");
+        let mut project = Project::default().with_path(path.clone());
+        let callback_ran = Rc::new(Cell::new(false));
+        let called = callback_ran.clone();
+        let mut task = project.save(move |_| {
+            called.set(true);
+            Vec::new()
+        });
+        project.reset(&Default::default());
+
+        let mut config = Config::default();
+        let mut panels = Panels::new(&mut config);
+        let mut config_dir = PathBuf::new();
+        let mut popup = PopupManager::default();
+        let mut slice_operation = None;
+        let mut state = UiState::default();
+        let mut history = History::default();
+        let mut app = TaskApp {
+            config_dir: &mut config_dir,
+            panels: &mut panels,
+            popup: &mut popup,
+            slice_operation: &mut slice_operation,
+            state: &mut state,
+            config: &mut config,
+            project: &mut project,
+            history: &mut history,
+        };
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !task.poll(&mut app).complete {
+            assert!(Instant::now() < deadline, "project save did not finish");
+            thread::yield_now();
+        }
+
+        assert!(path.exists());
+        assert!(!callback_ran.get());
+        assert!(project.path.is_none());
+        fs::remove_dir_all(directory).unwrap();
+    }
 
     #[test]
     fn supported_project_survives_disk_save_and_load() {
