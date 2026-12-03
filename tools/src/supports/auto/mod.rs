@@ -456,6 +456,7 @@ mod tests {
         Arc,
         atomic::{AtomicBool, Ordering},
     };
+    use std::time::Instant;
 
     use common::{progress::Progress, units::Milimeters};
     use nalgebra::Vector3;
@@ -787,5 +788,55 @@ mod tests {
             clear,
             1.0
         ));
+    }
+
+    #[test]
+    fn dense_placement_routes_at_minimum_face_spacing() {
+        let mut vertices = Vec::new();
+        for y in 0..=30 {
+            for x in 0..=30 {
+                vertices.push(Vector3::new(x as f32 - 15.0, y as f32 - 15.0, 10.0));
+            }
+        }
+        let mut faces = Vec::new();
+        for y in 0..30 {
+            for x in 0..30 {
+                let a = y * 31 + x;
+                let b = a + 31;
+                let c = a + 1;
+                let d = b + 1;
+                faces.extend([[a, b, c], [c, b, d]]);
+            }
+        }
+        let mesh = Mesh::new(vertices, faces);
+        let half_edge = HalfEdgeMesh::build_from_mesh(mesh.inner());
+        let bvh = Bvh::build(mesh.inner(), Progress::new());
+        let mut placement = placement();
+        placement.placement.face_support_spacing = 0.1;
+        let start = Instant::now();
+        let result = placement.generate_supports(
+            &mesh,
+            &half_edge,
+            &bvh,
+            &[],
+            &[],
+            &Progress::new(),
+            &AtomicBool::new(false),
+        );
+        println!(
+            "dense placement: {} candidates, {} supports, {:?}",
+            result.candidates,
+            result.supports.len(),
+            start.elapsed()
+        );
+        assert!(result.candidates >= 80_000);
+        assert!(!result.supports.is_empty());
+        assert!(
+            result
+                .supports
+                .iter()
+                .flatten()
+                .all(|point| point.iter().all(|component| component.is_finite()))
+        );
     }
 }
