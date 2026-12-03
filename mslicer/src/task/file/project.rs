@@ -63,6 +63,7 @@ impl ProjectSave {
             let file = File::create(path).unwrap();
             let mut ser = WriterSerializer::new(BufWriter::new(file));
             project.serialize(&mut ser, progress);
+            ser.finish().expect("Failed to flush project file");
         }));
 
         Self {

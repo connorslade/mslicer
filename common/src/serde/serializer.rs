@@ -62,6 +62,42 @@ impl<T: Write + Seek> WriterSerializer<T> {
     pub fn new(stream: T) -> Self {
         Self { stream }
     }
+
+    pub fn finish(mut self) -> std::io::Result<()> {
+        self.stream.flush()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{self, Cursor, Seek, SeekFrom, Write};
+
+    use super::{Serializer, WriterSerializer};
+
+    struct FailingFlush(Cursor<Vec<u8>>);
+
+    impl Write for FailingFlush {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.write(bytes)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::Error::other("flush failed"))
+        }
+    }
+
+    impl Seek for FailingFlush {
+        fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+            self.0.seek(pos)
+        }
+    }
+
+    #[test]
+    fn writer_serializer_reports_final_flush_failure() {
+        let mut serializer = WriterSerializer::new(FailingFlush(Cursor::new(Vec::new())));
+        serializer.write_bytes(b"project");
+        assert_eq!(serializer.finish().unwrap_err().to_string(), "flush failed");
+    }
 }
 
 impl Serializer for SizedSerializer<'_> {
