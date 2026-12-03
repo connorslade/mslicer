@@ -39,11 +39,7 @@ impl ProjectLoad {
 
         info!("Loading project from `{}`", path.display());
         let handle = TaskThread::spawn(clone!([progress, path], move || {
-            let file = File::open(&path).unwrap();
-            let mut des = ReaderDeserializer::new(BufReader::new(file));
-            Project::deserialize(&mut des, progress)
-                .unwrap()
-                .with_path(path)
+            load_project(&path, progress).expect("Failed to load project file")
         }));
 
         Self {
@@ -60,12 +56,7 @@ impl ProjectSave {
 
         info!("Saving project to `{}`", path.display());
         let handle = TaskThread::spawn(clone!([progress, path], move || {
-            save_atomically(&path, |file| {
-                let mut ser = WriterSerializer::new(BufWriter::new(file));
-                project.serialize(&mut ser, progress);
-                ser.finish()
-            })
-            .expect("Failed to save project file");
+            save_project(&project, &path, progress).expect("Failed to save project file");
         }));
 
         Self {
@@ -154,6 +145,20 @@ fn file_name(path: &Path) -> String {
     path.file_name().unwrap().to_string_lossy().into_owned()
 }
 
+fn load_project(path: &Path, progress: Progress) -> anyhow::Result<Project> {
+    let file = File::open(path)?;
+    let mut des = ReaderDeserializer::new(BufReader::new(file));
+    Ok(Project::deserialize(&mut des, progress)?.with_path(path.to_path_buf()))
+}
+
+fn save_project(project: &Project, path: &Path, progress: Progress) -> io::Result<()> {
+    save_atomically(path, |file| {
+        let mut ser = WriterSerializer::new(BufWriter::new(file));
+        project.serialize(&mut ser, progress);
+        ser.finish()
+    })
+}
+
 fn save_atomically(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
     let directory = path.parent().unwrap_or_else(|| Path::new("."));
     let (temporary, mut file) = create_temporary_file(directory)?;
@@ -197,7 +202,52 @@ fn create_temporary_file(directory: &Path) -> io::Result<(TemporaryFile, File)> 
 mod tests {
     use std::{fs, io};
 
-    use super::save_atomically;
+    use nalgebra::Vector3;
+    use slicer::geometry::mesh::Mesh;
+
+    use crate::core::project::{Project, model::Model};
+    use common::progress::Progress;
+
+    use super::{load_project, save_atomically, save_project};
+
+    #[test]
+    fn supported_project_survives_disk_save_and_load() {
+        let directory =
+            std::env::temp_dir().join(format!("mslicer-save-test-{}", rand::random::<u64>()));
+        fs::create_dir(&directory).unwrap();
+        let path = directory.join("supported.mslicer");
+
+        let mut project = Project::default();
+        let mut mesh = Mesh::new(
+            vec![
+                Vector3::new(0.0, 0.0, 0.0),
+                Vector3::new(1.0, 0.0, 0.0),
+                Vector3::new(0.0, 1.0, 0.0),
+            ],
+            vec![[0, 1, 2]],
+        );
+        mesh.set_position(Vector3::new(0.0, 0.0, 5.0));
+        let mut model = Model::from_mesh(mesh);
+        let points = [
+            Vector3::new(0.0, 0.0, 5.0),
+            Vector3::new(0.0, 0.0, 4.0),
+            Vector3::new(0.0, 0.0, 3.0),
+        ];
+        model
+            .supports
+            .add_manual(&project.support_config.preset, points);
+        project.models.push(model);
+
+        save_project(&project, &path, Progress::new()).unwrap();
+        let mut loaded = load_project(&path, Progress::new()).unwrap();
+
+        assert_eq!(loaded.path.as_deref(), Some(path.as_path()));
+        assert_eq!(loaded.models.len(), 1);
+        let support = loaded.models[0].supports.manual().next().unwrap();
+        assert_eq!(support.points, points);
+        assert!(loaded.models[0].supports.mesh().is_some());
+        fs::remove_dir_all(directory).unwrap();
+    }
 
     #[test]
     fn failed_save_preserves_previous_project_file() {
