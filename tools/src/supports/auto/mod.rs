@@ -1,9 +1,6 @@
-use std::{
-    f32::consts::TAU,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
 };
 
 use common::{
@@ -12,8 +9,9 @@ use common::{
 };
 use nalgebra::Vector3;
 use slicer::geometry::{
-    mesh::{HalfEdgeMesh, Mesh, orthogonal_basis},
+    mesh::{HalfEdgeMesh, Mesh},
     partitioning::Bvh,
+    triangle::closest_point,
 };
 use tracing::info;
 
@@ -350,26 +348,29 @@ fn segment_distance_squared(
     let c = v.dot(&v);
     let d = u.dot(&w);
     let e = v.dot(&w);
-    let eps = 1e-8;
-
-    let (s, t) = if a <= eps && c <= eps {
-        (0.0, 0.0)
-    } else if a <= eps {
-        (0.0, (e / c).clamp(0.0, 1.0))
-    } else if c <= eps {
-        ((-d / a).clamp(0.0, 1.0), 0.0)
-    } else {
-        let determinant = a * c - b * b;
-        let mut s = if determinant > eps {
-            ((b * e - c * d) / determinant).clamp(0.0, 1.0)
-        } else {
-            0.0
+    let point_segment_distance =
+        |point: Vector3<f32>, start: Vector3<f32>, vector: Vector3<f32>, length_sq: f32| {
+            let t = if length_sq > 0.0 {
+                ((point - start).dot(&vector) / length_sq).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            (point - (start + vector * t)).norm_squared()
         };
-        let t = ((b * s + e) / c).clamp(0.0, 1.0);
-        s = ((b * t - d) / a).clamp(0.0, 1.0);
-        (s, ((b * s + e) / c).clamp(0.0, 1.0))
-    };
-    (w + u * s - v * t).norm_squared()
+    let mut distance = point_segment_distance(p0, q0, v, c)
+        .min(point_segment_distance(p1, q0, v, c))
+        .min(point_segment_distance(q0, p0, u, a))
+        .min(point_segment_distance(q1, p0, u, a));
+
+    let determinant = a * c - b * b;
+    if determinant > 0.0 {
+        let s = (b * e - c * d) / determinant;
+        let t = (a * e - b * d) / determinant;
+        if (0.0..=1.0).contains(&s) && (0.0..=1.0).contains(&t) {
+            distance = distance.min((w + u * s - v * t).norm_squared());
+        }
+    }
+    distance
 }
 
 fn inside_build_volume(
@@ -410,8 +411,6 @@ fn intersect_cylinder(
     radius: f32,
     (start, end): (Vector3<f32>, Vector3<f32>),
 ) -> bool {
-    let n = 8;
-
     if (end - start).norm_squared() < 1e-8 {
         return false;
     }
@@ -419,23 +418,16 @@ fn intersect_cylinder(
     if bvh.intersect_segment(mesh, start, end).is_some() {
         return true;
     }
-
-    let [u, v] = orthogonal_basis((end - start).normalize());
-    for fraction in [0.5, 1.0] {
-        for i in 0..n {
-            let t = i as f32 / n as f32 * TAU;
-            let offset = (u * t.cos() + v * t.sin()) * radius * fraction;
-
-            if bvh
-                .intersect_segment(mesh, start + offset, end + offset)
-                .is_some()
-            {
-                return true;
-            }
-        }
-    }
-
-    false
+    let radius_sq = radius * radius;
+    bvh.any_face_near_segment(mesh, start, end, radius, |face| {
+        let triangle = mesh.face_verts(face);
+        [start, end]
+            .iter()
+            .any(|&point| (point - closest_point(triangle, point)).norm_squared() < radius_sq)
+            || [(0, 1), (1, 2), (2, 0)].iter().any(|&(a, b)| {
+                segment_distance_squared((start, end), (triangle[a], triangle[b])) < radius_sq
+            })
+    })
 }
 
 impl Default for PlacementConfig {
@@ -467,7 +459,7 @@ mod tests {
 
     use super::{
         AutoPlacement, MeshObstacle, PlacementConfig, SupportPath, detect::SupportPlacement,
-        foot_fits_plate, intersects_any,
+        foot_fits_plate, intersects_any, segment_distance_squared,
     };
     use crate::supports::mesh::SupportPreset;
 
@@ -573,6 +565,40 @@ mod tests {
                 && (10.0..=11.0).contains(&contact.z)
                 && tip.z < contact.z
                 && middle.z > 1.0
+        }));
+    }
+
+    #[test]
+    fn auto_generation_routes_both_wings_of_a_wider_non_manifold_mesh() {
+        let mesh = Mesh::new(
+            vec![
+                Vector3::new(0.0, -2.0, 10.0),
+                Vector3::new(0.0, 2.0, 10.0),
+                Vector3::new(-12.0, -2.0, 10.0),
+                Vector3::new(-12.0, 2.0, 10.0),
+                Vector3::new(12.0, -2.0, 10.0),
+                Vector3::new(12.0, 2.0, 10.0),
+                Vector3::new(0.0, 0.0, 13.0),
+            ],
+            vec![[0, 2, 1], [2, 3, 1], [0, 1, 4], [4, 1, 5], [0, 1, 6]],
+        );
+        let half_edge = HalfEdgeMesh::build_from_mesh(mesh.inner());
+        let bvh = Bvh::build(mesh.inner(), Progress::new());
+        let result = placement().generate_supports(
+            &mesh,
+            &half_edge,
+            &bvh,
+            &[],
+            &[],
+            &Progress::new(),
+            &AtomicBool::new(false),
+        );
+
+        assert!(result.supports.iter().any(|path| path[0].x < -3.0));
+        assert!(result.supports.iter().any(|path| path[0].x > 3.0));
+        assert!(result.supports.iter().all(|path| {
+            path.iter()
+                .all(|point| point.iter().all(|value| value.is_finite()))
         }));
     }
 
@@ -715,6 +741,92 @@ mod tests {
     }
 
     #[test]
+    fn support_route_detects_a_small_obstacle_between_old_probe_rays() {
+        let empty = Mesh::new(Vec::new(), Vec::new());
+        let empty_bvh = Bvh::default();
+        let obstacle = Mesh::new(
+            vec![
+                Vector3::new(0.62, 0.23, 5.0),
+                Vector3::new(0.68, 0.23, 5.0),
+                Vector3::new(0.65, 0.29, 5.0),
+            ],
+            vec![[0, 1, 2]],
+        );
+        let obstacle_bvh = Arc::new(Bvh::build(obstacle.inner(), Progress::new()));
+        let segment = (Vector3::new(0.0, 0.0, 4.0), Vector3::new(0.0, 0.0, 6.0));
+
+        assert!(intersects_any(
+            &empty,
+            &empty_bvh,
+            &[MeshObstacle {
+                mesh: obstacle,
+                bvh: obstacle_bvh,
+            }],
+            &[],
+            1.0,
+            segment,
+            1.0,
+        ));
+    }
+
+    #[test]
+    fn support_route_uses_world_radius_for_a_scaled_obstacle() {
+        let empty = Mesh::new(Vec::new(), Vec::new());
+        let empty_bvh = Bvh::default();
+        let mut obstacle = Mesh::new(
+            vec![
+                Vector3::new(3.1, 0.23, 5.0),
+                Vector3::new(3.4, 0.23, 5.0),
+                Vector3::new(3.25, 0.29, 5.0),
+            ],
+            vec![[0, 1, 2]],
+        );
+        obstacle.set_scale(Vector3::new(0.2, 1.0, 1.0));
+        let obstacle_bvh = Arc::new(Bvh::build(obstacle.inner(), Progress::new()));
+
+        assert!(intersects_any(
+            &empty,
+            &empty_bvh,
+            &[MeshObstacle {
+                mesh: obstacle,
+                bvh: obstacle_bvh,
+            }],
+            &[],
+            1.0,
+            (Vector3::new(0.0, 0.0, 4.0), Vector3::new(0.0, 0.0, 6.0)),
+            1.0,
+        ));
+    }
+
+    #[test]
+    fn support_route_allows_a_triangle_inside_the_broadphase_box_but_outside_radius() {
+        let empty = Mesh::new(Vec::new(), Vec::new());
+        let empty_bvh = Bvh::default();
+        let obstacle = Mesh::new(
+            vec![
+                Vector3::new(0.86, 0.86, 5.0),
+                Vector3::new(0.96, 0.86, 5.0),
+                Vector3::new(0.86, 0.96, 5.0),
+            ],
+            vec![[0, 1, 2]],
+        );
+        let obstacle_bvh = Arc::new(Bvh::build(obstacle.inner(), Progress::new()));
+
+        assert!(!intersects_any(
+            &empty,
+            &empty_bvh,
+            &[MeshObstacle {
+                mesh: obstacle,
+                bvh: obstacle_bvh,
+            }],
+            &[],
+            1.0,
+            (Vector3::new(0.0, 0.0, 4.0), Vector3::new(0.0, 0.0, 6.0)),
+            1.0,
+        ));
+    }
+
+    #[test]
     fn support_route_detects_another_model_across_its_centerline() {
         let empty = Mesh::new(Vec::new(), Vec::new());
         let empty_bvh = Bvh::default();
@@ -788,6 +900,16 @@ mod tests {
             clear,
             1.0
         ));
+    }
+
+    #[test]
+    fn segment_distance_checks_interior_crossing_and_degenerate_endpoint() {
+        let horizontal = (Vector3::new(-1.0, 0.0, 0.0), Vector3::new(1.0, 0.0, 0.0));
+        let crossing = (Vector3::new(0.0, -1.0, 0.5), Vector3::new(0.0, 1.0, 0.5));
+        assert!((segment_distance_squared(horizontal, crossing) - 0.25).abs() < 1e-6);
+
+        let point = (Vector3::new(2.0, 0.0, 0.0), Vector3::new(2.0, 0.0, 0.0));
+        assert!((segment_distance_squared(point, horizontal) - 1.0).abs() < 1e-6);
     }
 
     #[test]
