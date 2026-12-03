@@ -138,9 +138,11 @@ impl Project {
             let path = path.with_extension("mslicer");
             tasks.push(Box::new(
                 ProjectSave::new(app.project.snapshot_for_save(), path.to_path_buf())
-                    .with_callback(callback),
+                    .with_callback(move |app| {
+                        app.project.path = Some(path.clone());
+                        callback(app)
+                    }),
             ));
-            app.project.path = Some(path);
         })
     }
 }

@@ -1,7 +1,7 @@
 use std::{
     collections::HashSet,
-    fs::File,
-    io::{BufReader, BufWriter},
+    fs::{self, File, OpenOptions},
+    io::{self, BufReader, BufWriter},
     path::{Path, PathBuf},
 };
 
@@ -60,10 +60,12 @@ impl ProjectSave {
 
         info!("Saving project to `{}`", path.display());
         let handle = TaskThread::spawn(clone!([progress, path], move || {
-            let file = File::create(path).unwrap();
-            let mut ser = WriterSerializer::new(BufWriter::new(file));
-            project.serialize(&mut ser, progress);
-            ser.finish().expect("Failed to flush project file");
+            save_atomically(&path, |file| {
+                let mut ser = WriterSerializer::new(BufWriter::new(file));
+                project.serialize(&mut ser, progress);
+                ser.finish()
+            })
+            .expect("Failed to save project file");
         }));
 
         Self {
@@ -150,4 +152,89 @@ impl Task for ProjectSave {
 
 fn file_name(path: &Path) -> String {
     path.file_name().unwrap().to_string_lossy().into_owned()
+}
+
+fn save_atomically(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+    let directory = path.parent().unwrap_or_else(|| Path::new("."));
+    let (temporary, mut file) = create_temporary_file(directory)?;
+    write(&mut file)?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(&temporary.path, path)?;
+    Ok(())
+}
+
+struct TemporaryFile {
+    path: PathBuf,
+}
+
+impl Drop for TemporaryFile {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+fn create_temporary_file(directory: &Path) -> io::Result<(TemporaryFile, File)> {
+    for _ in 0..16 {
+        let path = directory.join(format!(
+            ".mslicer-{}-{:016x}.tmp",
+            std::process::id(),
+            rand::random::<u64>()
+        ));
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(file) => return Ok((TemporaryFile { path }, file)),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        "could not create a unique temporary project file",
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, io};
+
+    use super::save_atomically;
+
+    #[test]
+    fn failed_save_preserves_previous_project_file() {
+        let directory =
+            std::env::temp_dir().join(format!("mslicer-save-test-{}", rand::random::<u64>()));
+        fs::create_dir(&directory).unwrap();
+        let path = directory.join("project.mslicer");
+        fs::write(&path, b"previous project").unwrap();
+
+        let error = save_atomically(&path, |file| {
+            use io::Write;
+            file.write_all(b"partial replacement")?;
+            Err(io::Error::other("save failed"))
+        })
+        .unwrap_err();
+
+        assert_eq!(error.to_string(), "save failed");
+        assert_eq!(fs::read(&path).unwrap(), b"previous project");
+        assert_eq!(fs::read_dir(&directory).unwrap().count(), 1);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn completed_save_replaces_previous_project_file() {
+        let directory =
+            std::env::temp_dir().join(format!("mslicer-save-test-{}", rand::random::<u64>()));
+        fs::create_dir(&directory).unwrap();
+        let path = directory.join("project.mslicer");
+        fs::write(&path, b"previous project").unwrap();
+
+        save_atomically(&path, |file| {
+            use io::Write;
+            file.write_all(b"new project")
+        })
+        .unwrap();
+
+        assert_eq!(fs::read(&path).unwrap(), b"new project");
+        fs::remove_dir_all(directory).unwrap();
+    }
 }
