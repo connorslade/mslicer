@@ -7,7 +7,7 @@ use common::{
     slice::{self, ExposureConfig, ExposureRemap, Height, SliceConfig, SliceMode, SlicedFile},
     units::Second,
 };
-use image::{RgbaImage, imageops::FilterType};
+use image::RgbaImage;
 use nalgebra::{Vector2, Vector3};
 
 use crate::{ENDING_STRING, Header, Layer, PreviewImage};
@@ -96,8 +96,8 @@ impl SlicedFile for File {
     }
 
     fn set_preview(&mut self, preview: &RgbaImage) {
-        self.header.big_preview = PreviewImage::from_image_scaled(preview, FilterType::Nearest);
-        self.header.small_preview = PreviewImage::from_image_scaled(preview, FilterType::Nearest);
+        self.header.big_preview = PreviewImage::from_image_resample(preview);
+        self.header.small_preview = PreviewImage::from_image_resample(preview);
     }
 
     fn slice_config(&self) -> SliceConfig {

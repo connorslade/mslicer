@@ -1,7 +1,10 @@
 use std::fmt::Debug;
 
 use common::serde::{Deserializer, Serializer, SliceDeserializer};
-use image::{RgbaImage, imageops::FilterType};
+use image::{
+    RgbaImage,
+    imageops::{self, FilterType},
+};
 
 /// RGB bitmap image.
 ///
@@ -42,8 +45,8 @@ impl<const WIDTH: usize, const HEIGHT: usize> PreviewImage<WIDTH, HEIGHT> {
         }
     }
 
-    pub fn from_image_scaled(image: &RgbaImage, filter: FilterType) -> Self {
-        let scaled = image::imageops::resize(image, WIDTH as u32, HEIGHT as u32, filter);
+    pub fn from_image_resample(image: &RgbaImage) -> Self {
+        let scaled = imageops::resize(image, WIDTH as u32, HEIGHT as u32, FilterType::CatmullRom);
         Self::from_image(&scaled)
     }
 
