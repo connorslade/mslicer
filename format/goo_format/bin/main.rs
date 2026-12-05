@@ -22,9 +22,13 @@ struct Args {
     #[clap(short, long)]
     preview: Option<PathBuf>,
 
-    /// Path to output each layer as an image
+    /// Directory to output each layer exposure as an image (PNG)
     #[clap(short, long)]
-    layers: Option<PathBuf>,
+    images: Option<PathBuf>,
+
+    /// Show each layer's print parameters
+    #[clap(short, long)]
+    layers: bool,
 
     /// Do not print the header information
     #[clap(short, long)]
@@ -42,6 +46,14 @@ fn main() -> Result<()> {
         println!("{:#?}", goo.header);
     }
 
+    if args.layers {
+        for (i, layer) in goo.layers.iter().enumerate() {
+            let mut debug = format!("{layer:?}");
+            debug.insert_str(6, &format!("{i} "));
+            println!("\n{debug}");
+        }
+    }
+
     if let Some(preview) = args.preview {
         fs::create_dir_all(&preview)?;
 
@@ -52,10 +64,10 @@ fn main() -> Result<()> {
         large_preview.save(preview.join("large_preview.png"))?;
     }
 
-    if let Some(layers) = args.layers {
+    if let Some(layers) = args.images {
         fs::create_dir_all(&layers)?;
 
-        println!("Exporting layers as images:\n");
+        println!("\nExporting layers as images:");
         for (i, layer) in goo.layers.iter().enumerate() {
             print!(
                 "\r{}/{} ({:.1}%)",

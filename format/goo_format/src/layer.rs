@@ -1,3 +1,5 @@
+use std::fmt::Debug;
+
 use anyhow::{Result, ensure};
 
 use common::{
@@ -157,5 +159,31 @@ impl Default for Layer {
             data: Vec::new(),
             checksum: 0,
         }
+    }
+}
+
+impl Debug for Layer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Layer")
+            .field("pause", &self.pause)
+            .field("pause_position_z", &self.pause_position_z)
+            .field("layer_position_z", &self.layer_position_z)
+            .field("layer_exposure_time", &self.layer_exposure_time)
+            .field("layer_off_time", &self.layer_off_time)
+            .field("before_lift_time", &self.before_lift_time)
+            .field("after_lift_time", &self.after_lift_time)
+            .field("after_retract_time", &self.after_retract_time)
+            .field("lift_distance", &self.lift_distance)
+            .field("lift_speed", &self.lift_speed)
+            .field("second_lift_distance", &self.second_lift_distance)
+            .field("second_lift_speed", &self.second_lift_speed)
+            .field("retract_distance", &self.retract_distance)
+            .field("retract_speed", &self.retract_speed)
+            .field("second_retract_distance", &self.second_retract_distance)
+            .field("second_retract_speed", &self.second_retract_speed)
+            .field("light_pwm", &self.light_pwm)
+            .field("data", &format_args!("[{} bytes]", self.data.len()))
+            .field("checksum", &self.checksum)
+            .finish()
     }
 }
