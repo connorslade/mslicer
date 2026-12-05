@@ -58,8 +58,8 @@ fn join_segments(segments_raw: &[Vector2<f32>]) -> Vec<Vec<Vector2<f32>>> {
     const DISTANCE_CUTOFF: f32 = 0.5;
 
     let mut segments = HashSet::new();
-    for segment in segments_raw.chunks_exact(2) {
-        segments.insert((segment[0].map(OrderedFloat), segment[1].map(OrderedFloat)));
+    for [a, b] in segments_raw.as_chunks::<2>().0 {
+        segments.insert((a.map(OrderedFloat), b.map(OrderedFloat)));
     }
 
     let mut polygons = Vec::new();

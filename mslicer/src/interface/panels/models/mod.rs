@@ -1,4 +1,4 @@
-use std::{collections::HashMap, f32};
+use std::collections::HashMap;
 
 use const_format::concatcp;
 use egui::{
