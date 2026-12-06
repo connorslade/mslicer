@@ -5,13 +5,14 @@ use const_format::concatcp;
 use nalgebra::Vector3;
 
 use crate::core::project::{
-    Collection, CollectionId, PostProcessing, Project, RenameState,
+    Collection, CollectionId, PostProcessing, Project, RenameState, SupportConfig,
     model::{MeshUnit, Model},
 };
 use common::{
     progress::Progress,
     serde::{Deserializer, SerdeExt, Serializer},
     slice::SliceConfig,
+    units::Milimeters,
 };
 use slicer::{
     geometry::mesh::{Mesh, MeshInner},
@@ -19,11 +20,14 @@ use slicer::{
         elephant_foot_fixer::ElephantFootFixer, variable_layer_height::VariableLayerHeight,
     },
 };
+use tools::supports::{Support, SupportId, auto::PlacementConfig, mesh::SupportPreset};
 
 /// Project format version. Value should be incremented whenever the save format
 /// changes, even in development so anyone using the dev/prerelease versions
 /// don't ruin their projects.
 ///
+/// - v17 (v0.10.1) — Store support configuration and per-model manual and
+///   automatic support paths after the collection section.
 /// - v16 (v0.10.0) — Added project notes and an ignored section with info about
 ///   the format in ASCII.
 /// - v15 (v0.10.0) — Store first layers and transition layers as either a layer
@@ -46,7 +50,7 @@ use slicer::{
 /// - v3 (v0.6.0) — Added the PWM value to SliceConfig -> ExposureConfig.
 /// - v2 (v0.5.0) — A complete rewrite using a custom serilizer/deserilizer
 ///   because of the bincode drama...
-const VERSION: u16 = 16;
+const VERSION: u16 = 17;
 const DESCRIPTION: &str = concatcp!(
     "Saved by mslicer v",
     crate::VERSION,
@@ -156,7 +160,12 @@ impl ModelInfo {
 
 impl Project {
     pub fn serialize<T: Serializer>(&self, ser: &mut T, progress: Progress) {
-        ser.write_u16_be(VERSION);
+        self.serialize_version(ser, progress, VERSION);
+    }
+
+    fn serialize_version<T: Serializer>(&self, ser: &mut T, progress: Progress, version: u16) {
+        debug_assert!(version == 16 || version == 17);
+        ser.write_u16_be(version);
 
         ser.write_u32_be(DESCRIPTION.len() as u32);
         ser.write_bytes(DESCRIPTION.as_bytes());
@@ -195,6 +204,14 @@ impl Project {
 
         ser.write_u32_be(self.collections.len() as u32);
         self.collections.iter().for_each(|c| c.serialize(ser));
+
+        if version >= 17 {
+            self.support_config.serialize(ser);
+            for model in &self.models {
+                serialize_supports(ser, model.supports.automatic());
+                serialize_supports(ser, model.supports.manual());
+            }
+        }
         progress.set_finished();
     }
 
@@ -229,7 +246,7 @@ impl Project {
             .map(|_| Arc::new(deserialize_mesh_inner(des, &progress)))
             .collect::<Vec<_>>();
 
-        let models = (models.into_iter())
+        let mut models: Vec<Model> = (models.into_iter())
             .map(|x| {
                 let mesh = meshes[x.mesh as usize].clone();
                 x.into_model(mesh)
@@ -245,16 +262,335 @@ impl Project {
             CollectionId::bump_past(max_id);
         }
 
+        let support_config = if version >= 17 {
+            let config = SupportConfig::deserialize(des)?;
+            let mut max_id = None;
+            for model in &mut models {
+                let auto = deserialize_supports(des)?;
+                let manual = deserialize_supports(des)?;
+                for support in auto.iter().chain(&manual) {
+                    max_id =
+                        Some(max_id.map_or(support.id.raw(), |max: u32| max.max(support.id.raw())));
+                }
+                model.supports.restore(auto, manual);
+            }
+            if let Some(id) = max_id {
+                SupportId::bump_past(id);
+            }
+            config
+        } else {
+            SupportConfig::default()
+        };
+
         progress.set_finished();
-        Ok(Self {
+        let mut project = Self {
+            session_id: Default::default(),
             path: None,
             notes,
             slice_config,
-            support_config: Default::default(),
+            support_config,
             post_processing,
             models,
             collections,
+        };
+        project.update();
+        Ok(project)
+    }
+}
+
+impl SupportConfig {
+    fn serialize<T: Serializer>(&self, ser: &mut T) {
+        let placement = &self.auto_placement;
+        for value in [
+            placement.min_spacing,
+            placement.max_angle,
+            placement.face_support_spacing,
+            placement.edge_support_spacing,
+            placement.edge_angle_delta,
+            self.preset.radius.raw(),
+            self.preset.margin.raw(),
+            self.preset.tip_radius.raw(),
+            self.preset.tip_length.raw(),
+        ] {
+            ser.write_f32_be(value);
+        }
+        ser.write_u32_be(self.mesh_resolution);
+        for value in [
+            self.default_lift.raw(),
+            self.raft_height.raw(),
+            self.raft_offset.raw(),
+        ] {
+            ser.write_f32_be(value);
+        }
+    }
+
+    fn deserialize<T: Deserializer>(des: &mut T) -> Result<Self> {
+        ensure!(
+            des.size().saturating_sub(des.pos()) >= 52,
+            "Incomplete support configuration"
+        );
+        let placement = PlacementConfig {
+            min_spacing: des.read_f32_be(),
+            max_angle: des.read_f32_be(),
+            face_support_spacing: des.read_f32_be(),
+            edge_support_spacing: des.read_f32_be(),
+            edge_angle_delta: des.read_f32_be(),
+        };
+        let preset = SupportPreset {
+            radius: Milimeters::new(des.read_f32_be()),
+            margin: Milimeters::new(des.read_f32_be()),
+            tip_radius: Milimeters::new(des.read_f32_be()),
+            tip_length: Milimeters::new(des.read_f32_be()),
+        };
+        let mesh_resolution = des.read_u32_be();
+        let default_lift = Milimeters::new(des.read_f32_be());
+        let raft_height = Milimeters::new(des.read_f32_be());
+        let raft_offset = Milimeters::new(des.read_f32_be());
+        let values = [
+            placement.min_spacing,
+            placement.max_angle,
+            placement.face_support_spacing,
+            placement.edge_support_spacing,
+            placement.edge_angle_delta,
+            preset.radius.raw(),
+            preset.margin.raw(),
+            preset.tip_radius.raw(),
+            preset.tip_length.raw(),
+            default_lift.raw(),
+            raft_height.raw(),
+            raft_offset.raw(),
+        ];
+        ensure!(
+            values
+                .iter()
+                .all(|value| value.is_finite() && *value >= 0.0),
+            "Invalid support configuration"
+        );
+        ensure!(
+            placement.face_support_spacing >= 0.1 && placement.edge_support_spacing >= 0.1,
+            "Invalid support spacing"
+        );
+        ensure!(
+            placement.max_angle <= 90.0 && placement.edge_angle_delta <= std::f32::consts::PI,
+            "Invalid support angle"
+        );
+        ensure!(
+            preset.radius.raw() > 0.0
+                && preset.tip_radius.raw() > 0.0
+                && preset.tip_length.raw() > 0.0,
+            "Invalid support preset"
+        );
+        ensure!(
+            (4..=128).contains(&mesh_resolution),
+            "Invalid support mesh resolution"
+        );
+        Ok(Self {
+            auto_placement: placement,
+            preset,
+            mesh_resolution,
+            default_lift,
+            raft_height,
+            raft_offset,
         })
+    }
+}
+
+fn serialize_supports<'a, T: Serializer>(ser: &mut T, supports: impl Iterator<Item = &'a Support>) {
+    let supports = supports.collect::<Vec<_>>();
+    ser.write_u32_be(supports.len() as u32);
+    for support in supports {
+        ser.write_u32_be(support.id.raw());
+        ser.write_f32_be(support.radius);
+        ser.write_f32_be(support.tip_radius);
+        for point in support.points {
+            point.serialize(ser);
+        }
+    }
+}
+
+fn deserialize_supports<T: Deserializer>(des: &mut T) -> Result<Vec<Support>> {
+    const SUPPORT_SIZE: usize = 48;
+    ensure!(
+        des.size().saturating_sub(des.pos()) >= 4,
+        "Incomplete support list"
+    );
+    let count = des.read_u32_be() as usize;
+    ensure!(
+        count <= des.size().saturating_sub(des.pos()) / SUPPORT_SIZE,
+        "Incomplete support data"
+    );
+    let mut supports = Vec::with_capacity(count);
+    for _ in 0..count {
+        let id = SupportId::from_raw(des.read_u32_be());
+        let radius = des.read_f32_be();
+        let tip_radius = des.read_f32_be();
+        let points = std::array::from_fn(|_| Vector3::<f32>::deserialize(des));
+        ensure!(
+            radius.is_finite() && radius > 0.0 && tip_radius.is_finite() && tip_radius > 0.0,
+            "Invalid support radius"
+        );
+        ensure!(
+            points
+                .iter()
+                .all(|point| point.iter().all(|v| v.is_finite())),
+            "Invalid support point"
+        );
+        supports.push(Support {
+            id,
+            points,
+            radius,
+            tip_radius,
+        });
+    }
+    Ok(supports)
+}
+
+#[cfg(test)]
+mod tests {
+    use common::{
+        progress::Progress,
+        serde::{DynamicSerializer, SliceDeserializer},
+        units::Milimeters,
+    };
+    use nalgebra::Vector3;
+    use slicer::geometry::mesh::Mesh;
+
+    use crate::core::project::{Project, SupportConfig, model::Model};
+
+    #[test]
+    fn saved_support_config_rejects_unbounded_placement_and_mesh_work() {
+        let mut tiny_spacing = SupportConfig::default();
+        tiny_spacing.auto_placement.face_support_spacing = 0.001;
+        let mut huge_resolution = SupportConfig::default();
+        huge_resolution.mesh_resolution = u32::MAX;
+        let mut upward_angle = SupportConfig::default();
+        upward_angle.auto_placement.max_angle = 100.0;
+
+        for config in [tiny_spacing, huge_resolution, upward_angle] {
+            let mut ser = DynamicSerializer::new();
+            config.serialize(&mut ser);
+            let bytes = ser.into_inner();
+            assert!(SupportConfig::deserialize(&mut SliceDeserializer::new(&bytes)).is_err());
+        }
+
+        let mut boundary = SupportConfig::default();
+        boundary.auto_placement.face_support_spacing = 0.1;
+        boundary.auto_placement.edge_support_spacing = 0.1;
+        boundary.mesh_resolution = 128;
+        let mut ser = DynamicSerializer::new();
+        boundary.serialize(&mut ser);
+        let bytes = ser.into_inner();
+        assert!(SupportConfig::deserialize(&mut SliceDeserializer::new(&bytes)).is_ok());
+    }
+
+    fn model_at(x: f32) -> Model {
+        let mut mesh = Mesh::new(
+            vec![
+                Vector3::new(0.0, 0.0, 0.0),
+                Vector3::new(1.0, 0.0, 0.0),
+                Vector3::new(0.0, 1.0, 0.0),
+            ],
+            vec![[0, 1, 2]],
+        );
+        mesh.set_position(Vector3::new(x, 0.0, 5.0));
+        Model::from_mesh(mesh)
+    }
+
+    fn support_points(x: f32) -> [Vector3<f32>; 3] {
+        [
+            Vector3::new(x, 0.0, 5.0),
+            Vector3::new(x, 0.0, 4.0),
+            Vector3::new(x, 0.0, 3.0),
+        ]
+    }
+
+    #[test]
+    fn support_data_survives_save_snapshot_and_project_round_trip() {
+        let mut project = Project::default();
+        project.support_config.auto_placement.face_support_spacing = 12.0;
+        project.support_config.raft_height = Milimeters::new(1.5);
+        project.support_config.mesh_resolution = 24;
+        project.models = vec![model_at(0.0), model_at(4.0)];
+        let preset = &project.support_config.preset;
+        project.models[0]
+            .supports
+            .replace_auto(preset, vec![support_points(0.0)]);
+        project.models[0]
+            .supports
+            .add_manual(preset, support_points(1.0));
+        project.models[1]
+            .supports
+            .add_manual(preset, support_points(4.0));
+        project.models[0].set_position(
+            &project.slice_config.platform_size,
+            Vector3::new(2.0, 3.0, 5.0),
+        );
+        assert_eq!(
+            project.models[0]
+                .supports
+                .automatic()
+                .next()
+                .unwrap()
+                .points[0],
+            Vector3::new(2.0, 3.0, 5.0)
+        );
+
+        let snapshot = project.snapshot_for_save();
+        let expected = project
+            .models
+            .iter()
+            .map(|model| model.supports.all().cloned().collect::<Vec<_>>())
+            .collect::<Vec<_>>();
+        assert_eq!(snapshot.models[0].supports.all().count(), 2);
+
+        let mut ser = DynamicSerializer::new();
+        snapshot.serialize(&mut ser, Progress::new());
+        let bytes = ser.into_inner();
+        let mut loaded =
+            Project::deserialize(&mut SliceDeserializer::new(&bytes), Progress::new()).unwrap();
+
+        assert_ne!(loaded.session_id, project.session_id);
+
+        assert_eq!(
+            loaded.support_config.auto_placement.face_support_spacing,
+            12.0
+        );
+        assert_eq!(loaded.support_config.raft_height, Milimeters::new(1.5));
+        assert_eq!(loaded.support_config.mesh_resolution, 24);
+        for (model, original) in loaded.models.iter().zip(expected) {
+            assert_eq!(model.supports.all().cloned().collect::<Vec<_>>(), original);
+        }
+        assert_eq!(loaded.models[0].supports.automatic().count(), 1);
+        assert_eq!(loaded.models[0].supports.manual().count(), 1);
+        assert_eq!(loaded.models[1].supports.manual().count(), 1);
+        assert!(loaded.models[0].supports.mesh().is_some());
+        loaded.models[0].set_position(
+            &loaded.slice_config.platform_size,
+            Vector3::new(3.0, 3.0, 5.0),
+        );
+        assert_eq!(
+            loaded.models[0].supports.automatic().next().unwrap().points[0],
+            Vector3::new(3.0, 3.0, 5.0)
+        );
+    }
+
+    #[test]
+    fn version_16_projects_load_with_default_supports() {
+        let mut project = Project::default();
+        project.models.push(model_at(0.0));
+        project.models[0]
+            .supports
+            .add_manual(&project.support_config.preset, support_points(0.0));
+
+        let mut ser = DynamicSerializer::new();
+        project.serialize_version(&mut ser, Progress::new(), 16);
+        let bytes = ser.into_inner();
+        let loaded =
+            Project::deserialize(&mut SliceDeserializer::new(&bytes), Progress::new()).unwrap();
+
+        assert_eq!(loaded.models.len(), 1);
+        assert_eq!(loaded.models[0].supports.all().count(), 0);
+        assert_eq!(loaded.support_config.raft_height, Milimeters::new(1.0));
     }
 }
 

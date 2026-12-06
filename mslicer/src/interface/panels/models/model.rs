@@ -166,7 +166,8 @@ pub fn model_properties(
 
         if shortcut(
             kb,
-            ui.button(concatcp!(COPY, " Duplicate")),
+            ui.button(concatcp!(COPY, " Duplicate"))
+                .on_hover_text("Copy this model and its supports"),
             Keybind::Duplicate,
         ) {
             *action = UiAction::Duplicate(i);
@@ -190,8 +191,7 @@ pub fn model_properties(
             let old_pos = model.mesh.position();
             app.history.track_model(id, ModelAction::Position(old_pos));
 
-            model.align_to_bed();
-            model.update_oob(platform);
+            model.align_to_bed(platform);
         }
 
         if ui.button(concatcp!(SWAP, " Replace")).clicked() {

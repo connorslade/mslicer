@@ -1,7 +1,6 @@
 use std::{
     collections::HashMap,
-    mem,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicU8, Ordering},
 };
 
 use common::container::Run;
@@ -9,11 +8,15 @@ use egui::Color32;
 use parking_lot::{Mutex, MutexGuard};
 
 pub const ISLAND_COLOR: Color32 = Color32::from_rgb(159, 44, 54);
+const SCAN_RUNNING: u8 = 0;
+const SCAN_FINISHED: u8 = 1;
+const SCAN_FAILED: u8 = 2;
 
 #[derive(Default)]
 pub struct Annotations {
     layers: Mutex<HashMap<usize, Vec<Run<Annotation>>>>,
     updated: AtomicBool,
+    island_scan_state: AtomicU8,
 }
 
 pub struct LockedAnnotations<'a> {
@@ -39,6 +42,89 @@ impl Annotations {
     pub fn take_updated(&self) -> bool {
         self.updated.swap(false, Ordering::Relaxed)
     }
+
+    pub fn island_layers(&self) -> Option<usize> {
+        (self.island_scan_state.load(Ordering::Acquire) == SCAN_FINISHED).then(|| {
+            self.layers
+                .lock()
+                .values()
+                .filter(|runs| {
+                    runs.iter()
+                        .any(|run| matches!(run.value, Annotation::Island))
+                })
+                .count()
+        })
+    }
+
+    pub fn island_scan_failed(&self) -> bool {
+        self.island_scan_state.load(Ordering::Acquire) == SCAN_FAILED
+    }
+
+    pub fn start_island_scan(&self) {
+        self.layers.lock().clear();
+        self.updated.store(true, Ordering::Release);
+        self.island_scan_state
+            .store(SCAN_RUNNING, Ordering::Release);
+    }
+
+    pub fn finish_island_scan(&self) {
+        self.island_scan_state
+            .store(SCAN_FINISHED, Ordering::Release);
+    }
+
+    pub fn fail_island_scan(&self) {
+        self.layers.lock().clear();
+        self.updated.store(true, Ordering::Release);
+        self.island_scan_state.store(SCAN_FAILED, Ordering::Release);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Annotation, Annotations};
+    use common::container::Run;
+
+    #[test]
+    fn failed_island_scan_clears_partial_annotations_and_can_restart() {
+        let annotations = Annotations::default();
+        annotations.start_island_scan();
+        annotations
+            .lock()
+            .insert_layer(Annotation::Island, 1, &[1, 1]);
+        annotations.fail_island_scan();
+
+        assert!(annotations.island_scan_failed());
+        assert_eq!(annotations.island_layers(), None);
+        assert!(!annotations.lock().contains(1));
+        assert!(annotations.take_updated());
+
+        annotations.start_island_scan();
+        assert!(!annotations.island_scan_failed());
+        annotations
+            .lock()
+            .insert_layer(Annotation::Island, 2, &[1, 1]);
+        annotations.finish_island_scan();
+        assert_eq!(annotations.island_layers(), Some(1));
+    }
+
+    #[test]
+    fn island_annotations_preserve_run_lengths_and_values() {
+        let annotations = Annotations::default();
+        annotations
+            .lock()
+            .insert_layer(Annotation::Island, 3, &[2, 4, 1, 5]);
+
+        assert_eq!(
+            annotations.lock().get_layer(3),
+            vec![
+                Run::new(2, Annotation::None as u8),
+                Run::new(4, Annotation::Island as u8),
+                Run::new(1, Annotation::None as u8),
+                Run::new(5, Annotation::Island as u8),
+            ]
+        );
+        assert!(annotations.lock().get_layer(4).is_empty());
+    }
 }
 
 impl<'a> LockedAnnotations<'a> {
@@ -55,8 +141,10 @@ impl<'a> LockedAnnotations<'a> {
             return Vec::new();
         };
 
-        // SAFETY: Annotation has repr(u8), so can be safely interpreted as a u8
-        unsafe { mem::transmute::<Vec<Run<Annotation>>, Vec<Run<u8>>>(layer.clone()) }
+        layer
+            .iter()
+            .map(|run| Run::new(run.length, run.value as u8))
+            .collect()
     }
 
     pub fn insert_layer(&mut self, annotation: Annotation, layer: usize, runs: &[u64]) {

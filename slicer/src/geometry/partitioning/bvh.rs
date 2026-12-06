@@ -97,9 +97,64 @@ impl Bvh {
 
         self.intersect::<primitive::Segment>(mesh, ray)
     }
+
+    /// Visits triangles whose local bounds could lie within a world-space
+    /// radius of a segment. The callback performs the exact distance check.
+    pub fn any_face_near_segment(
+        &self,
+        mesh: &Mesh,
+        a: Vector3<f32>,
+        b: Vector3<f32>,
+        radius: f32,
+        mut check: impl FnMut(usize) -> bool,
+    ) -> bool {
+        if !radius.is_finite() || radius < 0.0 {
+            return false;
+        }
+        let local_a = mesh.inv_transform(&a);
+        let local_b = mesh.inv_transform(&b);
+        let axes =
+            [Vector3::x(), Vector3::y(), Vector3::z()].map(|axis| mesh.inv_transform_normal(&axis));
+        let expansion = Vector3::new(
+            (axes.iter().map(|axis| axis.x * axis.x).sum::<f32>()).sqrt() * radius,
+            (axes.iter().map(|axis| axis.y * axis.y).sum::<f32>()).sqrt() * radius,
+            (axes.iter().map(|axis| axis.z * axis.z).sum::<f32>()).sqrt() * radius,
+        );
+        let ray = Ray {
+            origin: local_a,
+            direction: local_b - local_a,
+        };
+        self.nodes
+            .last()
+            .is_some_and(|root| root.any_face_near_segment(&self.nodes, ray, expansion, &mut check))
+    }
 }
 
 impl BvhNode {
+    fn any_face_near_segment(
+        &self,
+        arena: &[BvhNode],
+        segment: Ray,
+        expansion: Vector3<f32>,
+        check: &mut impl FnMut(usize) -> bool,
+    ) -> bool {
+        let bounds = self.bounds();
+        let expanded = Bounds3D {
+            min: bounds.min - expansion,
+            max: bounds.max + expansion,
+        };
+        if expanded.intersect::<primitive::Segment>(segment).is_none() {
+            return false;
+        }
+        match self {
+            BvhNode::Leaf { faces, .. } => faces.iter().copied().any(check),
+            BvhNode::Node { left, right, .. } => {
+                arena[*left].any_face_near_segment(arena, segment, expansion, check)
+                    || arena[*right].any_face_near_segment(arena, segment, expansion, check)
+            }
+        }
+    }
+
     fn bounds(&self) -> &Bounds3D {
         match self {
             BvhNode::Leaf { bounds, .. } | BvhNode::Node { bounds, .. } => bounds,
