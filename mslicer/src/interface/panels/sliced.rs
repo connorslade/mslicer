@@ -261,20 +261,23 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                 });
             });
 
-            SidePanel::new(Side::Right, "sidebar")
-                .resizable(false)
-                .show_animated_inside(ui, app.config.sliced.sidebar, |ui| {
-                    ScrollArea::vertical().show(ui, |ui| {
-                        let app = SidebarApp {
-                            ptr,
-                            state: &mut app.state,
-                            config: &mut app.config,
-                            tasks: &mut app.tasks,
-                            popup: &mut app.popup,
-                        };
-                        sidebar(slice_operation, result, app, ui);
-                    })
-                });
+            // todo: fix this
+            if result.inner.as_raster().is_some() {
+                SidePanel::new(Side::Right, "sidebar")
+                    .resizable(false)
+                    .show_animated_inside(ui, app.config.sliced.sidebar, |ui| {
+                        ScrollArea::vertical().show(ui, |ui| {
+                            let app = SidebarApp {
+                                ptr,
+                                state: &mut app.state,
+                                config: &mut app.config,
+                                tasks: &mut app.tasks,
+                                popup: &mut app.popup,
+                            };
+                            sidebar(slice_operation, result, app, ui);
+                        })
+                    });
+            }
 
             match &mut result.inner {
                 GenericSliceResult::Raster(raster) => {
