@@ -77,7 +77,7 @@ impl SliceConfig {
         if layer < first_layers {
             Cow::Borrowed(&self.first_exposure_config)
         } else if layer < first_layers + transition_layers {
-            let t = (layer - first_layers) as f32 / transition_layers as f32;
+            let t = (layer - first_layers + 1) as f32 / (transition_layers + 1) as f32;
             Cow::Owned(self.first_exposure_config.lerp(&self.exposure_config, t))
         } else {
             Cow::Borrowed(&self.exposure_config)

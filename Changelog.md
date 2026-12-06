@@ -17,6 +17,7 @@
   - Fixed blocking file uploads over SDCP v3
   - Disable uploading to SDCP v1 printers while printing
   - Changed HTTP status API format
+- Fix off by one in transition layer interpolation
 
 ## v0.10.1 &mdash; November 2nd, 2026
 
