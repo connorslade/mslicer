@@ -200,6 +200,12 @@ macro_rules! quantity {
                 }
             }
 
+            impl<$($param: $constraint),+> PartialOrd for $name<$($param),+> {
+                fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+                    self.value.partial_cmp(&other.value)
+                }
+            }
+
             impl<$($param: $constraint),+> ops::Mul<f32> for $name<$($param),+> {
                 type Output = Self;
 

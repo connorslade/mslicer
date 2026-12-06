@@ -22,7 +22,7 @@ pub struct ElephantFootFixer {
 }
 
 impl ElephantFootFixer {
-    pub fn post_slice(&self, config: &SliceConfig, layers: &mut [Layer], progress: Progress) {
+    pub fn post_slice(&self, config: &mut SliceConfig, layers: &mut [Layer], progress: Progress) {
         if !self.enabled {
             return;
         }

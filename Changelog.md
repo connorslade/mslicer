@@ -9,6 +9,8 @@
   - Track model/sliced files in addition to projects
   - Allow pinning recents
 - Added pause and resume support for SDCP v1
+- Improved `.goo` preview scaling
+- Fix global first/transition layer counts after variable layer height collapse
 
 ## v0.10.1 &mdash; November 2nd, 2026
 

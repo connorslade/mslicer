@@ -139,8 +139,10 @@ impl App {
                 match slicer.slice_config.mode {
                     SliceMode::Raster => {
                         let mut layers = slicer.slice_raster();
-                        post_processing.process(&slicer.slice_config, &mut layers, post_process);
-                        slice_operation.add_raster_result(slicer.slice_config, layers, triangles);
+                        let mut config = slicer.slice_config;
+
+                        post_processing.process(&mut config, &mut layers, post_process);
+                        slice_operation.add_raster_result(config, layers, triangles);
                     }
                     SliceMode::Vector => {
                         let layers = slicer.slice_vector();

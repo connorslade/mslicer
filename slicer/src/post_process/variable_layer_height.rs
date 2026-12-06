@@ -2,7 +2,7 @@ use common::{
     container::rle::difference,
     progress::Progress,
     serde::{Deserializer, Serializer},
-    slice::{Layer, SliceConfig},
+    slice::{Height, Layer, SliceConfig},
     units::{Milimeter, Second, Seconds},
 };
 use tracing::info;
@@ -20,7 +20,12 @@ pub struct VariableLayerHeight {
 }
 
 impl VariableLayerHeight {
-    pub fn post_slice(&self, config: &SliceConfig, layers: &mut Vec<Layer>, progress: Progress) {
+    pub fn post_slice(
+        &self,
+        config: &mut SliceConfig,
+        layers: &mut Vec<Layer>,
+        progress: Progress,
+    ) {
         if !self.enabled {
             return;
         }
@@ -53,6 +58,19 @@ impl VariableLayerHeight {
                 merged = 0;
                 i += 1;
             }
+        }
+
+        // Manually convert first/transition heights to counts since there is no
+        // longer a consistent layer height to convert with.
+        if counter > 0 {
+            let first_height = config.first_layers.distance(config.slice_height);
+            let transition_height = config.transition_layers.distance(config.slice_height);
+
+            let first_layers = layers.iter().position(|x| x.height >= first_height);
+            let transition_layers = layers.iter().position(|x| x.height >= transition_height);
+
+            config.first_layers = Height::Layers(first_layers.unwrap_or_default() as u32);
+            config.transition_layers = Height::Layers(transition_layers.unwrap_or_default() as u32);
         }
 
         info!("Merged {counter} layers");

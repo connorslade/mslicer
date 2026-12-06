@@ -145,7 +145,7 @@ impl Collection {
 impl PostProcessing {
     pub fn process(
         &self,
-        config: &SliceConfig,
+        config: &mut SliceConfig,
         layers: &mut Vec<Layer>,
         progress: CombinedProgress<2>,
     ) {
