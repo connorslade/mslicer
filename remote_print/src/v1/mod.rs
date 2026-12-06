@@ -16,7 +16,10 @@ use crate::{
     mqtt::MqttServer,
     shared::{Response, TIMEOUT_S, addr},
     v1::{
-        commands::{DisconnectCommand, StartPrinting, StopPrinting, UploadFile},
+        commands::{
+            DisconnectCommand, PausePrinting, ResumePrinting, StartPrinting, StopPrinting,
+            UploadFile,
+        },
         mqtt_server::{Mqtt, MqttClient},
         status::FullStatusData,
     },
@@ -160,6 +163,14 @@ impl Services {
 
     pub fn stop_print(&self, mainboard: &str) -> Result<()> {
         self.mqtt.send_command(mainboard, StopPrinting)
+    }
+
+    pub fn pause_print(&self, mainboard: &str) -> Result<()> {
+        self.mqtt.send_command(mainboard, PausePrinting)
+    }
+
+    pub fn resume_print(&self, mainboard: &str) -> Result<()> {
+        self.mqtt.send_command(mainboard, ResumePrinting)
     }
 
     pub fn clients(&self) -> RwLockReadGuard<'_, HashMap<String, MqttClient>> {

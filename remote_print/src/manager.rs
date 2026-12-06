@@ -169,14 +169,14 @@ impl RemotePrintManagerInner {
 
     pub fn pause_print(&self, mainboard: &str) -> Result<()> {
         match self.protocol_version(mainboard).unwrap() {
-            ProtocolVersion::V1 => unreachable!(),
+            ProtocolVersion::V1 => self.v1.pause_print(mainboard),
             ProtocolVersion::V3 => self.v3.pause_print(mainboard),
         }
     }
 
     pub fn resume_print(&self, mainboard: &str) -> Result<()> {
         match self.protocol_version(mainboard).unwrap() {
-            ProtocolVersion::V1 => unreachable!(),
+            ProtocolVersion::V1 => self.v1.resume_print(mainboard),
             ProtocolVersion::V3 => self.v3.resume_print(mainboard),
         }
     }

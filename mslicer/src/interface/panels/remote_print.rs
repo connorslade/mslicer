@@ -157,12 +157,8 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
                                     (ui.button(concatcp!(PLAY, " Resume")).clicked())
                                         .then(|| action = Action::Resume(client.mainboard.clone()));
                                 } else if printing {
-                                    if client.protocol_version == ProtocolVersion::V3 {
-                                        (ui.button(concatcp!(PAUSE, " Pause")).clicked()).then(
-                                            || action = Action::Pause(client.mainboard.clone()),
-                                        );
-                                    }
-
+                                    (ui.button(concatcp!(PAUSE, " Pause")).clicked())
+                                        .then(|| action = Action::Pause(client.mainboard.clone()));
                                     (ui.button(concatcp!(STOP, " Stop")).clicked())
                                         .then(|| action = Action::Stop(client.mainboard.clone()));
                                 }

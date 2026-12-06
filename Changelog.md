@@ -8,6 +8,7 @@
   - Automatically remove broken links
   - Track model/sliced files in addition to projects
   - Allow pinning recents
+- Added pause and resume support for SDCP v1
 
 ## v0.10.1 &mdash; November 2nd, 2026
 

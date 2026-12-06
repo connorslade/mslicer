@@ -87,8 +87,22 @@ impl CommandTrait for DisconnectCommand {
 }
 
 #[derive(Serialize)]
+pub struct PausePrinting;
+
+impl CommandTrait for PausePrinting {
+    const CMD: u16 = 129;
+}
+
+#[derive(Serialize)]
 pub struct StopPrinting;
 
 impl CommandTrait for StopPrinting {
     const CMD: u16 = 130;
+}
+
+#[derive(Serialize)]
+pub struct ResumePrinting;
+
+impl CommandTrait for ResumePrinting {
+    const CMD: u16 = 131;
 }
