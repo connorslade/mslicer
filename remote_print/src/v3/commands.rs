@@ -6,7 +6,7 @@ use serde_json::json;
 use tungstenite::WebSocket;
 
 use crate::{
-    shared::epoch,
+    epoch,
     v3::status::{Command, CommandData},
 };
 

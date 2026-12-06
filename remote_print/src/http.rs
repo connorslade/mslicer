@@ -20,8 +20,8 @@ use serde_json::json;
 use tracing::{error, trace};
 
 use crate::{
+    client::{PrintState, TransferState},
     manager::{ProtocolVersion, RemotePrintManagerInner},
-    shared::{FileTransferInfo, PrintInfo},
 };
 
 #[derive(Clone)]
@@ -114,9 +114,10 @@ impl HttpServer {
                 machine_id: &'a str,
                 name: &'a str,
                 last_update: i64,
-                protocol_version: ProtocolVersion,
-                print_info: &'a PrintInfo,
-                transfer_info: &'a FileTransferInfo,
+                protocol: ProtocolVersion,
+
+                print: &'a PrintState,
+                transfer: &'a TransferState,
             }
 
             let clients = state.manager.clients();
@@ -126,9 +127,9 @@ impl HttpServer {
                     machine_id: &client.mainboard,
                     name: &client.name,
                     last_update: client.last_update,
-                    protocol_version: client.protocol_version,
-                    print_info: &client.print_info,
-                    transfer_info: &client.transfer_info,
+                    protocol: client.protocol_version,
+                    print: &client.print,
+                    transfer: &client.transfer,
                 })
                 .collect::<Vec<_>>();
 

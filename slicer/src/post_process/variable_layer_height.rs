@@ -66,8 +66,8 @@ impl VariableLayerHeight {
             let first_height = config.first_layers.distance(config.slice_height);
             let transition_height = config.transition_layers.distance(config.slice_height);
 
-            let first_layers = layers.iter().position(|x| x.height >= first_height);
-            let transition_layers = layers.iter().position(|x| x.height >= transition_height);
+            let first_layers = layers.iter().position(|x| x.height > first_height);
+            let transition_layers = layers.iter().position(|x| x.height > transition_height);
 
             config.first_layers = Height::Layers(first_layers.unwrap_or_default() as u32);
             config.transition_layers = Height::Layers(transition_layers.unwrap_or_default() as u32);

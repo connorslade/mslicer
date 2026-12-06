@@ -20,13 +20,14 @@ use tungstenite::Error;
 use ureq::unversioned::multipart::{Form, Part};
 
 use crate::{
-    manager,
-    shared::{FileTransferInfo, FileTransferStatus, Response, epoch},
+    Response,
+    client::{self, TransferState},
+    epoch,
     v3::{
         commands::{Cmd, send_command},
         status::{
             Attributes, DiscoveryResponse, ErrorMessage, Message, NoticeMessage, ResponseMessage,
-            Status, UploadResponse,
+            State, UploadResponse,
         },
     },
 };
@@ -34,7 +35,7 @@ use crate::{
 pub mod commands;
 pub mod status;
 
-type PrintCompletion = Arc<Mutex<Box<dyn FnMut(&manager::Client) + Send>>>;
+type PrintCompletion = Arc<Mutex<Box<dyn FnMut(&client::Client) + Send>>>;
 
 pub struct RemotePrintV3 {
     clients: Arc<Mutex<HashMap<String, Client>>>,
@@ -43,8 +44,8 @@ pub struct RemotePrintV3 {
 
 pub struct Client {
     pub attributes: Option<Attributes>,
-    pub status: Option<Status>,
-    pub transfer_info: FileTransferInfo,
+    pub status: Option<State>,
+    pub transfer: TransferState,
 
     pub ip: Ipv4Addr,
     pub last_update: i64,
@@ -55,7 +56,7 @@ pub struct Client {
 
 impl RemotePrintV3 {
     pub(crate) fn new(
-        print_completion: impl FnMut(&manager::Client) + Send + Sync + 'static,
+        print_completion: impl FnMut(&client::Client) + Send + Sync + 'static,
     ) -> Self {
         Self {
             clients: Arc::new(Mutex::new(HashMap::new())),
@@ -157,7 +158,7 @@ impl RemotePrintV3 {
 
                                     if mem::replace(&mut client.was_printing, is_printing)
                                         && !is_printing
-                                        && let Some(client) = manager::Client::from_v3(client)
+                                        && let Some(client) = client::Client::from_v3(client)
                                     {
                                         print_completion.lock()(&client)
                                     }
@@ -218,27 +219,28 @@ impl RemotePrintV3 {
         Ok(())
     }
 
-    pub fn upload(&self, mainboard: &str, data: Arc<Vec<u8>>, filename: String) -> Result<()> {
+    pub fn upload(&self, mainboard: &str, data: Arc<Vec<u8>>, file: String) -> Result<()> {
         let mut clients = self.clients.lock();
         let client = clients.get_mut(mainboard).unwrap();
-        client.transfer_info = FileTransferInfo {
-            status: FileTransferStatus::None,
-            download_offset: 0,
-            check_offset: 0,
-            file_total_size: data.len() as u32,
-            filename: filename.clone(),
+        client.transfer = TransferState::Transferring {
+            file: file.clone(),
+            size: data.len() as u32,
+            downloaded: 0,
         };
         let ip = client.ip;
         drop(clients);
 
         let mainboard = mainboard.to_owned();
         thread::spawn(clone!([{ self.clients } as clients], move || {
-            let result = upload_chunks(&clients, &mainboard, ip, &data, &filename);
+            let result = upload_chunks(&clients, &mainboard, ip, &data, &file);
 
             let mut clients = clients.lock();
             if let Some(client) = clients.get_mut(&mainboard) {
-                client.transfer_info.status =
-                    [FileTransferStatus::Error, FileTransferStatus::Done][result.is_ok() as usize];
+                client.transfer = if result.is_ok() {
+                    TransferState::Complete { file }
+                } else {
+                    TransferState::Failed { file }
+                };
             }
         }));
 
@@ -280,13 +282,7 @@ impl Client {
         Self {
             attributes: None,
             status: None,
-            transfer_info: FileTransferInfo {
-                status: FileTransferStatus::None,
-                download_offset: 0,
-                check_offset: 0,
-                file_total_size: 0,
-                filename: "".into(),
-            },
+            transfer: TransferState::None,
 
             ip,
             last_update: 0,
@@ -338,9 +334,10 @@ fn upload_chunks(
         }
 
         offset = end;
-        if let Some(client) = clients.lock().get_mut(mainboard) {
-            client.transfer_info.download_offset = offset as u32;
-            client.transfer_info.check_offset = offset as u32;
+        if let Some(client) = clients.lock().get_mut(mainboard)
+            && let TransferState::Transferring { downloaded, .. } = &mut client.transfer
+        {
+            *downloaded = offset as u32;
         }
     }
 

@@ -1,20 +1,21 @@
-use std::{fs, net::Ipv4Addr, str::FromStr, sync::Arc, time::Duration};
+use std::{collections::HashMap, fs, net::Ipv4Addr, str::FromStr, sync::Arc, time::Duration};
 
 use chrono::{DateTime, Utc};
 use clone_macro::clone;
 use common::{misc::human_duration, slice::format::RasterFormat, units::Miliseconds};
 use const_format::concatcp;
 use egui::{
-    Align, CollapsingHeader, ComboBox, Context, DragValue, FontSelection, Layout, OutputCommand,
-    ProgressBar, RichText, Separator, Spinner, Style, TextEdit, Ui, text::LayoutJob, vec2,
+    Align, CollapsingHeader, ComboBox, Context, DragValue, FontSelection, Label, Layout,
+    OutputCommand, ProgressBar, RichText, Separator, Spinner, Style, TextEdit, TextStyle, Ui,
+    Widget, WidgetText, text::LayoutJob, vec2,
 };
 use egui_phosphor::regular::{
     COPY, NETWORK, PAUSE, PLAY, PLUGS, PRINTER, STOP, TRASH_SIMPLE, UPLOAD_SIMPLE,
 };
 use notify_rust::Notification;
 use remote_print::{
-    manager::Client,
-    shared::{FileTransferStatus, PrintInfoStatus, TIMEOUT_S},
+    TIMEOUT_S,
+    client::{Client, PrintState, TransferState},
 };
 use rfd::FileDialog;
 use tracing::{info, warn};
@@ -28,17 +29,23 @@ use crate::{
     task::{PrinterConnect, PrinterScan, Webhook},
 };
 
+const PRINTER_READY_TIP: &str = "Upload a file here or send directly from the sliced panel.";
 const PORTS_DESCRIPTION: &str = "The default service ports can be changed while remote print is disabled. Zero means a random port will be picked.";
 const WEBHOOK_DESCRIPTION: &str =
     "Once a print is finished, a webhook (HTTP POST) can be sent to a service of your choice.";
 
 enum Action {
-    None,
-    Remove(String),
-    UploadFile { mainboard_id: String },
-    Pause(String),
-    Resume(String),
-    Stop(String),
+    Remove,
+    UploadFile,
+    Pause,
+    Resume,
+    Stop,
+}
+
+impl Action {
+    fn schedule(self, client: &Client, map: &mut HashMap<String, Action>) {
+        map.insert(client.mainboard.clone(), self);
+    }
 }
 
 pub(crate) fn initialize(app: &mut App) {
@@ -50,13 +57,14 @@ pub(crate) fn initialize(app: &mut App) {
     let callback = clone!(
         [{ app.state.shared_webhook } as completion],
         move |client: &Client| {
-            let print_info = &client.print_info;
+            let file = client.print.file_name().unwrap_or_default();
+
             if completion.alert {
                 Notification::new()
                     .summary("Print Complete")
                     .body(&format!(
-                        "Printer `{}` has finished printing `{}`.",
-                        client.name, print_info.filename
+                        "Printer `{}` has finished printing `{file}`.",
+                        client.name
                     ))
                     .show()
                     .unwrap();
@@ -65,7 +73,7 @@ pub(crate) fn initialize(app: &mut App) {
             let webhook = &completion.webhook;
             if webhook.enabled {
                 let body = (webhook.body)
-                    .replace("%file%", &print_info.filename)
+                    .replace("%file%", file)
                     .replace("%printer%", &client.name);
                 let task = Webhook::new(&webhook.url, body, webhook.content_type);
                 sender.send(Box::new(task)).unwrap();
@@ -89,7 +97,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
             }
         });
     } else {
-        let mut action = Action::None;
+        let mut action = HashMap::new();
 
         ui.heading("Printers");
         let clients = app.remote_print.clients();
@@ -97,141 +105,117 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
 
         for client in clients.iter() {
             ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                if ui.button(TRASH_SIMPLE).on_hover_text("Delate").clicked() {
-                    action = Action::Remove(client.mainboard.clone());
-                }
+                let width = ui
+                    .horizontal(|ui| {
+                        (ui.button(TRASH_SIMPLE).on_hover_text("Delate").clicked())
+                            .then(|| Action::Remove.schedule(client, &mut action));
 
-                if ui.button(UPLOAD_SIMPLE).on_hover_text("Upload").clicked() {
-                    action = Action::UploadFile {
-                        mainboard_id: client.mainboard.clone(),
-                    };
-                }
+                        ui.add_enabled_ui(client.can_transfer(), |ui| {
+                            (ui.button(UPLOAD_SIMPLE).on_hover_text("Upload").clicked())
+                                .then(|| Action::UploadFile.schedule(client, &mut action));
+                        });
+                    })
+                    .response
+                    .rect
+                    .width();
 
-                let mut job = LayoutJob::default();
-                RichText::new(&client.name).strong().append_to(
-                    &mut job,
-                    &Style::default(),
-                    FontSelection::Default,
-                    Align::Min,
-                );
-                RichText::new(format!(" ({})", client.mainboard))
-                    .monospace()
-                    .append_to(
-                        &mut job,
-                        &Style::default(),
-                        FontSelection::Default,
-                        Align::Min,
-                    );
-
-                let last_update = DateTime::from_timestamp(client.last_update, 0).unwrap();
-                if (Utc::now() - last_update).num_seconds() > TIMEOUT_S {
-                    RichText::new(concatcp!("  ", PLUGS)).strong().append_to(
-                        &mut job,
-                        &Style::default(),
-                        FontSelection::Default,
-                        Align::Min,
-                    );
-                }
-
-                CollapsingHeader::new(job)
+                CollapsingHeader::new(printer_section_name(client))
                     .default_open(true)
                     .show(ui, |ui| {
-                        let print_info = &client.print_info;
-                        let file_transfer = &client.transfer_info;
-                        let printing = print_info.status.is_printing();
-                        let paused = print_info.status == PrintInfoStatus::Paused;
-                        let can_print =
-                            file_transfer.status == FileTransferStatus::Done && !printing;
+                        ui.set_width(ui.available_width() + width);
 
-                        if !can_print && !printing {
-                            ui.label("Connected to printer");
-                        } else {
-                            ui.horizontal(|ui| {
-                                if can_print && ui.button(concatcp!(PRINTER, " Print")).clicked() {
-                                    app.remote_print
-                                        .print(&client.mainboard, &file_transfer.filename)
-                                        .unwrap();
+                        let mut separator_needed = true;
+                        match &client.print {
+                            PrintState::None => match &client.transfer {
+                                TransferState::None => {
+                                    // todo: allow printing previously uploaded files or manual file entry???
+                                    ui.label("Ready.");
+                                    ui.weak(PRINTER_READY_TIP);
                                 }
-
-                                if paused {
-                                    (ui.button(concatcp!(PLAY, " Resume")).clicked())
-                                        .then(|| action = Action::Resume(client.mainboard.clone()));
-                                } else if printing {
+                                TransferState::Complete { file } => {
+                                    let mb = &client.mainboard;
+                                    (ui.button(concatcp!(PRINTER, " Print")).clicked())
+                                        .then(|| app.remote_print.print(mb, file).unwrap());
+                                    status_line(ui, "Upload of ", file, " successful.");
+                                }
+                                _ => separator_needed = false,
+                            },
+                            PrintState::Printing { base } => {
+                                ui.horizontal(|ui| {
                                     (ui.button(concatcp!(PAUSE, " Pause")).clicked())
-                                        .then(|| action = Action::Pause(client.mainboard.clone()));
+                                        .then(|| Action::Pause.schedule(client, &mut action));
                                     (ui.button(concatcp!(STOP, " Stop")).clicked())
-                                        .then(|| action = Action::Stop(client.mainboard.clone()));
+                                        .then(|| Action::Stop.schedule(client, &mut action));
+                                });
+
+                                if base.duration_estimate != 0 {
+                                    let eta = human_duration(Miliseconds::new(
+                                        base.duration_estimate.saturating_sub(base.elapsed) as f32,
+                                    ));
+
+                                    let suffix = format!(", {eta} remaining.");
+                                    status_line(ui, "Printing ", &base.file, &suffix);
+                                } else {
+                                    status_line(ui, "Printing ", &base.file, "");
                                 }
-                            });
-                        }
 
-                        if printing {
-                            ui.horizontal_wrapped(|ui| {
-                                ui.label("Printing");
-                                ui.monospace(&print_info.filename);
-                                ui.label(format!("({:?})", print_info.status));
-                            });
-
-                            if print_info.total_ticks != 0 {
-                                let eta = human_duration(Miliseconds::new(
-                                    print_info
-                                        .total_ticks
-                                        .saturating_sub(print_info.current_ticks)
-                                        as f32,
-                                ));
-                                ui.label(format!("Remaining time: {eta}"));
+                                ProgressBar::new(base.layer as f32 / base.total_layers as f32)
+                                    .text(format!("{} / {}", base.layer, base.total_layers))
+                                    .desired_width(ui.available_width())
+                                    .ui(ui);
                             }
-
-                            ui.add(
-                                ProgressBar::new(
-                                    print_info.current_layer as f32 / print_info.total_layer as f32,
-                                )
-                                .text(format!(
-                                    "{}/{}",
-                                    print_info.current_layer, print_info.total_layer
-                                ))
-                                .desired_width(ui.available_width()),
-                            );
-
-                            ui.add_space(8.0);
+                            PrintState::Stopped {
+                                base, pause: true, ..
+                            } => {
+                                (ui.button(concatcp!(PLAY, " Resume")).clicked())
+                                    .then(|| Action::Resume.schedule(client, &mut action));
+                                status_line(ui, "Paused printing of ", &base.file, ".");
+                            }
+                            PrintState::Stopped {
+                                base, pause: false, ..
+                            }
+                            | PrintState::Error { base } => {
+                                status_line(ui, "Printing of ", &base.file, " interrupted.");
+                            }
+                            PrintState::Complete { file, duration, .. } => {
+                                let print_time = human_duration(Miliseconds::new(*duration as f32));
+                                let suffix = format!(" in {print_time}.");
+                                status_line(ui, "Finished printing ", file, &suffix);
+                            }
                         }
 
-                        if print_info.status == PrintInfoStatus::Complete {
-                            let print_time =
-                                human_duration(Miliseconds::new(print_info.total_ticks as f32));
-                            ui.horizontal(|ui| {
-                                ui.label("Finished printing");
-                                ui.monospace(&print_info.filename);
-                                ui.label(format!("in {print_time}"));
-                            });
-                        }
-
-                        if file_transfer.status == FileTransferStatus::None
-                            && file_transfer.file_total_size != 0
-                        {
-                            ui.add_space(8.0);
-                            ui.horizontal(|ui| {
-                                ui.label("Transferring");
-                                ui.monospace(&file_transfer.filename);
-                            });
-                            ui.add(
-                                ProgressBar::new(
-                                    file_transfer.download_offset as f32
-                                        / file_transfer.file_total_size as f32,
-                                )
-                                .show_percentage()
-                                .desired_width(ui.available_width()),
-                            );
-                            ui.add_space(8.0);
-                        }
-
-                        if file_transfer.status == FileTransferStatus::Done && !printing {
-                            ui.add_space(8.0);
-                            ui.horizontal(|ui| {
-                                ui.label("File transfer of");
-                                ui.monospace(&file_transfer.filename);
-                                ui.label("is complete.");
-                            });
+                        match &client.transfer {
+                            TransferState::Transferring {
+                                file,
+                                size,
+                                downloaded,
+                            } => {
+                                separator_needed.then(|| ui.separator());
+                                status_line(ui, "Transferring ", file, ".");
+                                ProgressBar::new(*downloaded as f32 / *size as f32)
+                                    .desired_width(ui.available_width())
+                                    .show_percentage()
+                                    .animate(true)
+                                    .ui(ui);
+                            }
+                            TransferState::Checking {
+                                file,
+                                size,
+                                checked,
+                            } => {
+                                separator_needed.then(|| ui.separator());
+                                status_line(ui, "Verifying ", file, ".");
+                                ProgressBar::new(*checked as f32 / *size as f32)
+                                    .desired_width(ui.available_width())
+                                    .show_percentage()
+                                    .animate(true)
+                                    .ui(ui);
+                            }
+                            TransferState::Failed { file } => {
+                                separator_needed.then(|| ui.separator());
+                                status_line(ui, "Failed to upload ", file, ".");
+                            }
+                            _ => {}
                         }
                     });
             });
@@ -300,18 +284,19 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
             },
         );
 
-        if let Err(e) = match action {
-            Action::Remove(c) => app.remote_print.remove_printer(&c),
-            Action::UploadFile { mainboard_id } => {
-                upload_file(app, mainboard_id);
-                Ok(())
+        for (c, action) in action.into_iter() {
+            if let Err(e) = match action {
+                Action::Remove => app.remote_print.remove_printer(&c),
+                Action::UploadFile => {
+                    upload_file(app, c);
+                    Ok(())
+                }
+                Action::Pause => app.remote_print.pause_print(&c),
+                Action::Resume => app.remote_print.resume_print(&c),
+                Action::Stop => app.remote_print.stop_print(&c),
+            } {
+                warn!("Failed to execute action: {e:?}");
             }
-            Action::Pause(c) => app.remote_print.pause_print(&c),
-            Action::Resume(c) => app.remote_print.resume_print(&c),
-            Action::Stop(c) => app.remote_print.stop_print(&c),
-            Action::None => Ok(()),
-        } {
-            warn!("Failed to execute action: {e:?}");
         }
     }
 
@@ -435,6 +420,9 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
     });
 }
 
+// TODO:
+// - make this async oml
+// - uploading other file types might be fine; testing needed
 fn upload_file(app: &mut App, mainboard_id: String) {
     if let Some(file) = FileDialog::new()
         .add_filter("Sliced Model", &["goo", "ctb"])
@@ -462,4 +450,54 @@ fn upload_file(app: &mut App, mainboard_id: String) {
             .upload(&mainboard_id, data, file_name.to_owned(), format)
             .unwrap();
     }
+}
+
+fn status_line(ui: &mut Ui, pre: &str, file: &str, post: &str) {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.label(pre);
+
+        let size = WidgetText::from(post)
+            .into_galley(ui, None, f32::INFINITY, TextStyle::Body)
+            .size();
+
+        let remaining = vec2(ui.available_width() - size.x, size.y);
+        ui.allocate_ui(remaining, |ui| {
+            Label::new(RichText::new(file).monospace())
+                .truncate()
+                .ui(ui)
+        });
+
+        ui.label(post);
+    });
+}
+
+fn printer_section_name(client: &Client) -> LayoutJob {
+    let mut job = LayoutJob::default();
+    RichText::new(&client.name).strong().append_to(
+        &mut job,
+        &Style::default(),
+        FontSelection::Default,
+        Align::Min,
+    );
+    RichText::new(format!(" ({})", client.mainboard))
+        .monospace()
+        .append_to(
+            &mut job,
+            &Style::default(),
+            FontSelection::Default,
+            Align::Min,
+        );
+
+    let last_update = DateTime::from_timestamp(client.last_update, 0).unwrap();
+    if (Utc::now() - last_update).num_seconds() > TIMEOUT_S {
+        RichText::new(concatcp!("  ", PLUGS)).strong().append_to(
+            &mut job,
+            &Style::default(),
+            FontSelection::Default,
+            Align::Min,
+        );
+    }
+
+    job
 }

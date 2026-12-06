@@ -20,18 +20,11 @@ pub fn human_duration(duration: Miliseconds) -> String {
         format!("{:.2}s", ms / 1000.0)
     } else if ms < 3_600_000.0 {
         let minutes = ms / 60_000.0;
-        let seconds = (minutes - minutes.floor()) * 60.0;
-        format!("{:.0}m {:.2}s", minutes.floor(), seconds)
+        format!("{:.0}m", minutes.floor())
     } else {
         let hours = ms / 3_600_000.0;
         let minutes = (hours - hours.floor()) * 60.0;
-        let seconds = (minutes - minutes.floor()) * 60.0;
-        format!(
-            "{:.0}h {:.0}m {:.2}s",
-            hours.floor(),
-            minutes.floor(),
-            seconds
-        )
+        format!("{:.0}h {:.0}m", hours.floor(), minutes.floor(),)
     }
 }
 

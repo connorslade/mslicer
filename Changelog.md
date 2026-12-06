@@ -1,8 +1,7 @@
 # Changelog
 
-## v0.10.2 &mdash Coming Soon
+## Coming Soon
 
-- Fixed blocking file uploads over SDCP v3
 - Rename slice config settings (slice height to layer height, normal layers to layer exposure)
 - Improved recent file list
   - Automatically remove broken links
@@ -11,6 +10,13 @@
 - Added pause and resume support for SDCP v1
 - Improved `.goo` preview scaling
 - Fix global first/transition layer counts after variable layer height collapse
+- Display larger durations without seconds
+- Remote Print
+  - Improved panel UI and consistency
+  - Improved protocol implementation (based on decompiled printer firmware)
+  - Fixed blocking file uploads over SDCP v3
+  - Disable uploading to SDCP v1 printers while printing
+  - Changed HTTP status API format
 
 ## v0.10.1 &mdash; November 2nd, 2026
 

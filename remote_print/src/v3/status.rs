@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_repr::Deserialize_repr;
 
-use crate::shared::{PrintInfo, Response};
+use crate::Response;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "PascalCase")]
@@ -13,7 +13,7 @@ pub struct Message {
     pub topic: String,
 
     pub attributes: Option<Attributes>,
-    pub status: Option<Status>,
+    pub status: Option<State>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -75,14 +75,53 @@ pub struct Attributes {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "PascalCase")]
-pub struct Status {
-    pub current_status: Vec<CurrentStatus>,
-    pub print_info: PrintInfo,
+pub struct State {
+    pub current_status: Vec<Status>,
+    pub print_info: PrintState,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct PrintState {
+    pub status: PrintStatus,
+    pub current_layer: u32,
+    pub total_layer: u32,
+    pub current_ticks: u32,
+    pub total_ticks: u32,
+    pub error_number: PrintError,
+    pub filename: String,
 }
 
 #[repr(u8)]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize_repr, Serialize)]
-pub enum CurrentStatus {
+pub enum PrintStatus {
+    Idle = 0,
+    Starting = 1,
+    Lowering = 2,
+    Exposing = 3,
+    Retracting = 4,
+    Pausing = 5,
+    Paused = 6,
+    Stopping = 7,
+    Stopped = 8,
+    Complete = 9,
+    FileChecking = 10,
+}
+
+#[repr(u8)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize_repr, Serialize)]
+pub enum PrintError {
+    None = 0,
+    IncorrectHash = 1,
+    FileReadFailed = 2,
+    InvalidResolution = 3,
+    UnknownFormat = 4,
+    UnknownModel = 5,
+}
+
+#[repr(u8)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize_repr, Serialize)]
+pub enum Status {
     Idle = 0,
     Printing = 1,
     FileTransferring = 2,
@@ -184,6 +223,21 @@ pub struct UploadResponse {
     pub success: bool,
     #[serde(default)]
     pub messages: Value,
+}
+
+impl PrintStatus {
+    pub fn is_printing(&self) -> bool {
+        matches!(
+            self,
+            Self::Starting
+                | Self::Lowering
+                | Self::Exposing
+                | Self::Retracting
+                | Self::Pausing
+                | Self::Paused
+                | Self::FileChecking
+        )
+    }
 }
 
 impl From<ProxyDiscoveryResponse> for DiscoveryResponse {

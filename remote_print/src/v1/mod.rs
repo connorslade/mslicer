@@ -11,17 +11,17 @@ use parking_lot::{Mutex, RwLockReadGuard};
 use tracing::{info, warn};
 
 use crate::{
+    Response, TIMEOUT_S, addr,
+    client::Client,
     http::HttpServer,
-    manager::Client,
     mqtt::MqttServer,
-    shared::{Response, TIMEOUT_S, addr},
     v1::{
         commands::{
             DisconnectCommand, PausePrinting, ResumePrinting, StartPrinting, StopPrinting,
             UploadFile,
         },
         mqtt_server::{Mqtt, MqttClient},
-        status::FullStatusData,
+        status::FirstMessage,
     },
 };
 
@@ -106,7 +106,7 @@ impl Services {
     pub(crate) fn connect_printer(
         &self,
         udp: &UdpSocket,
-        response: Response<FullStatusData>,
+        response: Response<FirstMessage>,
         address: SocketAddr,
     ) -> Result<()> {
         let machine_name = &response.data.attributes.machine_name;

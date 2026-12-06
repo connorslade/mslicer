@@ -2,7 +2,7 @@ use std::{
     io::ErrorKind,
     net::{Ipv4Addr, SocketAddr, TcpListener, UdpSocket},
     ops::Deref,
-    sync::{Arc, atomic::Ordering},
+    sync::Arc,
     time::Duration,
 };
 
@@ -15,11 +15,12 @@ use soon::Soon;
 use tracing::{info, trace};
 
 use crate::{
+    Response, addr,
+    client::Client,
     http::HttpServer,
-    shared::{FileTransferInfo, PrintInfo, Response, addr},
-    v1::{self, RemotePrintV1, status::FullStatusData},
+    v1::{RemotePrintV1, status::FirstMessage},
     v3::{
-        self, RemotePrintV3,
+        RemotePrintV3,
         status::{DiscoveryResponse, ProxyDiscoveryResponse},
     },
 };
@@ -42,16 +43,6 @@ pub struct RemotePrintManagerInner {
 pub enum ProtocolVersion {
     V1,
     V3,
-}
-
-pub struct Client {
-    pub mainboard: String,
-    pub name: String,
-    pub last_update: i64,
-    pub protocol_version: ProtocolVersion,
-
-    pub print_info: PrintInfo,
-    pub transfer_info: FileTransferInfo,
 }
 
 impl RemotePrintManager {
@@ -197,7 +188,7 @@ impl RemotePrintManagerInner {
         trace!("Got response: {received:?}");
         if let Ok(response) = serde_json::from_str::<Response<DiscoveryResponse>>(received) {
             self.v3.connect_printer(response)?;
-        } else if let Ok(response) = serde_json::from_str::<Response<FullStatusData>>(received) {
+        } else if let Ok(response) = serde_json::from_str::<Response<FirstMessage>>(received) {
             self.v1.connect_printer(&self.udp, response, address)?;
         } else if let Ok(response) =
             serde_json::from_str::<Response<ProxyDiscoveryResponse>>(received)
@@ -246,32 +237,6 @@ impl RemotePrintManagerInner {
         }
 
         Ok(())
-    }
-}
-
-impl Client {
-    pub fn from_v1(client: &v1::mqtt_server::MqttClient) -> Self {
-        let status = client.status.lock();
-        Client {
-            mainboard: client.attributes.mainboard_id.clone(),
-            name: client.attributes.name.clone(),
-            last_update: client.last_update.load(Ordering::Relaxed),
-            protocol_version: ProtocolVersion::V1,
-            print_info: status.print_info.clone(),
-            transfer_info: status.file_transfer_info.clone(),
-        }
-    }
-
-    pub fn from_v3(client: &v3::Client) -> Option<Self> {
-        let (attributes, status) = (client.attributes.as_ref()?, client.status.as_ref()?);
-        Some(Client {
-            mainboard: attributes.mainboard_id.clone(),
-            name: attributes.name.clone(),
-            last_update: client.last_update,
-            protocol_version: ProtocolVersion::V3,
-            print_info: status.print_info.clone(),
-            transfer_info: client.transfer_info.clone(),
-        })
     }
 }
 

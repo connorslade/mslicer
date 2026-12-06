@@ -155,7 +155,10 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                                         Align::LEFT,
                                     );
 
-                                    if ui.button(layout_job).clicked() {
+                                    if ui
+                                        .add_enabled(client.can_transfer(), Button::new(layout_job))
+                                        .clicked()
+                                    {
                                         let file = result.slice_data().file(
                                             &Progress::new(),
                                             &result.config,

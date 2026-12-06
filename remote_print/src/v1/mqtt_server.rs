@@ -14,6 +14,7 @@ use soon::Soon;
 use tracing::{info, trace, warn};
 
 use crate::{
+    Response, epoch,
     mqtt::{
         ClientId, MqttHandler, MqttServer,
         packets::{
@@ -25,10 +26,9 @@ use crate::{
             subscribe_ack::{SubscribeAckPacket, SubscribeReturnCode},
         },
     },
-    shared::{Response, epoch},
     v1::{
         commands::{Command, CommandTrait, DisconnectCommand},
-        status::{Attributes, FullStatusData, Status, StatusData},
+        status::{Attributes, FirstMessage, Message, State},
     },
 };
 
@@ -50,7 +50,7 @@ pub struct Mqtt {
 
 pub struct MqttClient {
     pub attributes: Attributes,
-    pub status: Mutex<Status>,
+    pub status: Mutex<State>,
     pub machine_id: String,
     pub last_update: AtomicI64,
     pub was_printing: AtomicBool,
@@ -124,7 +124,7 @@ impl MqttHandler for Mqtt {
         );
 
         if let Some(board_id) = packet.topic.strip_prefix("/sdcp/status/") {
-            let status = serde_json::from_slice::<Response<StatusData>>(&packet.data)?;
+            let status = serde_json::from_slice::<Response<Message>>(&packet.data)?;
             trace!("Got status from `{board_id}`: {status:?}");
 
             let clients = self.clients.write();
@@ -233,7 +233,7 @@ impl Mqtt {
         Ok(())
     }
 
-    pub fn add_future_client(&self, response: Response<FullStatusData>) {
+    pub fn add_future_client(&self, response: Response<FirstMessage>) {
         let mainboard_id = &response.data.attributes.mainboard_id;
         if self.clients.read().contains_key(mainboard_id) {
             warn!("Client `{mainboard_id}` already exists.");
