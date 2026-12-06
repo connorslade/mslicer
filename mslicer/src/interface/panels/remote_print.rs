@@ -13,7 +13,7 @@ use egui_phosphor::regular::{
 };
 use notify_rust::Notification;
 use remote_print::{
-    manager::{Client, ProtocolVersion},
+    manager::Client,
     shared::{FileTransferStatus, PrintInfoStatus, TIMEOUT_S},
 };
 use rfd::FileDialog;

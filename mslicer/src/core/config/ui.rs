@@ -69,9 +69,9 @@ impl Recents {
     }
 
     pub fn remove_broken(&mut self) {
-        self.projects.retain(|r| !r.path.exists());
-        self.other.retain(|r| !r.path.exists());
-        self.pinned.retain(|r| !r.path.exists());
+        self.projects.retain(|r| r.path.exists());
+        self.other.retain(|r| r.path.exists());
+        self.pinned.retain(|r| r.path.exists());
     }
 
     pub fn toggle_pin(&mut self, path: PathBuf) {
