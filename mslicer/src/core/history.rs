@@ -21,7 +21,10 @@ use crate::{
     app_ref_type,
     core::{
         App,
-        config::ui::B_PER_MIB,
+        config::{
+            printers::{PrinterRef, ResolvedPrinterRef},
+            ui::B_PER_MIB,
+        },
         project::{
             Collection, CollectionId,
             model::{Model, ModelId},
@@ -52,6 +55,7 @@ pub enum Change {
         id: ModelId,
         action: ModelChange,
     },
+    Printer(PrinterRef),
     SliceConfig(SliceConfigChange),
     ModelAdded {
         id: ModelId,
@@ -203,9 +207,11 @@ impl ChangeDescription {
 }
 
 impl Change {
+    // todo: pass app for better descriptions?
     pub fn description(&self) -> ChangeDescription {
         match self {
             Self::Model { action, .. } => action.description(),
+            Change::Printer(..) => ChangeDescription::new("Changed printer"),
             Self::SliceConfig(action) => action.description(),
             Self::ModelAdded { .. } => ChangeDescription::new("Loaded Model"),
             Self::ModelRemoved { model, .. } => {
@@ -223,6 +229,20 @@ impl Change {
             Self::Model { id, action } => action
                 .undo(app, id)
                 .map(|action| Self::Model { id, action }),
+            Self::Printer(printer) => {
+                let slice_config = &mut app.project.slice_config;
+                let resolve = printer.resolve(&app.config.printers);
+                if let ResolvedPrinterRef::Preset(preset) = resolve {
+                    slice_config.platform_resolution = preset.resolution;
+                    slice_config.platform_size = preset.volume;
+                    // todo: update bounds
+                }
+
+                Some(Self::Printer(mem::replace(
+                    &mut app.project.printer,
+                    printer,
+                )))
+            }
             Self::ModelAdded { id } => {
                 let index = app.project.models.iter().position(|x| x.id == id)?;
                 let model = Box::new(app.project.models.remove(index));
@@ -274,12 +294,15 @@ impl SliceConfigChange {
 
         Some(match self {
             Self::Mode(mode) => Self::Mode(mem::replace(&mut slice_config.mode, mode)),
-            // todo: verify correct printer mode is set
-            Self::PlatformResolution(resolution) => Self::PlatformResolution(mem::replace(
-                &mut slice_config.platform_resolution,
-                resolution,
-            )),
+            Self::PlatformResolution(resolution) => {
+                app.project.printer = PrinterRef::Custom;
+                Self::PlatformResolution(mem::replace(
+                    &mut slice_config.platform_resolution,
+                    resolution,
+                ))
+            }
             Self::PlatformSize(size) => {
+                app.project.printer = PrinterRef::Custom;
                 Self::PlatformSize(mem::replace(&mut slice_config.platform_size, size))
             }
             Self::SliceHeight(height) => {

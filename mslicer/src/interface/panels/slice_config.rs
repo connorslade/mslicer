@@ -23,7 +23,7 @@ use crate::{
             Config,
             printers::{PresetGuid, PrinterPreset, PrinterRef, ResolvedPrinterRef},
         },
-        history::SliceConfigChange,
+        history::{Change, SliceConfigChange},
     },
     interface::{
         components::{
@@ -66,13 +66,12 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
     );
     ui.add_space(8.0);
 
-    let slice_config = &mut app.project.slice_config;
     grid("slice_config").show(ui, |ui| {
         ui.label("Slice Mode");
+        let slice_config = &mut app.project.slice_config;
         let old_mode = slice_config.mode;
-        let format = slice_config.mode;
         ComboBox::from_id_salt("slice_mode")
-            .selected_text(format.name())
+            .selected_text(slice_config.mode.name())
             .show_ui(ui, |ui| {
                 for format in SliceMode::ALL {
                     ui.selectable_value(&mut slice_config.mode, format, format.name());
@@ -83,8 +82,9 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         }
         ui.end_row();
 
-        ui.label("Printer"); // todo: fix history tracking
-        let preset = app.project.printer.resolve(&app.config.printers);
+        ui.label("Printer");
+        let user_presets = &app.config.printers;
+        let preset = app.project.printer.resolve(user_presets);
         ui.horizontal(|ui| {
             ui.style_mut().spacing.item_spacing.x = 4.0;
             ComboBox::from_id_salt("printer")
@@ -97,7 +97,8 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                     match printer_presets(ui, &app.config, &app.project.printer) {
                         PresetMenuResponse::None => {}
                         PresetMenuResponse::Selected(preset) => {
-                            app.project.printer = preset;
+                            app.history.track(Change::Printer(app.project.printer));
+                            app.project.set_printer(preset.resolve(user_presets));
                         }
                         PresetMenuResponse::OpenPresetEdit => {
                             Popup::new_seeded("Your Printer Presets", edit_presets)
@@ -109,40 +110,43 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         });
         ui.end_row();
 
-        // clean all this shit up...
-        let platform = &mut slice_config.platform_size;
-        let prev = *platform;
+        let slice_config = &mut app.project.slice_config;
+        if let ResolvedPrinterRef::Custom = preset {
+            let platform = &mut slice_config.platform_size;
+            let old_platform = *platform;
 
-        match preset {
-            ResolvedPrinterRef::Preset(preset) => {
-                // todo: only when preset changed!
-                *platform = preset.volume;
-                slice_config.platform_resolution = preset.resolution;
+            ui.label("Resolution");
+            let old_resolution = slice_config.platform_resolution;
+            let editing = dragger::vec2(ui, slice_config.platform_resolution.as_mut(), |x| x);
+            history_tracked_value(
+                (editing, ui, &mut app.history),
+                ("platform_resolution", || {
+                    SliceConfigChange::PlatformResolution(old_resolution).into()
+                }),
+            );
+            ui.end_row();
+
+            ui.label("Volume (mm)");
+            let mut editing = false;
+            ui.horizontal(|ui| {
+                (DragValue::new(platform.x.raw_mut()).ui(ui)).being_edited(&mut editing);
+                ui.label("×");
+                (DragValue::new(platform.y.raw_mut()).ui(ui)).being_edited(&mut editing);
+                ui.label("×");
+                (DragValue::new(platform.z.raw_mut()).ui(ui)).being_edited(&mut editing);
+            });
+            history_tracked_value(
+                (editing, ui, &mut app.history),
+                ("platform_size", || {
+                    SliceConfigChange::PlatformSize(old_platform).into()
+                }),
+            );
+            ui.end_row();
+
+            if *platform != old_platform {
+                (app.project.models.iter_mut())
+                    .for_each(|model| model.update_oob(&slice_config.platform_size));
             }
-            ResolvedPrinterRef::Custom => {
-                ui.label("Platform Resolution");
-                let old_resolution = slice_config.platform_resolution;
-                let editing = dragger::vec2(ui, slice_config.platform_resolution.as_mut(), |x| x);
-                ui.end_row();
-
-                ui.label("Platform Size (mm)");
-                let mut editing = false;
-                ui.horizontal(|ui| {
-                    (DragValue::new(platform.x.raw_mut()).ui(ui)).being_edited(&mut editing);
-                    ui.label("×");
-                    (DragValue::new(platform.y.raw_mut()).ui(ui)).being_edited(&mut editing);
-                    ui.label("×");
-                    (DragValue::new(platform.z.raw_mut()).ui(ui)).being_edited(&mut editing);
-                });
-
-                ui.end_row();
-            }
-            ResolvedPrinterRef::Unset => {}
-        }
-
-        if *platform != prev {
-            (app.project.models.iter_mut())
-                .for_each(|model| model.update_oob(&slice_config.platform_size));
         }
 
         ui.label("Layer Height");
@@ -251,6 +255,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         ui.end_row();
     });
 
+    let slice_config = &mut app.project.slice_config;
     ui.add_space(8.0);
     ui.collapsing("Layer Exposure", |ui| {
         let editing = exposure_config(ui, &mut slice_config.exposure_config);

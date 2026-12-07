@@ -2,7 +2,10 @@ use std::path::PathBuf;
 
 use crate::{
     core::{
-        config::{Config, printers::PrinterRef},
+        config::{
+            Config,
+            printers::{PrinterRef, ResolvedPrinterRef},
+        },
         project::model::{Model, ModelId},
     },
     task::{FileDialog, ProjectLoad, ProjectSave, Task, TaskApp},
@@ -99,6 +102,21 @@ impl Project {
     pub fn update(&mut self) {
         let res = self.support_config.mesh_resolution;
         (self.models.iter_mut()).for_each(|x| x.supports.set_resolution(res));
+    }
+
+    pub fn set_printer(&mut self, printer: ResolvedPrinterRef) {
+        self.printer = printer.as_ref();
+        if let ResolvedPrinterRef::Preset(printer) = printer {
+            self.slice_config.platform_resolution = printer.resolution;
+            self.slice_config.platform_size = printer.volume;
+        }
+        self.refresh_bounds();
+    }
+
+    pub fn refresh_bounds(&mut self) {
+        for model in self.models.iter_mut() {
+            model.update_oob(&self.slice_config.platform_size);
+        }
     }
 }
 

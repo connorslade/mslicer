@@ -19,7 +19,7 @@ pub struct PrinterPreset {
     pub volume: Vector3<Milimeters>,
 }
 
-#[derive(Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PrinterRef {
     #[default]
     Unset,
@@ -34,7 +34,7 @@ pub enum ResolvedPrinterRef {
     Preset(PrinterPreset),
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PresetGuid {
     inner: u32,
 }
@@ -51,11 +51,10 @@ impl PresetGuid {
 
     pub fn resolve(self, user: &[PrinterPreset]) -> Option<PrinterPreset> {
         if self.is_global() {
-            DEFAULT_PRINTERS
-                .iter()
+            (DEFAULT_PRINTERS.iter())
                 .flat_map(|x| x.1)
                 .find(|x| x.guid == self.inner)
-                .map(|x| PrinterPreset::from(x))
+                .map(PrinterPreset::from)
         } else {
             user.iter().find(|x| x.guid == self).cloned()
         }
@@ -109,6 +108,16 @@ impl PrinterRef {
                 inner: des.read_u32_be(),
             }),
             _ => PrinterRef::Unset,
+        }
+    }
+}
+
+impl ResolvedPrinterRef {
+    pub fn as_ref(&self) -> PrinterRef {
+        match self {
+            ResolvedPrinterRef::Unset => PrinterRef::Unset,
+            ResolvedPrinterRef::Custom => PrinterRef::Custom,
+            ResolvedPrinterRef::Preset(preset) => PrinterRef::Preset(preset.guid),
         }
     }
 }
