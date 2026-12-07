@@ -374,19 +374,20 @@ name = "asset_macro"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "asset_types",
+ "common",
+ "mesh_format",
  "proc-macro2",
  "quote",
+ "serde",
  "syn 3.0.10",
  "toml 0.9.5",
 ]
 
 [[package]]
-name = "asset_types"
+name = "assets"
 version = "0.1.0"
 dependencies = [
- "nalgebra 0.34.1",
- "serde",
+ "asset_macro",
 ]
 
 [[package]]
@@ -3376,8 +3377,7 @@ version = "0.10.1"
 dependencies = [
  "ab_glyph",
  "anyhow",
- "asset_macro",
- "asset_types",
+ "assets",
  "bitflags 2.9.4",
  "bytemuck",
  "chrono",

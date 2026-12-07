@@ -1,5 +1,6 @@
 use std::{borrow::Cow, cmp::Ordering};
 
+use assets::DEFAULT_PRINTERS;
 use const_format::concatcp;
 use egui::{Color32, ComboBox, Context, DragValue, Grid, Ui, Widget, emath::OrderedFloat};
 use egui_extras::{Column, TableBuilder};
@@ -18,10 +19,7 @@ use slicer::post_process::{
 use crate::{
     core::{
         App,
-        config::{
-            Config,
-            printers::{DEFAULT_PRINTERS, Printer},
-        },
+        config::{Config, printers::Printer},
         history::SliceConfigAction,
         selected::SelectedPrinter,
         state::UiState,

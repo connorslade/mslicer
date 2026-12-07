@@ -10,7 +10,7 @@ use anyhow::Result;
 use clone_macro::clone;
 use common::{
     progress::Progress,
-    serde::{ReaderDeserializer, SliceDeserializer, WriterSerializer},
+    serde::{ReaderDeserializer, WriterSerializer},
 };
 use mesh_format::{Format, load_mesh, save_mesh};
 
@@ -47,23 +47,6 @@ impl MeshLoad {
             name,
             file: Some(path),
         })
-    }
-
-    pub fn buffer(buffer: &'static [u8], name: String, format: String) -> Self {
-        let format = Format::from_extension(&format).unwrap();
-        let des = SliceDeserializer::new(buffer);
-        let progress = Progress::new();
-
-        Self {
-            handle: TaskThread::spawn(clone!([progress], move || {
-                let mesh = load_mesh(des, format, &progress).unwrap();
-                Mesh::new_boxed_centered(mesh.verts, mesh.faces)
-            })),
-            progress,
-
-            name,
-            file: None,
-        }
     }
 
     pub fn complete(name: String, mesh: Mesh) -> Self {

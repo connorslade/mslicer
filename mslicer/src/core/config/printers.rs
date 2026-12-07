@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use asset_types::PrinterPreset;
+use assets::{DEFAULT_PRINTERS, PrinterPreset};
 use common::{slice::SliceConfig, units::Milimeters};
 use nalgebra::{Vector2, Vector3};
 use serde::{Deserialize, Serialize};
@@ -68,15 +68,9 @@ impl From<&PrinterPreset> for Printer {
     fn from(value: &PrinterPreset) -> Self {
         Self {
             name: Cow::Borrowed(value.name),
-            resolution: value.resolution,
-            volume: value.volume.map(Milimeters::new),
+            resolution: value.resolution.into(),
+            volume: Vector3::from(value.volume).map(Milimeters::new),
             validated: value.validated,
         }
     }
 }
-
-/// Many of these constants were taken from ChituBox v2.3.0 with
-/// `scripts/scrape-chitu-profiles.ysh`. Validated printers are known to work
-/// with mslicer.
-#[asset_macro::source("../assets/printers.toml")]
-pub const DEFAULT_PRINTERS: PrinterPresets;

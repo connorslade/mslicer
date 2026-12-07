@@ -16,11 +16,9 @@ pub fn source(attr: TokenStream, item: TokenStream) -> TokenStream {
     let source = parse_macro_input!(attr as InputSource);
     let constant = parse_macro_input!(item as InputConstant);
 
-    let out = expand(source, constant)
+    expand(source, constant)
         .unwrap_or_else(syn::Error::into_compile_error)
-        .into();
-
-    out
+        .into()
 }
 
 fn expand(source: InputSource, constant: InputConstant) -> syn::Result<proc_macro2::TokenStream> {

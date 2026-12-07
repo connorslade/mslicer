@@ -1,9 +1,13 @@
+use std::mem;
+
+use assets::TEAPOT;
 use common::units::Milimeter;
 use egui::{Context, ViewportCommand};
+use nalgebra::Vector3;
+use slicer::geometry::mesh::Mesh;
 
 use crate::{
     core::{App, project::Project},
-    include_asset,
     interface::{keybinds::Keybind, popup::confirm_unsaved},
     task::{AutoLayout, FileDialog, LoadSliced, MeshLoad, MultiFileDialog},
 };
@@ -87,11 +91,14 @@ fn load_sliced(app: &mut App, _ctx: &Context) {
 }
 
 fn import_teapot(app: &mut App, _ctx: &Context) {
-    app.tasks.add(MeshLoad::buffer(
-        include_asset!("teapot.stl"),
-        "Utah Teapot".into(),
-        "stl".into(),
-    ));
+    let mesh = unsafe {
+        Mesh::new_boxed(
+            mem::transmute::<Box<[[f32; 3]]>, Box<[Vector3<f32>]>>(TEAPOT.verts.into()),
+            Box::<[[u32; 3]]>::from(TEAPOT.faces),
+        )
+    };
+    app.tasks
+        .add(MeshLoad::complete("Utah Teapot".into(), mesh));
 }
 
 fn new(app: &mut App, _ctx: &Context) {
