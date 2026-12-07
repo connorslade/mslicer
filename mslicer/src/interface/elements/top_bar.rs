@@ -37,13 +37,12 @@ macro_rules! tool {
             .on_hover_text(tools::$module::DESCRIPTION)
             .clicked()
         {
-            $app.popup.open(
-                $crate::interface::popup::Popup::new_seeded(
-                    tools::$module::NAME,
-                    tools::$module::interface,
-                )
-                .close_button(true),
-            );
+            $crate::interface::popup::Popup::new_seeded(
+                tools::$module::NAME,
+                tools::$module::interface,
+            )
+            .close_button(true)
+            .open(&mut $app.popup);
         }
     };
 }

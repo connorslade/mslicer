@@ -48,11 +48,8 @@ impl App {
                 CARET_RIGHT,
                 " Import Model or drag and drop a model file into the workspace."
             );
-            self.popup.open(Popup::simple(
-                "Empty Workspace",
-                PopupIcon::Error,
-                NO_MODELS_ERROR,
-            ));
+            Popup::simple("Empty Workspace", PopupIcon::Error, NO_MODELS_ERROR)
+                .open(&mut self.popup);
             return;
         }
 

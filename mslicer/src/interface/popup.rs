@@ -190,6 +190,10 @@ impl Popup {
         self.height = Some(height);
         self
     }
+
+    pub fn open(self, manager: &mut PopupManager) {
+        manager.open(self);
+    }
 }
 
 impl PopupIcon {

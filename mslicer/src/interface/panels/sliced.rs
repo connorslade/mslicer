@@ -58,7 +58,7 @@ use common::{
     serde::DynamicSerializer,
     slice::{
         Layer, SliceConfig, SliceMode,
-        format::{CtbFormat, Format, RasterFormat},
+        format::{CtbFormat, Format, RasterFormat, VectorFormat},
         print_time,
     },
     units::{Centimeter, Micrometer, Milimeter},
@@ -170,67 +170,71 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                                         file.serialize(&mut serializer, &Progress::new());
                                         let data = Arc::new(serializer.into_inner());
 
-                                        app.popup.open(name_popup(client.mainboard.clone(), data));
+                                        name_popup(client.mainboard.clone(), data)
+                                            .open(&mut app.popup);
                                     }
                                 }
                             });
                         });
 
-                        ui.menu_button(concatcp!(FLOPPY_DISK_BACK, " Save"), |ui| {
-                            let formats: &[Format] = match result.config.mode {
-                                SliceMode::Raster => &Format::RASTER,
-                                SliceMode::Vector => &Format::VECTOR,
-                            };
+                        match result.config.mode {
+                            SliceMode::Raster => {
+                                ui.menu_button(concatcp!(FLOPPY_DISK_BACK, " Save"), |ui| {
+                                    ui.set_width(150.0);
+                                    for format in RasterFormat::ALL {
+                                        let disabled = result.variable_layer_height
+                                            && matches!(format, RasterFormat::NanoDLP);
 
-                            ui.set_width(150.0);
-                            for &format in formats {
-                                let disabled = result.variable_layer_height
-                                    && matches!(format, Format::Raster(RasterFormat::NanoDLP));
+                                        let mut response =
+                                            ui.add_enabled(!disabled, Button::new(format.name()));
+                                        if let Some(tip) = format.tip() {
+                                            response = response.on_hover_text(tip);
+                                        }
 
-                                let mut response =
-                                    ui.add_enabled(!disabled, Button::new(format.name()));
-
-                                if let Some(tip) = format.tip() {
-                                    response = response.on_hover_text(tip);
-                                }
-
-                                if response.clicked() {
+                                        if response.clicked() {
+                                            app.tasks.add(save_file(
+                                                result.config.clone(),
+                                                slice_operation.preview(),
+                                                Format::Raster(format),
+                                                result.slice_data(),
+                                            ));
+                                        }
+                                    }
+                                });
+                            }
+                            SliceMode::Vector => {
+                                if ui.button(concatcp!(FLOPPY_DISK_BACK, " Save")).clicked() {
                                     app.tasks.add(save_file(
                                         result.config.clone(),
                                         slice_operation.preview(),
-                                        format,
+                                        Format::Vector(VectorFormat::Svg),
                                         result.slice_data(),
                                     ));
                                 }
                             }
-                        });
+                        }
 
                         discard = ui.button(concatcp!(TRASH, " Unload")).clicked();
-                        ui.separator();
-
-                        // todo: these functions shouldn't available if slice is
-                        // not raster
-                        let can_detect = (result.inner.as_raster())
-                            .map(|x| !x.detected_islands)
-                            .unwrap_or_default();
-                        ui.add_enabled_ui(can_detect, |ui| {
-                            if ui
-                                .button(concatcp!(CROSSHAIR, " Detect Islands"))
-                                .on_hover_text(DETECT_ISLANDS_DESC)
-                                .clicked()
-                                && let GenericSliceResult::Raster(raster) = &mut result.inner
-                            {
-                                raster.detected_islands = true;
-                                app.tasks.add(IslandDetection::new(
-                                    result.config.platform_resolution,
-                                    raster.layers.clone(),
-                                    raster.annotations.clone(),
-                                ));
-                            }
-                            slice_preview
-                        });
 
                         if let GenericSliceResult::Raster(raster) = &mut result.inner {
+                            ui.separator();
+
+                            ui.add_enabled_ui(!raster.detected_islands, |ui| {
+                                if ui
+                                    .button(concatcp!(CROSSHAIR, " Detect Islands"))
+                                    .on_hover_text(DETECT_ISLANDS_DESC)
+                                    .clicked()
+                                {
+                                    raster.detected_islands = true;
+                                    app.tasks.add(IslandDetection::new(
+                                        result.config.platform_resolution,
+                                        raster.layers.clone(),
+                                        raster.annotations.clone(),
+                                    ));
+                                }
+                                slice_preview
+                            });
+
                             let widgets = ui.visuals().widgets.clone();
                             ui.menu_button(
                                 concatcp!(CUBE_TRANSPARENT, " Reconstruct Mesh"),
@@ -656,7 +660,7 @@ fn sidebar(operation: &SliceOperation, result: &mut SliceResult, app: SidebarApp
                 if ui.button(concatcp!(TEXT_AA, " Add Text")).clicked() {
                     let mut text = String::default();
                     let mut size = 10.0;
-                    app.popup.open(Popup::new("Add Text", move |app, ui| {
+                    Popup::new("Add Text", move |app, ui| {
                         grid("text").show(ui, |ui| {
                             ui.label("Text");
                             ui.text_edit_singleline(&mut text);
@@ -702,7 +706,8 @@ fn sidebar(operation: &SliceOperation, result: &mut SliceResult, app: SidebarApp
                         });
 
                         close
-                    }));
+                    })
+                    .open(app.popup);
                 }
 
                 if operation.interactive_previews.is_some() {

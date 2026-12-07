@@ -55,7 +55,7 @@ impl Task for MeshRepair {
 
                 let has_defects = result.any_defects();
                 has_defects.then(|| model.replace_mesh(result.mesh, None, &platform));
-                app.popup.open(Popup::new("Repair Report", move |_app, ui| {
+                Popup::new("Repair Report", move |_app, ui| {
                     let mut close = false;
                     if has_defects {
                         ui.label("Mesh repaired successfully, the following defects were found:");
@@ -91,7 +91,8 @@ impl Task for MeshRepair {
                         close = ui.button("Close").clicked();
                     });
                     close
-                }));
+                })
+                .open(app.popup);
 
                 PollResult::complete().with_task(MeshAnalysis::new(model))
             })

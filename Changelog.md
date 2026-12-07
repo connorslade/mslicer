@@ -18,7 +18,9 @@
   - Disable uploading to SDCP v1 printers while printing
   - Changed HTTP status API format
 - Fix off by one in transition layer interpolation
-- Fix the Vector slice mode crashing on preview
+- Vector Slicing
+  - Fix the slice crashing on preview
+  - Don't show island detection button
 
 ## v0.10.1 &mdash; November 2nd, 2026
 

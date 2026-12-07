@@ -150,14 +150,6 @@ impl VectorFormat {
 }
 
 impl Format {
-    pub const VECTOR: [Format; 1] = [Format::Vector(VectorFormat::Svg)];
-    pub const RASTER: [Format; 4] = [
-        Format::Raster(RasterFormat::Ctb(CtbFormat::Encrypted)),
-        Format::Raster(RasterFormat::Goo),
-        Format::Raster(RasterFormat::NanoDLP),
-        Format::Raster(RasterFormat::Ctb(CtbFormat::Legacy)),
-    ];
-
     pub fn extension(&self) -> &str {
         match self {
             Format::Raster(format) => format.extension(),

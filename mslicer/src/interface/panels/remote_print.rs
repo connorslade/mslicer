@@ -33,6 +33,7 @@ const PRINTER_READY_TIP: &str = "Upload a file here or send directly from the sl
 const PORTS_DESCRIPTION: &str = "The default service ports can be changed while remote print is disabled. Zero means a random port will be picked.";
 const WEBHOOK_DESCRIPTION: &str =
     "Once a print is finished, a webhook (HTTP POST) can be sent to a service of your choice.";
+const INVALID_FORMAT_MESSAGE: &str = "Unrecognized file format. Only .goo and .ctb are supported.";
 
 enum Action {
     Remove,
@@ -262,14 +263,12 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
                             app.tasks
                                 .add(PrinterConnect::new(&app.remote_print, address));
                         } else {
-                            app.popup.open(Popup::simple(
-                                "Remote Print Error",
-                                PopupIcon::Error,
-                                format!(
-                                    "The entered address `{}` is invalid.",
-                                    app.state.working_address,
-                                ),
-                            ));
+                            let body = format!(
+                                "The entered address `{}` is invalid.",
+                                app.state.working_address,
+                            );
+                            Popup::simple("Remote Print Error", PopupIcon::Error, body)
+                                .open(&mut app.popup);
                             app.state.working_address.clear();
                         }
                     }
@@ -433,11 +432,8 @@ fn upload_file(app: &mut App, mainboard_id: String) {
             .and_then(|x| x.to_str())
             .and_then(RasterFormat::from_extension)
         else {
-            app.popup.open(Popup::simple(
-                "Invalid File",
-                PopupIcon::Error,
-                "Unreconized file format. Only .goo and .ctb are supported.",
-            ));
+            Popup::simple("Invalid File", PopupIcon::Error, INVALID_FORMAT_MESSAGE)
+                .open(&mut app.popup);
             return;
         };
 
