@@ -74,42 +74,40 @@ impl Task for UpdateCheck {
     fn poll(&mut self, app: &mut TaskApp) -> PollResult {
         self.handle.poll_ignore_err().into_poll_result(|result| {
             if let CheckResult::Outdated(manifest) = result {
-                app.popup
-                    .open(Popup::new("Update Available", move |app, ui| {
-                        Grid::new(ui.id().with("grid"))
-                            .num_columns(2)
-                            .show(ui, |ui| {
-                                let icon = PopupIcon::Info;
-                                ui.label(
-                                    RichText::new(icon.as_char()).size(30.0).color(icon.color()),
-                                );
-                                ui.horizontal_wrapped(|ui| {
-                                    ui.spacing_mut().item_spacing.x = 0.0;
-                                    ui.label("There is a mslicer update available! ");
-                                    ui.code(format!("v{}", manifest.version));
-                                    ui.label(format!(" was released {}. ", manifest.release_date));
-                                    ui.label("View the changelog ");
-                                    ui.hyperlink_to("here", CHANGELOG);
-                                    ui.label(".");
-                                });
-                                ui.end_row();
+                Popup::new("Update Available", move |app, ui| {
+                    Grid::new(ui.id().with("grid"))
+                        .num_columns(2)
+                        .show(ui, |ui| {
+                            let icon = PopupIcon::Info;
+                            ui.label(RichText::new(icon.as_char()).size(30.0).color(icon.color()));
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing.x = 0.0;
+                                ui.label("There is a mslicer update available! ");
+                                ui.code(format!("v{}", manifest.version));
+                                ui.label(format!(" was released {}. ", manifest.release_date));
+                                ui.label("View the changelog ");
+                                ui.hyperlink_to("here", CHANGELOG);
+                                ui.label(".");
                             });
-                        ui.add_space(5.0);
+                            ui.end_row();
+                        });
+                    ui.add_space(5.0);
 
-                        let close = Cell::new(false);
-                        button_row(
-                            ui,
-                            [
-                                ("Close", &mut || close.set(true)),
-                                ("Don't Tell Me Again", &mut || {
-                                    app.config.ui.ignore_update = Some(manifest.version.clone());
-                                    close.set(true);
-                                }),
-                            ],
-                        );
+                    let close = Cell::new(false);
+                    button_row(
+                        ui,
+                        [
+                            ("Close", &mut || close.set(true)),
+                            ("Don't Tell Me Again", &mut || {
+                                app.config.ui.ignore_update = Some(manifest.version.clone());
+                                close.set(true);
+                            }),
+                        ],
+                    );
 
-                        close.get()
-                    }));
+                    close.get()
+                })
+                .open(app.popup);
             }
 
             app.config.ui.last_update_check = Some(Utc::now());

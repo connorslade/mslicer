@@ -21,7 +21,7 @@ use crate::{
         App,
         config::{
             Config,
-            printers::{Printer, PrinterPreset},
+            printers::{PresetGuid, Printer, PrinterPreset, ResolvedPrinterPreset},
         },
         history::SliceConfigAction,
     },
@@ -75,22 +75,28 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         ui.end_row();
 
         ui.label("Printer"); // todo: fix history tracking
-        let preset = (app.project.printer).and_then(|p| p.locate(&app.config.printers));
+        let preset = app.project.printer.resolve(&app.config.printers);
         ui.horizontal(|ui| {
             ui.style_mut().spacing.item_spacing.x = 4.0;
             ComboBox::from_id_salt("printer")
                 .selected_text(match preset.clone() {
-                    Some(preset) => preset.name,
-                    None => Cow::Borrowed("Custom"),
+                    ResolvedPrinterPreset::Unset => Cow::Borrowed("Unset"),
+                    ResolvedPrinterPreset::Custom => Cow::Borrowed("Custom"),
+                    ResolvedPrinterPreset::Preset(printer) => printer.name,
                 })
                 .show_ui(ui, |ui| {
-                    printer_presets(ui, &mut app.config, &mut app.project.printer);
+                    match printer_presets(ui, &app.config, &app.project.printer) {
+                        PresetMenuResponse::None => {}
+                        PresetMenuResponse::Selected(preset) => {
+                            app.project.printer = preset;
+                        }
+                        PresetMenuResponse::OpenPresetEdit => {
+                            Popup::new_seeded("Your Printer Presets", edit_presets)
+                                .close_button(true)
+                                .open(&mut app.popup);
+                        }
+                    }
                 });
-
-            if ui.button(PENCIL).clicked() {
-                app.popup
-                    .open(Popup::new("Edit Printer Presets", edit_presets).close_button(true));
-            }
         });
         ui.end_row();
 
@@ -99,12 +105,12 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         let prev = *platform;
 
         match preset {
-            Some(preset) => {
+            ResolvedPrinterPreset::Preset(preset) => {
                 // todo: only when preset changed!
                 *platform = preset.volume;
                 slice_config.platform_resolution = preset.resolution;
             }
-            None => {
+            ResolvedPrinterPreset::Custom => {
                 ui.label("Platform Resolution");
                 let old_resolution = slice_config.platform_resolution;
                 let editing = dragger::vec2(ui, slice_config.platform_resolution.as_mut(), |x| x);
@@ -122,6 +128,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
 
                 ui.end_row();
             }
+            ResolvedPrinterPreset::Unset => {}
         }
 
         if *platform != prev {
@@ -319,23 +326,41 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
     );
 }
 
-fn printer_presets(ui: &mut Ui, config: &mut Config, printer: &mut Option<PrinterPreset>) {
-    if ui.selectable_label(printer.is_none(), "Custom").clicked() {
-        *printer = None;
+enum PresetMenuResponse {
+    None,
+    Selected(PrinterPreset),
+    OpenPresetEdit,
+}
+
+fn printer_presets(ui: &mut Ui, config: &Config, printer: &PrinterPreset) -> PresetMenuResponse {
+    let mut response = PresetMenuResponse::None;
+
+    if ui.selectable_label(printer.is_custom(), "Custom").clicked() {
+        response = PresetMenuResponse::Selected(PrinterPreset::Custom);
     }
 
-    ui.add_enabled_ui(!config.printers.is_empty(), |ui| {
-        ui.menu_button("Your Presets", |ui| {
-            for preset in &config.printers {
-                if ui
-                    .selectable_label(*printer == Some(preset.guid), &*preset.name)
-                    .on_hover_ui(|ui| preset_hover(ui, preset))
-                    .clicked()
-                {
-                    *printer = Some(preset.guid);
-                }
+    ui.menu_button("Your Presets", |ui| {
+        ui.set_min_width(100.0);
+        if ui
+            .selectable_label(false, concatcp!(PENCIL, " Edit"))
+            .clicked()
+        {
+            response = PresetMenuResponse::OpenPresetEdit;
+        }
+
+        if !config.printers.is_empty() {
+            ui.separator();
+        }
+
+        for preset in &config.printers {
+            if ui
+                .selectable_label(printer.is_preset(&preset.guid), &*preset.name)
+                .on_hover_ui(|ui| preset_hover(ui, preset))
+                .clicked()
+            {
+                response = PresetMenuResponse::Selected(PrinterPreset::Preset(preset.guid));
             }
-        });
+        }
     });
 
     ui.separator();
@@ -345,15 +370,17 @@ fn printer_presets(ui: &mut Ui, config: &mut Config, printer: &mut Option<Printe
                 let icon = ["     ", concatcp!(CHECK_CIRCLE, " ")][preset.validated as usize];
                 let name = format!("{icon}{}", preset.name);
                 if ui
-                    .selectable_label(*printer == Some(preset.guid), name)
+                    .selectable_label(printer.is_preset(&preset.guid), name)
                     .on_hover_ui(|ui| preset_hover(ui, &preset))
                     .clicked()
                 {
-                    *printer = Some(preset.guid);
+                    response = PresetMenuResponse::Selected(PrinterPreset::Preset(preset.guid));
                 }
             }
         });
     }
+
+    response
 }
 
 fn preset_hover(ui: &mut Ui, preset: &Printer) {
@@ -543,7 +570,7 @@ fn edit_presets(app: &mut PopupApp, ui: &mut Ui) -> bool {
         if ui.button(concatcp!(PLUS, " New")).clicked() {
             app.config.printers.push(Printer {
                 name: Cow::Owned("New Printer".into()),
-                guid: PrinterPreset::new_user(),
+                guid: PresetGuid::new_user(),
                 validated: false,
 
                 // why these values?

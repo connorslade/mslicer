@@ -5,12 +5,6 @@ use tools::supports::SupportId;
 
 use crate::core::project::{CollectionId, model::ModelId};
 
-pub enum SelectedPrinter {
-    Project,
-    Custom(usize),
-    Preset(usize, usize),
-}
-
 #[derive(Default)]
 pub enum SelectedModel {
     #[default]
@@ -178,11 +172,5 @@ impl SelectedSupports {
         } else {
             self.supports.insert(key);
         }
-    }
-}
-
-impl Default for SelectedPrinter {
-    fn default() -> Self {
-        SelectedPrinter::Preset(0, 0)
     }
 }

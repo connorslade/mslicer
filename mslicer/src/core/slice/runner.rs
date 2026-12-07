@@ -26,8 +26,21 @@ use slicer::{
     slicer::{Slicer, SlicerModel},
 };
 
+const NO_PRINTER_ERROR: &str = "Select your printer before slicing.";
+const NO_MODELS_ERROR: &str = concatcp!(
+    "There are no models to slice. Add one by going to File ",
+    CARET_RIGHT,
+    " Import Model or drag and drop a model file into the workspace."
+);
+
 impl App {
     pub fn slice(&mut self) {
+        if self.project.printer.is_unset() {
+            Popup::simple("Printer Unselected", PopupIcon::Error, NO_PRINTER_ERROR)
+                .open(&mut self.popup);
+            return;
+        }
+
         let device = &self.render_state.device;
         let meshes = (self.project.models.iter_mut())
             .filter(|x| !x.hidden)
@@ -43,11 +56,6 @@ impl App {
             .collect::<Vec<_>>();
 
         if meshes.is_empty() {
-            const NO_MODELS_ERROR: &str = concatcp!(
-                "There are no models to slice. Add one by going to File ",
-                CARET_RIGHT,
-                " Import Model or drag and drop a model file into the workspace."
-            );
             Popup::simple("Empty Workspace", PopupIcon::Error, NO_MODELS_ERROR)
                 .open(&mut self.popup);
             return;

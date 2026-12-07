@@ -4,9 +4,12 @@ use anyhow::{Result, ensure};
 use const_format::concatcp;
 use nalgebra::Vector3;
 
-use crate::core::project::{
-    Collection, CollectionId, PostProcessing, Project, RenameState,
-    model::{MeshUnit, Model},
+use crate::core::{
+    config::printers::PrinterPreset,
+    project::{
+        Collection, CollectionId, PostProcessing, Project, RenameState,
+        model::{MeshUnit, Model},
+    },
 };
 use common::{
     progress::Progress,
@@ -24,6 +27,7 @@ use slicer::{
 /// changes, even in development so anyone using the dev/prerelease versions
 /// don't ruin their projects.
 ///
+/// - v17 (???????) — Added selected printer.
 /// - v16 (v0.10.0) — Added project notes and an ignored section with info about
 ///   the format in ASCII.
 /// - v15 (v0.10.0) — Store first layers and transition layers as either a layer
@@ -46,7 +50,7 @@ use slicer::{
 /// - v3 (v0.6.0) — Added the PWM value to SliceConfig -> ExposureConfig.
 /// - v2 (v0.5.0) — A complete rewrite using a custom serilizer/deserilizer
 ///   because of the bincode drama...
-const VERSION: u16 = 16;
+const VERSION: u16 = 17;
 const DESCRIPTION: &str = concatcp!(
     "Saved by mslicer v",
     crate::VERSION,
@@ -164,6 +168,7 @@ impl Project {
         ser.write_u32_be(self.notes.len() as u32);
         ser.write_bytes(self.notes.as_bytes());
 
+        self.printer.serialize(ser);
         self.slice_config.serialize(ser);
         self.post_processing.serialize(ser);
 
@@ -215,6 +220,11 @@ impl Project {
             String::new()
         };
 
+        let printer = if version >= 17 {
+            PrinterPreset::deserialize(des)
+        } else {
+            PrinterPreset::Custom
+        };
         let slice_config = SliceConfig::deserialize(des, version)?;
         let post_processing = PostProcessing::deserialize(des, version);
 
@@ -251,8 +261,8 @@ impl Project {
             notes,
 
             // todo: auto update config from printer
+            printer,
             slice_config,
-            printer: todo!(),
             support_config: Default::default(),
             post_processing,
 

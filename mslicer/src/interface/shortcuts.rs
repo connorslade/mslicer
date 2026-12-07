@@ -103,7 +103,7 @@ fn import_teapot(app: &mut App, _ctx: &Context) {
 
 fn new(app: &mut App, _ctx: &Context) {
     confirm_unsaved(app, |app| {
-        app.project.reset(&app.config.default_slice_config);
+        app.project.reset(&app.config);
         app.history.clear();
         Vec::new()
     });

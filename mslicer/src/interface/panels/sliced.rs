@@ -659,7 +659,7 @@ fn sidebar(operation: &SliceOperation, result: &mut SliceResult, app: SidebarApp
                 if ui.button(concatcp!(TEXT_AA, " Add Text")).clicked() {
                     let mut text = String::default();
                     let mut size = 10.0;
-                    Popup::new("Add Text", move |app, ui| {
+                    Popup::new_seeded("Add Text", move |app, ui| {
                         grid("text").show(ui, |ui| {
                             ui.label("Text");
                             ui.text_edit_singleline(&mut text);

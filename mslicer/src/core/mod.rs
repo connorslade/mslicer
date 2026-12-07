@@ -69,7 +69,6 @@ impl App {
         let mut spacenav = SpaceNav::unconnected();
         spacenav.try_connect();
 
-        let slice_config = config.default_slice_config.clone();
         let mut this = Self {
             render_state,
             panels: Panels::new(&mut config),
@@ -84,11 +83,12 @@ impl App {
             state: Default::default(),
             event_collector,
             history: History::default(),
-            config,
             project: Project {
-                slice_config,
+                slice_config: config.default_slice_config.clone(),
+                printer: config.default_printer,
                 ..Default::default()
             },
+            config,
         };
 
         this.config.ui.recents.remove_broken();

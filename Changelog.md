@@ -25,6 +25,10 @@
   - Show variable layer height range in sidebar
   - Move estimated print time to sidebar
 - Improved printer preset handling
+  - Projects will now always load the correct preset name
+  - Default printer is now unset
+  - Only allow one printer preset popup to open
+- Restrict multiple 'Add Text' popups from being opened
 
 ## v0.10.1 &mdash; November 2nd, 2026
 

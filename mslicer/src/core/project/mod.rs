@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::{
     core::{
-        config::printers::PrinterPreset,
+        config::{Config, printers::PrinterPreset},
         project::model::{Model, ModelId},
     },
     task::{FileDialog, ProjectLoad, ProjectSave, Task, TaskApp},
@@ -28,7 +28,7 @@ pub struct Project {
     pub notes: String,
 
     pub slice_config: SliceConfig,
-    pub printer: Option<PrinterPreset>,
+    pub printer: PrinterPreset,
     pub support_config: SupportConfig,
     pub post_processing: PostProcessing,
 
@@ -78,10 +78,11 @@ impl Project {
         }
     }
 
-    pub fn reset(&mut self, default_config: &SliceConfig) {
+    pub fn reset(&mut self, config: &Config) {
         self.path = None;
         self.notes.clear();
-        self.slice_config = default_config.clone();
+        self.slice_config = config.default_slice_config.clone();
+        self.printer = config.default_printer;
         self.post_processing = Default::default();
         self.models.clear();
         self.collections.clear();
