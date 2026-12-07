@@ -21,7 +21,7 @@ use crate::{
         App,
         config::{
             Config,
-            printers::{PresetGuid, Printer, PrinterPreset, ResolvedPrinterPreset},
+            printers::{PresetGuid, PrinterPreset, PrinterRef, ResolvedPrinterRef},
         },
         history::SliceConfigAction,
     },
@@ -44,14 +44,23 @@ const TRANSITION_LAYER_TIP: &str = "Transition layers interpolate between the bo
 
 pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
     ui.add_enabled_ui(
-        app.project.slice_config != app.config.default_slice_config,
+        app.project.slice_config != app.config.default_slice_config
+            || app.project.printer != app.config.default_printer,
         |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.button(concatcp!(ARROW_COUNTER_CLOCKWISE, " Reset to Default"))
+                if ui
+                    .button(concatcp!(ARROW_COUNTER_CLOCKWISE, " Reset to Default"))
                     .clicked()
-                    .then(|| app.project.slice_config = app.config.default_slice_config.clone());
-                (ui.button(concatcp!(NOTE_PENCIL, " Set Default")).clicked())
-                    .then(|| app.config.default_slice_config = app.project.slice_config.clone());
+                {
+                    app.project.slice_config = app.config.default_slice_config.clone();
+                    app.project.printer = app.config.default_printer;
+                    // todo: update bounds, history
+                }
+
+                if ui.button(concatcp!(NOTE_PENCIL, " Set Default")).clicked() {
+                    app.config.default_slice_config = app.project.slice_config.clone();
+                    app.config.default_printer = app.project.printer;
+                }
             });
         },
     );
@@ -80,9 +89,9 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
             ui.style_mut().spacing.item_spacing.x = 4.0;
             ComboBox::from_id_salt("printer")
                 .selected_text(match preset.clone() {
-                    ResolvedPrinterPreset::Unset => Cow::Borrowed("Unset"),
-                    ResolvedPrinterPreset::Custom => Cow::Borrowed("Custom"),
-                    ResolvedPrinterPreset::Preset(printer) => printer.name,
+                    ResolvedPrinterRef::Unset => Cow::Borrowed("Unset"),
+                    ResolvedPrinterRef::Custom => Cow::Borrowed("Custom"),
+                    ResolvedPrinterRef::Preset(printer) => printer.name,
                 })
                 .show_ui(ui, |ui| {
                     match printer_presets(ui, &app.config, &app.project.printer) {
@@ -105,12 +114,12 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         let prev = *platform;
 
         match preset {
-            ResolvedPrinterPreset::Preset(preset) => {
+            ResolvedPrinterRef::Preset(preset) => {
                 // todo: only when preset changed!
                 *platform = preset.volume;
                 slice_config.platform_resolution = preset.resolution;
             }
-            ResolvedPrinterPreset::Custom => {
+            ResolvedPrinterRef::Custom => {
                 ui.label("Platform Resolution");
                 let old_resolution = slice_config.platform_resolution;
                 let editing = dragger::vec2(ui, slice_config.platform_resolution.as_mut(), |x| x);
@@ -128,7 +137,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
 
                 ui.end_row();
             }
-            ResolvedPrinterPreset::Unset => {}
+            ResolvedPrinterRef::Unset => {}
         }
 
         if *platform != prev {
@@ -328,15 +337,15 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
 
 enum PresetMenuResponse {
     None,
-    Selected(PrinterPreset),
+    Selected(PrinterRef),
     OpenPresetEdit,
 }
 
-fn printer_presets(ui: &mut Ui, config: &Config, printer: &PrinterPreset) -> PresetMenuResponse {
+fn printer_presets(ui: &mut Ui, config: &Config, printer: &PrinterRef) -> PresetMenuResponse {
     let mut response = PresetMenuResponse::None;
 
     if ui.selectable_label(printer.is_custom(), "Custom").clicked() {
-        response = PresetMenuResponse::Selected(PrinterPreset::Custom);
+        response = PresetMenuResponse::Selected(PrinterRef::Custom);
     }
 
     ui.menu_button("Your Presets", |ui| {
@@ -358,7 +367,7 @@ fn printer_presets(ui: &mut Ui, config: &Config, printer: &PrinterPreset) -> Pre
                 .on_hover_ui(|ui| preset_hover(ui, preset))
                 .clicked()
             {
-                response = PresetMenuResponse::Selected(PrinterPreset::Preset(preset.guid));
+                response = PresetMenuResponse::Selected(PrinterRef::Preset(preset.guid));
             }
         }
     });
@@ -366,7 +375,7 @@ fn printer_presets(ui: &mut Ui, config: &Config, printer: &PrinterPreset) -> Pre
     ui.separator();
     for (brand, printers) in DEFAULT_PRINTERS {
         ui.menu_button(*brand, |ui| {
-            for preset in printers.iter().map(Printer::from) {
+            for preset in printers.iter().map(PrinterPreset::from) {
                 let icon = ["     ", concatcp!(CHECK_CIRCLE, " ")][preset.validated as usize];
                 let name = format!("{icon}{}", preset.name);
                 if ui
@@ -374,7 +383,7 @@ fn printer_presets(ui: &mut Ui, config: &Config, printer: &PrinterPreset) -> Pre
                     .on_hover_ui(|ui| preset_hover(ui, &preset))
                     .clicked()
                 {
-                    response = PresetMenuResponse::Selected(PrinterPreset::Preset(preset.guid));
+                    response = PresetMenuResponse::Selected(PrinterRef::Preset(preset.guid));
                 }
             }
         });
@@ -383,7 +392,7 @@ fn printer_presets(ui: &mut Ui, config: &Config, printer: &PrinterPreset) -> Pre
     response
 }
 
-fn preset_hover(ui: &mut Ui, preset: &Printer) {
+fn preset_hover(ui: &mut Ui, preset: &PrinterPreset) {
     let res = preset.resolution;
     let size = preset.volume.map(|x| x.get::<Milimeter>());
 
@@ -568,7 +577,7 @@ fn edit_presets(app: &mut PopupApp, ui: &mut Ui) -> bool {
     ui.add_space(8.0);
     ui.vertical_centered(|ui| {
         if ui.button(concatcp!(PLUS, " New")).clicked() {
-            app.config.printers.push(Printer {
+            app.config.printers.push(PrinterPreset {
                 name: Cow::Owned("New Printer".into()),
                 guid: PresetGuid::new_user(),
                 validated: false,

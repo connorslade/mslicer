@@ -9,7 +9,7 @@ use tracing::{info, warn};
 use crate::{
     core::config::{
         peripherals::{RemotePrintConfig, SpacenavConfig},
-        printers::{Printer, PrinterPreset},
+        printers::{PrinterPreset, PrinterRef},
         render::RenderConfig,
         sliced::SlicedConfig,
         ui::UiConfig,
@@ -33,10 +33,10 @@ pub struct Config {
     pub remote_print: RemotePrintConfig,
     // todo: extract defaults into a preset system
     pub default_slice_config: SliceConfig,
-    pub default_printer: PrinterPreset,
+    pub default_printer: PrinterRef,
     pub keybinds: Keybinds,
 
-    pub printers: Vec<Printer>,
+    pub printers: Vec<PrinterPreset>,
     #[cfg(windows)]
     pub portable: bool,
 }
@@ -86,7 +86,7 @@ impl Default for Config {
             spacenav: Default::default(),
             remote_print: Default::default(),
             default_slice_config: Default::default(),
-            default_printer: PrinterPreset::Unset,
+            default_printer: PrinterRef::Unset,
             keybinds: Default::default(),
 
             printers: Vec::new(),

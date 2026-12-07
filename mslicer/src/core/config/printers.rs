@@ -9,7 +9,7 @@ use nalgebra::{Vector2, Vector3};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Serialize, Deserialize)]
-pub struct Printer {
+pub struct PrinterPreset {
     pub name: Cow<'static, str>,
     pub guid: PresetGuid,
     pub validated: bool,
@@ -19,7 +19,7 @@ pub struct Printer {
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum PrinterPreset {
+pub enum PrinterRef {
     #[default]
     Unset,
     Custom,
@@ -27,15 +27,14 @@ pub enum PrinterPreset {
 }
 
 #[derive(Clone)]
-pub enum ResolvedPrinterPreset {
+pub enum ResolvedPrinterRef {
     Unset,
     Custom,
-    Preset(Printer),
+    Preset(PrinterPreset),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PresetGuid {
-    #[serde(flatten)]
     inner: u32,
 }
 
@@ -49,20 +48,20 @@ impl PresetGuid {
         self.inner & (1 << 31) == 0
     }
 
-    pub fn resolve(self, user: &[Printer]) -> Option<Printer> {
+    pub fn resolve(self, user: &[PrinterPreset]) -> Option<PrinterPreset> {
         if self.is_global() {
             DEFAULT_PRINTERS
                 .iter()
                 .flat_map(|x| x.1)
                 .find(|x| x.guid == self.inner)
-                .map(|x| Printer::from(x))
+                .map(|x| PrinterPreset::from(x))
         } else {
             user.iter().find(|x| x.guid == self).cloned()
         }
     }
 }
 
-impl PrinterPreset {
+impl PrinterRef {
     pub fn is_unset(&self) -> bool {
         matches!(self, Self::Unset)
     }
@@ -73,29 +72,29 @@ impl PrinterPreset {
 
     pub fn is_preset(&self, guid: &PresetGuid) -> bool {
         match self {
-            PrinterPreset::Preset(preset_guid) => preset_guid == guid,
+            PrinterRef::Preset(preset_guid) => preset_guid == guid,
             _ => false,
         }
     }
 
-    pub fn resolve(self, user: &[Printer]) -> ResolvedPrinterPreset {
+    pub fn resolve(self, user: &[PrinterPreset]) -> ResolvedPrinterRef {
         match self {
-            PrinterPreset::Unset => ResolvedPrinterPreset::Unset,
-            PrinterPreset::Custom => ResolvedPrinterPreset::Custom,
+            PrinterRef::Unset => ResolvedPrinterRef::Unset,
+            PrinterRef::Custom => ResolvedPrinterRef::Custom,
 
             // If preset is not found, fall back to expectantly specified values
-            PrinterPreset::Preset(preset) => match preset.resolve(user) {
-                Some(preset) => ResolvedPrinterPreset::Preset(preset),
-                None => ResolvedPrinterPreset::Custom,
+            PrinterRef::Preset(preset) => match preset.resolve(user) {
+                Some(preset) => ResolvedPrinterRef::Preset(preset),
+                None => ResolvedPrinterRef::Custom,
             },
         }
     }
 
     pub fn serialize<T: Serializer>(&self, ser: &mut T) {
         match self {
-            PrinterPreset::Unset => ser.write_u8(0),
-            PrinterPreset::Custom => ser.write_u8(1),
-            PrinterPreset::Preset(guid) => {
+            PrinterRef::Unset => ser.write_u8(0),
+            PrinterRef::Custom => ser.write_u8(1),
+            PrinterRef::Preset(guid) => {
                 ser.write_u8(2);
                 ser.write_u32_be(guid.inner);
             }
@@ -104,16 +103,16 @@ impl PrinterPreset {
 
     pub fn deserialize<T: Deserializer>(des: &mut T) -> Self {
         match des.read_u8() {
-            1 => PrinterPreset::Custom,
-            2 => PrinterPreset::Preset(PresetGuid {
+            1 => PrinterRef::Custom,
+            2 => PrinterRef::Preset(PresetGuid {
                 inner: des.read_u32_be(),
             }),
-            _ => PrinterPreset::Unset,
+            _ => PrinterRef::Unset,
         }
     }
 }
 
-impl From<&PrinterPresetData> for Printer {
+impl From<&PrinterPresetData> for PrinterPreset {
     fn from(value: &PrinterPresetData) -> Self {
         Self {
             name: Cow::Borrowed(value.name),

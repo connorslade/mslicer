@@ -5,7 +5,7 @@ use const_format::concatcp;
 use nalgebra::Vector3;
 
 use crate::core::{
-    config::printers::PrinterPreset,
+    config::printers::PrinterRef,
     project::{
         Collection, CollectionId, PostProcessing, Project, RenameState,
         model::{MeshUnit, Model},
@@ -221,9 +221,9 @@ impl Project {
         };
 
         let printer = if version >= 17 {
-            PrinterPreset::deserialize(des)
+            PrinterRef::deserialize(des)
         } else {
-            PrinterPreset::Custom
+            PrinterRef::Custom
         };
         let slice_config = SliceConfig::deserialize(des, version)?;
         let post_processing = PostProcessing::deserialize(des, version);

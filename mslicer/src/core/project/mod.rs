@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::{
     core::{
-        config::{Config, printers::PrinterPreset},
+        config::{Config, printers::PrinterRef},
         project::model::{Model, ModelId},
     },
     task::{FileDialog, ProjectLoad, ProjectSave, Task, TaskApp},
@@ -28,7 +28,7 @@ pub struct Project {
     pub notes: String,
 
     pub slice_config: SliceConfig,
-    pub printer: PrinterPreset,
+    pub printer: PrinterRef,
     pub support_config: SupportConfig,
     pub post_processing: PostProcessing,
 
