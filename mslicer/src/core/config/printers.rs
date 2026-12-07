@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use assets::{DEFAULT_PRINTERS, PrinterPreset};
+use asset_data::{DEFAULT_PRINTERS, PrinterPreset};
 use common::{slice::SliceConfig, units::Milimeters};
 use nalgebra::{Vector2, Vector3};
 use serde::{Deserialize, Serialize};

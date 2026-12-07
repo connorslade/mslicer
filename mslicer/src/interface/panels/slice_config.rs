@@ -1,6 +1,6 @@
 use std::{borrow::Cow, cmp::Ordering};
 
-use assets::DEFAULT_PRINTERS;
+use asset_data::DEFAULT_PRINTERS;
 use const_format::concatcp;
 use egui::{Color32, ComboBox, Context, DragValue, Grid, Ui, Widget, emath::OrderedFloat};
 use egui_extras::{Column, TableBuilder};

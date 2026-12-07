@@ -1,6 +1,6 @@
 use std::mem;
 
-use assets::TEAPOT;
+use asset_data::TEAPOT;
 use common::units::Milimeter;
 use egui::{Context, ViewportCommand};
 use nalgebra::Vector3;

@@ -370,6 +370,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "asset_data"
+version = "0.1.0"
+dependencies = [
+ "asset_macro",
+]
+
+[[package]]
 name = "asset_macro"
 version = "0.1.0"
 dependencies = [
@@ -381,13 +388,6 @@ dependencies = [
  "serde",
  "syn 3.0.10",
  "toml 0.9.5",
-]
-
-[[package]]
-name = "assets"
-version = "0.1.0"
-dependencies = [
- "asset_macro",
 ]
 
 [[package]]
@@ -3377,7 +3377,7 @@ version = "0.10.1"
 dependencies = [
  "ab_glyph",
  "anyhow",
- "assets",
+ "asset_data",
  "bitflags 2.9.4",
  "bytemuck",
  "chrono",

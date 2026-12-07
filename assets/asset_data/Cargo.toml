@@ -1,5 +1,5 @@
 [package]
-name = "assets"
+name = "asset_data"
 version = "0.1.0"
 edition = "2024"
 
