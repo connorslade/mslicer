@@ -1,7 +1,10 @@
 use std::path::PathBuf;
 
 use crate::{
-    core::project::model::{Model, ModelId},
+    core::{
+        config::printers::PrinterPreset,
+        project::model::{Model, ModelId},
+    },
     task::{FileDialog, ProjectLoad, ProjectSave, Task, TaskApp},
 };
 use common::{
@@ -23,9 +26,12 @@ pub mod supports;
 pub struct Project {
     pub path: Option<PathBuf>,
     pub notes: String,
+
     pub slice_config: SliceConfig,
+    pub printer: Option<PrinterPreset>,
     pub support_config: SupportConfig,
     pub post_processing: PostProcessing,
+
     pub models: Vec<Model>,
     pub collections: Vec<Collection>,
 }

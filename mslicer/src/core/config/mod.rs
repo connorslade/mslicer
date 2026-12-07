@@ -86,11 +86,7 @@ impl Default for Config {
             default_slice_config: Default::default(),
             keybinds: Default::default(),
 
-            printers: vec![Printer::new(
-                "Custom Printer",
-                [11_520, 5_120],
-                [218.88, 122.904, 260.0],
-            )],
+            printers: Vec::new(),
             #[cfg(windows)]
             portable: false,
         }

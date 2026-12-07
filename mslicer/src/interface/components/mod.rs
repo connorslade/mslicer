@@ -68,7 +68,7 @@ pub fn history_tracked_value(
         && let Some(old_value) = ui.data_mut(|data| data.get_temp::<Action>(data_id))
         && old_value != value()
     {
-        ui.data_mut(|data| data.remove::<ModelAction>(data_id));
+        ui.data_mut(|data| data.remove::<Action>(data_id));
         history.track(old_value);
     }
 }

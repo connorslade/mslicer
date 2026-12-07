@@ -3,7 +3,6 @@ use std::{sync::Arc, time::Instant};
 use common::color::SRgb;
 use egui::Vec2;
 use egui_phosphor::regular::{CURSOR_CLICK, LINE_SEGMENT, TRIANGLE};
-use egui_tracing::EventCollector;
 use nalgebra::{Matrix4, Vector2, Vector3};
 use slicer::geometry::mesh::Mesh;
 use wgpu::Device;
@@ -12,7 +11,7 @@ use crate::{
     core::{
         config::peripherals::Webhook,
         project::model::{Model, ModelId},
-        selected::{SelectedModel, SelectedPrinter, SelectedSupports},
+        selected::{SelectedModel, SelectedSupports},
     },
     interface::{keybinds::Keybind, tools::Tools},
     render::util::MeshBuffers,
@@ -22,7 +21,6 @@ use crate::{
 // todo: organize this...
 #[derive(Default)]
 pub struct UiState {
-    pub event_collector: EventCollector,
     pub close_requested: bool,
     pub queue_reset_ui: bool,
     pub line_support_debug: Vec<[Vector3<f32>; 2]>,
@@ -35,7 +33,6 @@ pub struct UiState {
     // selections
     pub select_start: Option<Vec2>,
     pub selected: SelectedModel,
-    pub selected_printer: SelectedPrinter,
     pub selected_supports: SelectedSupports,
     pub support_preview: Option<Mesh>,
     pub selected_remap_point: Option<u8>,

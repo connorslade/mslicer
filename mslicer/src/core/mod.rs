@@ -9,7 +9,7 @@ use tracing::{info, warn};
 
 use crate::{
     core::{
-        config::{Config, printers::selected_printer},
+        config::Config,
         history::History,
         project::Project,
         slice::SliceOperation,
@@ -56,6 +56,7 @@ pub struct App {
     pub state: UiState,
     pub popup: PopupManager,
     pub tasks: TaskManager,
+    pub event_collector: EventCollector,
 }
 
 impl App {
@@ -80,11 +81,8 @@ impl App {
             slice_operation: None,
             camera: Camera::default(),
             spacenav,
-            state: UiState {
-                event_collector,
-                selected_printer: selected_printer(&config, &slice_config),
-                ..Default::default()
-            },
+            state: Default::default(),
+            event_collector,
             history: History::default(),
             config,
             project: Project {

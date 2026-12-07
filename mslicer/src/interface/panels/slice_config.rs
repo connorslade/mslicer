@@ -1,4 +1,4 @@
-use std::{borrow::Cow, cmp::Ordering};
+use std::borrow::Cow;
 
 use asset_data::DEFAULT_PRINTERS;
 use const_format::concatcp;
@@ -10,7 +10,7 @@ use egui_phosphor::regular::{
 };
 use egui_plot::{Line, MarkerShape, Plot, Points};
 use itertools::Itertools;
-use nalgebra::Vector2;
+use nalgebra::{Vector2, Vector3};
 use num_integer::Roots;
 use slicer::post_process::{
     elephant_foot_fixer::ElephantFootFixer, variable_layer_height::VariableLayerHeight,
@@ -19,10 +19,11 @@ use slicer::post_process::{
 use crate::{
     core::{
         App,
-        config::{Config, printers::Printer},
+        config::{
+            Config,
+            printers::{Printer, PrinterPreset},
+        },
         history::SliceConfigAction,
-        selected::SelectedPrinter,
-        state::UiState,
     },
     interface::{
         components::{
@@ -34,7 +35,7 @@ use crate::{
 };
 use common::{
     slice::{ExposureConfig, ExposureRemap, SliceMode, Supersample},
-    units::{Micrometer, Milimeter, Minute},
+    units::{Micrometer, Milimeter, Milimeters, Minute},
 };
 
 const VALIDATED_TIP: &str = "This printer has been tested and verified to work with with mslicer.";
@@ -73,20 +74,17 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         }
         ui.end_row();
 
-        ui.label("Printer");
+        ui.label("Printer"); // todo: fix history tracking
+        let preset = (app.project.printer).and_then(|p| p.locate(&app.config.printers));
         ui.horizontal(|ui| {
             ui.style_mut().spacing.item_spacing.x = 4.0;
             ComboBox::from_id_salt("printer")
-                .selected_text(match app.state.selected_printer {
-                    SelectedPrinter::Project => Cow::Borrowed("Custom"),
-                    SelectedPrinter::Custom(i) => app.config.printers[i].name.clone(),
-                    SelectedPrinter::Preset(brand, model) => {
-                        let brand = DEFAULT_PRINTERS[brand];
-                        Cow::Owned(format!("{} {}", brand.0, brand.1[model].name))
-                    }
+                .selected_text(match preset.clone() {
+                    Some(preset) => preset.name,
+                    None => Cow::Borrowed("Custom"),
                 })
                 .show_ui(ui, |ui| {
-                    printer_presets(ui, &mut app.config, &mut app.state);
+                    printer_presets(ui, &mut app.config, &mut app.project.printer);
                 });
 
             if ui.button(PENCIL).clicked() {
@@ -96,20 +94,20 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         });
         ui.end_row();
 
+        // clean all this shit up...
         let platform = &mut slice_config.platform_size;
         let prev = *platform;
 
-        match app.state.selected_printer {
-            SelectedPrinter::Project => {
+        match preset {
+            Some(preset) => {
+                // todo: only when preset changed!
+                *platform = preset.volume;
+                slice_config.platform_resolution = preset.resolution;
+            }
+            None => {
                 ui.label("Platform Resolution");
                 let old_resolution = slice_config.platform_resolution;
                 let editing = dragger::vec2(ui, slice_config.platform_resolution.as_mut(), |x| x);
-                history_tracked_value(
-                    (editing, ui, &mut app.history),
-                    ("platform_resolution", || {
-                        SliceConfigAction::PlatformResolution(old_resolution).into()
-                    }),
-                );
                 ui.end_row();
 
                 ui.label("Platform Size (mm)");
@@ -121,40 +119,8 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                     ui.label("×");
                     (DragValue::new(platform.z.raw_mut()).ui(ui)).being_edited(&mut editing);
                 });
-                history_tracked_value(
-                    (editing, ui, &mut app.history),
-                    ("platform_size", || {
-                        SliceConfigAction::PlatformSize(prev).into()
-                    }),
-                );
-                ui.end_row();
-            }
-            SelectedPrinter::Custom(idx) => {
-                let printer = &app.config.printers[idx];
-                let (old_resolution, old_size) = (slice_config.platform_resolution, *platform);
-                slice_config.platform_resolution = printer.resolution;
-                *platform = printer.volume;
-                if slice_config.platform_resolution != old_resolution || *platform != old_size {
-                    app.history
-                        .track(SliceConfigAction::PlatformResolution(old_resolution).into());
-                    app.history
-                        .track(SliceConfigAction::PlatformSize(old_size).into());
-                }
-            }
-            SelectedPrinter::Preset(brand, model) => {
-                let printer = Printer::from(&DEFAULT_PRINTERS[brand].1[model]);
-                let (old_resolution, old_size) = (slice_config.platform_resolution, *platform);
-                slice_config.platform_resolution = printer.resolution;
-                *platform = printer.volume;
 
-                if slice_config.platform_resolution != old_resolution {
-                    app.history
-                        .track(SliceConfigAction::PlatformResolution(old_resolution).into());
-                }
-                if *platform != old_size {
-                    app.history
-                        .track(SliceConfigAction::PlatformSize(old_size).into());
-                }
+                ui.end_row();
             }
         }
 
@@ -353,43 +319,37 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
     );
 }
 
-fn printer_presets(ui: &mut Ui, config: &mut Config, state: &mut UiState) {
-    let this_selected = matches!(state.selected_printer, SelectedPrinter::Project);
-    if ui.selectable_label(this_selected, "Custom").clicked() {
-        state.selected_printer = SelectedPrinter::Project;
+fn printer_presets(ui: &mut Ui, config: &mut Config, printer: &mut Option<PrinterPreset>) {
+    if ui.selectable_label(printer.is_none(), "Custom").clicked() {
+        *printer = None;
     }
 
     ui.add_enabled_ui(!config.printers.is_empty(), |ui| {
         ui.menu_button("Your Presets", |ui| {
-            for (i, printer) in config.printers.iter().enumerate() {
-                let this_selected =
-                    matches!(state.selected_printer, SelectedPrinter::Custom(x) if x == i);
+            for preset in &config.printers {
                 if ui
-                    .selectable_label(this_selected, &*printer.name)
-                    .on_hover_ui(|ui| preset_hover(ui, printer))
+                    .selectable_label(*printer == Some(preset.guid), &*preset.name)
+                    .on_hover_ui(|ui| preset_hover(ui, preset))
                     .clicked()
                 {
-                    state.selected_printer = SelectedPrinter::Custom(i);
+                    *printer = Some(preset.guid);
                 }
             }
         });
     });
 
     ui.separator();
-    for (i, (brand, printers)) in DEFAULT_PRINTERS.iter().enumerate() {
+    for (brand, printers) in DEFAULT_PRINTERS {
         ui.menu_button(*brand, |ui| {
-            for (j, printer) in printers.iter().enumerate() {
-                let this_selected = matches!(state.selected_printer,
-                    SelectedPrinter::Preset(brand, model) if brand == i && model == j);
-
-                let icon = ["     ", concatcp!(CHECK_CIRCLE, " ")][printer.validated as usize];
-                let name = format!("{icon}{}", printer.name);
+            for preset in printers.iter().map(Printer::from) {
+                let icon = ["     ", concatcp!(CHECK_CIRCLE, " ")][preset.validated as usize];
+                let name = format!("{icon}{}", preset.name);
                 if ui
-                    .selectable_label(this_selected, name)
-                    .on_hover_ui(|ui| preset_hover(ui, &printer.into()))
+                    .selectable_label(*printer == Some(preset.guid), name)
+                    .on_hover_ui(|ui| preset_hover(ui, &preset))
                     .clicked()
                 {
-                    state.selected_printer = SelectedPrinter::Preset(i, j);
+                    *printer = Some(preset.guid);
                 }
             }
         });
@@ -574,14 +534,6 @@ fn edit_presets(app: &mut PopupApp, ui: &mut Ui) -> bool {
 
                 if let Some(delete) = delete {
                     app.config.printers.remove(delete);
-
-                    if let SelectedPrinter::Custom(i) = app.state.selected_printer {
-                        app.state.selected_printer = match i.cmp(&delete) {
-                            Ordering::Equal => SelectedPrinter::Project,
-                            Ordering::Greater => SelectedPrinter::Custom(i - 1),
-                            Ordering::Less => SelectedPrinter::Custom(i),
-                        };
-                    }
                 }
             });
     }
@@ -589,7 +541,15 @@ fn edit_presets(app: &mut PopupApp, ui: &mut Ui) -> bool {
     ui.add_space(8.0);
     ui.vertical_centered(|ui| {
         if ui.button(concatcp!(PLUS, " New")).clicked() {
-            app.config.printers.push(Default::default());
+            app.config.printers.push(Printer {
+                name: Cow::Owned("New Printer".into()),
+                guid: PrinterPreset::new_user(),
+                validated: false,
+
+                // why these values?
+                resolution: Vector2::new(10_000, 5_000),
+                volume: Vector3::repeat(100.0).map(Milimeters::new),
+            });
         }
     });
 

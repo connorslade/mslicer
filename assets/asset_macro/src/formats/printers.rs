@@ -31,6 +31,7 @@ pub struct PrinterPresets {
 
 #[derive(Debug, Deserialize)]
 pub struct PrinterPreset {
+    pub id: u32,
     pub name: String,
     pub resolution: [u32; 2],
     pub volume: [f32; 3],
@@ -41,6 +42,7 @@ pub struct PrinterPreset {
 impl ToTokens for PrinterPreset {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         let PrinterPreset {
+            id,
             name,
             resolution: [res_x, res_y],
             volume: [vol_x, vol_y, vol_z],
@@ -50,9 +52,11 @@ impl ToTokens for PrinterPreset {
         tokens.extend(quote! {
             PrinterPreset {
                 name: #name,
+                guid: #id,
+                validated: #validated,
+
                 resolution: [#res_x, #res_y],
                 volume: [#vol_x, #vol_y, #vol_z],
-                validated: #validated
             }
         });
     }

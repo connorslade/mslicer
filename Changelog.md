@@ -24,6 +24,7 @@
 - Sidebar
   - Show variable layer height range in sidebar
   - Move estimated print time to sidebar
+- Improved printer preset handling
 
 ## v0.10.1 &mdash; November 2nd, 2026
 

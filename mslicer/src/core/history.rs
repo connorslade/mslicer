@@ -275,6 +275,7 @@ impl SliceConfigAction {
 
         Some(match self {
             Self::Mode(mode) => Self::Mode(mem::replace(&mut slice_config.mode, mode)),
+            // todo: verify correct printer mode is set
             Self::PlatformResolution(resolution) => Self::PlatformResolution(mem::replace(
                 &mut slice_config.platform_resolution,
                 resolution,

@@ -249,9 +249,13 @@ impl Project {
         Ok(Self {
             path: None,
             notes,
+
+            // todo: auto update config from printer
             slice_config,
+            printer: todo!(),
             support_config: Default::default(),
             post_processing,
+
             models,
             collections,
         })
