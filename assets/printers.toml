@@ -1,0 +1,150 @@
+Elegoo = [
+    { name = "Jupiter Se",         resolution = [ 5448, 3064], volume = [277.848, 156.264, 300.0] },
+    { name = "Jupiter",            resolution = [ 5448, 3064], volume = [277.848, 156.264, 300.0] },
+    { name = "Mars 2 Pro",         resolution = [ 1620, 2560], volume = [ 82.620, 130.560, 160.0], validated = true },
+    { name = "Mars 2",             resolution = [ 1620, 2560], volume = [ 82.620, 130.560, 150.0] },
+    { name = "Mars 3 Pro",         resolution = [ 4098, 2560], volume = [143.430,  89.600, 175.0] },
+    { name = "Mars 3",             resolution = [ 4098, 2560], volume = [143.430,  89.600, 175.0] },
+    { name = "Mars 4 Dlp",         resolution = [ 2560, 1440], volume = [132.800,  74.700, 150.0] },
+    { name = "Mars 4 Max",         resolution = [ 5760, 3600], volume = [195.840, 122.400, 150.0] },
+    { name = "Mars 4 Ultra",       resolution = [ 8520, 4320], volume = [153.360,  77.760, 165.0] },
+    { name = "Mars 4",             resolution = [ 8520, 4320], volume = [153.360,  77.760, 175.0] },
+    { name = "Mars 5 Ultra",       resolution = [ 8520, 4320], volume = [153.360,  77.760, 165.0], validated = true },
+    { name = "Mars 5",             resolution = [ 4098, 2560], volume = [143.430,  89.600, 150.0] },
+    { name = "Mars C",             resolution = [ 1440, 2560], volume = [ 68.040, 120.960, 150.0] },
+    { name = "Mars Pro",           resolution = [ 1440, 2560], volume = [ 68.040, 120.960, 150.0] },
+    { name = "Mars",               resolution = [ 1440, 2560], volume = [ 68.040, 120.960, 150.0] },
+    { name = "Saturn 2",           resolution = [ 7680, 4320], volume = [218.880, 123.120, 250.0] },
+    { name = "Saturn 3 Ultra",     resolution = [11520, 5120], volume = [218.880, 122.880, 260.0], validated = true },
+    { name = "Saturn 3",           resolution = [11520, 5120], volume = [218.880, 122.880, 250.0] },
+    { name = "Saturn 4 Ultra 16K", resolution = [15120, 6230], volume = [211.680, 118.370, 220.0], validated = true },
+    { name = "Saturn 4 Ultra",     resolution = [11520, 5120], volume = [218.880, 122.880, 220.0] },
+    { name = "Saturn 4",           resolution = [11520, 5120], volume = [218.880, 122.880, 220.0] },
+    { name = "Saturn 8K",          resolution = [ 7680, 4320], volume = [218.880, 123.120, 210.0] },
+    { name = "Saturn S",           resolution = [ 4098, 2560], volume = [196.704, 122.880, 210.0] },
+    { name = "Saturn",             resolution = [ 3840, 2400], volume = [192.000, 120.000, 200.0] },
+]
+
+Phrozen = [
+    { name = "Sonic 4K",           resolution = [ 3840, 2160], volume = [134.40,  75.60, 200.0] },
+    { name = "Sonic Mega 8K S",    resolution = [ 7680, 4320], volume = [330.24, 185.76, 300.0] },
+    { name = "Sonic Mega 8K V2",   resolution = [ 7680, 4320], volume = [330.24, 185.76, 400.0] },
+    { name = "Sonic Mega 8K",      resolution = [ 7680, 4320], volume = [330.24, 185.76, 400.0] },
+    { name = "Sonic Mighty 12K",   resolution = [11520, 5120], volume = [218.88, 123.12, 235.0] },
+    { name = "Sonic Mighty 4K",    resolution = [ 3840, 2400], volume = [199.68, 124.80, 220.0] },
+    { name = "Sonic Mighty 8K",    resolution = [ 7680, 4320], volume = [218.88, 123.12, 235.0] },
+    { name = "Sonic Mighty Revo",  resolution = [13320, 5120], volume = [223.78, 126.98, 235.0] },
+    { name = "Sonic Mini 4K",      resolution = [ 3840, 2160], volume = [134.40,  75.60, 130.0] },
+    { name = "Sonic Mini 8K",      resolution = [ 7500, 3240], volume = [165.00,  71.28, 180.0] },
+]
+
+Concepts3D = [
+    { name = "Athena II",          resolution = [15120, 6230], volume = [211.68, 118.37, 235.0], validated = true },
+]
+
+ApexMaker = [
+    { name = "X1 mini",            resolution = [13320, 5120], volume = [223.776, 126.976, 200.0] },
+    { name = "X1",                 resolution = [ 7680, 4320], volume = [353.280, 198.720, 400.0] },
+]
+
+Creality = [
+    { name = "LD-002H",            resolution = [ 1620, 2560], volume = [ 82.620, 130.560, 160.0] },
+    { name = "LD-002R",            resolution = [ 1440, 2560], volume = [ 68.040, 120.960, 160.0] },
+    { name = "LD-006",             resolution = [ 3840, 2400], volume = [192.000, 120.000, 250.0] },
+    { name = "HALOT-MAGE",         resolution = [ 7680, 4320], volume = [228.096, 128.304, 230.0] },
+]
+
+Emake3D = [
+    { name = "Megalabs 1",         resolution = [ 3840, 2160], volume = [533.00, 299.8125, 550.0] },
+    { name = "Stellar 1",          resolution = [13320, 5120], volume = [223.78, 126.9800, 200.0] },
+]
+
+EPAX = [
+    { name = "DX1 PRO",            resolution = [ 4098, 2560], volume = [143.43,  89.600, 120.0] },
+    { name = "DX10 PRO 5K",        resolution = [ 4920, 2880], volume = [221.40, 129.600, 120.0] },
+    { name = "DX10 PRO 8K/8KW",    resolution = [ 7680, 4320], volume = [218.88, 123.120, 120.0] },
+    { name = "E10 14K",            resolution = [ 7680, 4320], volume = [218.88, 123.120, 250.0] },
+    { name = "E10 14KW",           resolution = [13320, 5120], volume = [223.78, 126.980, 240.0] },
+    { name = "E10 4K",             resolution = [ 3840, 2400], volume = [192.00, 120.000, 250.0] },
+    { name = "E10 5K",             resolution = [ 4920, 2880], volume = [221.40, 129.600, 250.0] },
+    { name = "E10 8K",             resolution = [ 7680, 4320], volume = [218.88, 123.120, 250.0] },
+    { name = "E6",                 resolution = [ 1620, 2560], volume = [ 81.00, 128.000, 155.0] },
+    { name = "X1-4K",              resolution = [ 2160, 3840], volume = [ 68.04, 120.960, 155.0] },
+    { name = "X1-4KS",             resolution = [ 4098, 2560], volume = [143.43,  89.600, 155.0] },
+    { name = "X1",                 resolution = [ 1440, 2560], volume = [ 68.04, 120.960, 155.0] },
+    { name = "X10 14KW",           resolution = [13320, 5120], volume = [223.78, 126.980, 250.0] },
+    { name = "X10 2K Color",       resolution = [ 1600, 2560], volume = [135.36, 216.576, 250.0] },
+    { name = "X10 4K",             resolution = [ 3840, 2400], volume = [192.00, 120.000, 250.0] },
+    { name = "X10 5K",             resolution = [ 4920, 2880], volume = [221.40, 129.600, 250.0] },
+    { name = "X10 8K/8kW",         resolution = [ 7680, 4320], volume = [218.88, 123.120, 250.0] },
+    { name = "X133 4K",            resolution = [ 3840, 2160], volume = [293.76, 165.240, 400.0] },
+    { name = "X133 6K",            resolution = [ 5760, 3240], volume = [288.00, 162.000, 400.0] },
+    { name = "X133 7K",            resolution = [ 6480, 3600], volume = [298.08, 165.600, 400.0] },
+    { name = "X156 4K Color",      resolution = [ 3840, 2160], volume = [345.60, 194.400, 400.0] },
+    { name = "X160 8K",            resolution = [ 7680, 4320], volume = [353.28, 198.720, 400.0] },
+    { name = "X1K",                resolution = [ 1620, 2560], volume = [ 82.62, 130.560, 155.0] },
+]
+
+HIFUN = [
+    { name = "HF-L1-9K",           resolution = [ 8520, 4320], volume = [153.36,  77.76, 150.0] },
+    { name = "HF-L3-14K PRO",      resolution = [13320, 5120], volume = [223.78, 126.98, 240.0] },
+    { name = "HF-L3-14K",          resolution = [13320, 5120], volume = [223.78, 126.98, 250.0] },
+    { name = "HF-L5-7K",           resolution = [ 6480, 3600], volume = [298.08, 165.60, 350.0] },
+    { name = "HF-L6-8K",           resolution = [ 7680, 4320], volume = [353.28, 198.72, 400.0] },
+]
+
+HITRY = [
+    { name = "Rocket 1 Pro",       resolution = [3840, 2400], volume = [145.000,  90.625, 150.0] },
+    { name = "Rocket 1",           resolution = [1620, 2560], volume = [ 86.505, 136.700, 150.0] },
+]
+
+LYNcase = [
+    { name = "LYN cast LY-01",     resolution = [2560, 1440], volume = [134.4, 75.6, 165.0] },
+]
+
+Magforms = [
+    { name = "P13",                resolution = [5448, 3064], volume = [277.848, 156.264, 395.0] },
+]
+
+NOVA3D = [
+    { name = "Whale2 Pro",         resolution = [ 7680, 4320], volume = [228.096, 128.304, 250.0] },
+    { name = "Whale3 Pro",         resolution = [ 7680, 4320], volume = [228.096, 128.304, 260.0] },
+    { name = "Whale3 SE",          resolution = [ 7680, 4320], volume = [228.096, 128.304, 260.0] },
+    { name = "Whale3 Ultra-14k",   resolution = [13320, 5120], volume = [223.780, 126.980, 260.0] },
+    { name = "Whale4 16K",         resolution = [15120, 6230], volume = [211.680, 118.370, 220.0] },
+    { name = "Whale4",             resolution = [15120, 6230], volume = [211.680, 118.370, 220.0] },
+    { name = "Whale3 Super-14k",   resolution = [13320, 5120], volume = [223.780, 126.980, 260.0] },
+]
+
+"Newbie Box" = [
+    { name = "Kylin Two",          resolution = [ 7680, 4320], volume = [228.096, 128.304, 350.0] },
+    { name = "Phoenix One",        resolution = [13320, 5120], volume = [223.780, 126.980, 260.0] },
+]
+
+Peopoly = [
+    { name = "Phenom L",           resolution = [3840, 2160], volume = [345.600, 194.400, 400.0] },
+    { name = "Phenom Noir",        resolution = [3840, 2160], volume = [293.760, 165.240, 400.0] },
+    { name = "Phenom Prime",       resolution = [5448, 3064], volume = [277.848, 156.264, 400.0] },
+    { name = "Phenom XXL",         resolution = [3840, 2160], volume = [527.040, 296.460, 550.0] },
+    { name = "Phenom",             resolution = [3840, 2160], volume = [276.480, 155.520, 400.0] },
+]
+
+QIDI = [
+    { name = "6.08 mono",          resolution = [1620, 2560], volume = [ 82.62, 130.560, 150.0] },
+    { name = "S-box",              resolution = [1600, 2560], volume = [135.36, 216.576, 200.0] },
+    { name = "Shadow5.5s",         resolution = [1440, 2560], volume = [ 68.04, 120.960, 150.0] },
+    { name = "Shadow6.0 Pro",      resolution = [1440, 2560], volume = [ 74.52, 132.480, 150.0] },
+    { name = "i-box mono",         resolution = [3840, 2400], volume = [192.00, 120.000, 200.0] },
+]
+
+UniFormation = [
+    { name = "GK3 Pro",            resolution = [15120, 6230], volume = [211.68, 118.37, 240.0] },
+    { name = "GK3 Ultra",          resolution = [15120, 6230], volume = [302.40, 161.98, 300.0] },
+    { name = "GK3",                resolution = [15120, 6230], volume = [211.68, 118.37, 240.0] },
+    { name = "GKtwo",              resolution = [ 7680, 4320], volume = [228.10, 128.30, 245.0] },
+]
+
+WanHao = [
+    { name = "CGR MINI MONO",      resolution = [1620, 2560], volume = [82.62, 130.56, 200.0] },
+    { name = "CGR MONO",           resolution = [3840, 2400], volume = [192.0, 120.0,  180.0] },
+]

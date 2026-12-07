@@ -2,6 +2,8 @@
 resolver = "2"
 default-members = ["mslicer"]
 members = [
+    "assets/asset_formats",
+    "assets/asset_types",
     "common",
     "dist/msla_format",
     "experimental",
@@ -16,6 +18,8 @@ members = [
 ]
 
 [workspace.dependencies]
+asset_formats = { path = "assets/asset_formats" }
+asset_types = { path = "assets/asset_types" }
 common = { path = "common" }
 ctb_format = { path = "format/ctb_format" }
 experimental = { path = "experimental" }
@@ -64,6 +68,8 @@ open = "5.3.2"
 ordered-float = "5.0.0"
 parking_lot = "0.12.4"
 poll-promise = { version = "0.3.0", features = ["smol", "smol_tick_poll"] }
+proc-macro2 = "1.0.107"
+quote = "1.0.47"
 rand = "0.10.0"
 rayon = "1.11.0"
 rfd = { version = "0.16.0", features = ["common-controls-v6"] }
@@ -73,6 +79,7 @@ serde_repr = "0.1.20"
 sha2 = "0.10.9"
 soon = { git = "https://github.com/connorslade/misc" }
 svg = "0.18.0"
+syn = "3.0.10"
 toml = "0.9.5"
 tracing = "0.1.41"
 tracing-subscriber = "0.3.20"

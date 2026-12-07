@@ -135,7 +135,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                 let printer = &app.config.printers[idx];
                 let (old_resolution, old_size) = (slice_config.platform_resolution, *platform);
                 slice_config.platform_resolution = printer.resolution;
-                *platform = printer.size;
+                *platform = printer.volume;
                 if slice_config.platform_resolution != old_resolution || *platform != old_size {
                     app.history
                         .track(SliceConfigAction::PlatformResolution(old_resolution).into());
@@ -144,10 +144,10 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                 }
             }
             SelectedPrinter::Preset(brand, model) => {
-                let printer = &DEFAULT_PRINTERS[brand].1[model];
+                let printer = Printer::from(&DEFAULT_PRINTERS[brand].1[model]);
                 let (old_resolution, old_size) = (slice_config.platform_resolution, *platform);
                 slice_config.platform_resolution = printer.resolution;
-                *platform = printer.size;
+                *platform = printer.volume;
 
                 if slice_config.platform_resolution != old_resolution {
                     app.history
@@ -385,10 +385,10 @@ fn printer_presets(ui: &mut Ui, config: &mut Config, state: &mut UiState) {
                     SelectedPrinter::Preset(brand, model) if brand == i && model == j);
 
                 let icon = ["     ", concatcp!(CHECK_CIRCLE, " ")][printer.validated as usize];
-                let name = format!("{icon}{}", &*printer.name);
+                let name = format!("{icon}{}", printer.name);
                 if ui
                     .selectable_label(this_selected, name)
-                    .on_hover_ui(|ui| preset_hover(ui, printer))
+                    .on_hover_ui(|ui| preset_hover(ui, &printer.into()))
                     .clicked()
                 {
                     state.selected_printer = SelectedPrinter::Preset(i, j);
@@ -400,7 +400,7 @@ fn printer_presets(ui: &mut Ui, config: &mut Config, state: &mut UiState) {
 
 fn preset_hover(ui: &mut Ui, preset: &Printer) {
     let res = preset.resolution;
-    let size = preset.size.map(|x| x.get::<Milimeter>());
+    let size = preset.volume.map(|x| x.get::<Milimeter>());
 
     grid("preset_hover").show(ui, |ui| {
         ui.label("Build Volume (mm)");
@@ -412,7 +412,7 @@ fn preset_hover(ui: &mut Ui, preset: &Printer) {
         ui.end_row();
 
         ui.label("Pixel Size (μm)");
-        let px = (preset.size.xy())
+        let px = (preset.volume.xy())
             .map(|x| x.get::<Micrometer>())
             .component_div(&res.cast::<f32>());
         ui.label(format!("{}×{}", px.x, px.y));
@@ -564,11 +564,11 @@ fn edit_presets(app: &mut PopupApp, ui: &mut Ui) -> bool {
 
                         row.col(|ui| {
                             ui.horizontal(|ui| {
-                                ui.add(DragValue::new(preset.size.x.raw_mut()).fixed_decimals(2));
+                                ui.add(DragValue::new(preset.volume.x.raw_mut()).fixed_decimals(2));
                                 ui.label("×");
-                                ui.add(DragValue::new(preset.size.y.raw_mut()).fixed_decimals(2));
+                                ui.add(DragValue::new(preset.volume.y.raw_mut()).fixed_decimals(2));
                                 ui.label("×");
-                                ui.add(DragValue::new(preset.size.z.raw_mut()).fixed_decimals(2));
+                                ui.add(DragValue::new(preset.volume.z.raw_mut()).fixed_decimals(2));
                             });
                         });
                     });

@@ -4,6 +4,8 @@ version = "0.10.1"
 edition = "2024"
 
 [dependencies]
+asset_formats.workspace = true
+asset_types.workspace = true
 common.workspace = true
 experimental = { workspace = true, optional = true }
 mesh_format.workspace = true

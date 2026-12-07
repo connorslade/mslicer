@@ -1,0 +1,16 @@
+[package]
+name = "asset_formats"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+asset_types.workspace = true
+toml.workspace = true
+anyhow.workspace = true
+
+proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true
