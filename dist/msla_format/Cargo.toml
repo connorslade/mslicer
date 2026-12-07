@@ -9,7 +9,7 @@ documentation = "https://docs.rs/msla_format"
 include = ["src/*", "Cargo.toml"]
 keywords = ["msla", "goo", "chitu", "ctb", "nanodlp"]
 license = "GPL-3.0-only"
-readme = "README.md"
+readme = "Readme.md"
 repository = "https://github.com/connorslade/mslicer"
 
 [dependencies]

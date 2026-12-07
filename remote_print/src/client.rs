@@ -24,6 +24,7 @@ pub struct PrintCommon {
 }
 
 #[derive(Serialize)]
+#[serde(tag = "type")]
 pub enum PrintState {
     None,
     Printing {
@@ -48,6 +49,7 @@ pub enum PrintState {
 }
 
 #[derive(Clone, Serialize)]
+#[serde(tag = "type")]
 pub enum TransferState {
     None,
     Transferring {
