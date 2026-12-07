@@ -370,7 +370,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "asset_formats"
+name = "asset_macro"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -3376,7 +3376,7 @@ version = "0.10.1"
 dependencies = [
  "ab_glyph",
  "anyhow",
- "asset_formats",
+ "asset_macro",
  "asset_types",
  "bitflags 2.9.4",
  "bytemuck",

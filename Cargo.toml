@@ -2,7 +2,7 @@
 resolver = "2"
 default-members = ["mslicer"]
 members = [
-    "assets/asset_formats",
+    "assets/asset_macro",
     "assets/asset_types",
     "common",
     "dist/msla_format",
@@ -18,7 +18,7 @@ members = [
 ]
 
 [workspace.dependencies]
-asset_formats = { path = "assets/asset_formats" }
+asset_macro = { path = "assets/asset_macro" }
 asset_types = { path = "assets/asset_types" }
 common = { path = "common" }
 ctb_format = { path = "format/ctb_format" }

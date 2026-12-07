@@ -78,5 +78,5 @@ impl From<&PrinterPreset> for Printer {
 /// Many of these constants were taken from ChituBox v2.3.0 with
 /// `scripts/scrape-chitu-profiles.ysh`. Validated printers are known to work
 /// with mslicer.
-#[asset_formats::source("../assets/printers.toml")]
+#[asset_macro::source("../assets/printers.toml")]
 pub const DEFAULT_PRINTERS: PrinterPresets;
