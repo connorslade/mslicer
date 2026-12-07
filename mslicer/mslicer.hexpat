@@ -1,4 +1,4 @@
-// For format version 15!
+// For format version 16!
 // i have no use for this not sure why i spent so long making it...
 
 #pragma endian big
@@ -145,6 +145,13 @@ struct Collection {
 
 struct Project {
     u16 version;
+
+    u32 desc_len;
+    char desc[desc_len];
+
+    u32 note_len;
+    char note[note_len];
+
     SliceConfig slice_config;
     PostProcessing post_processing;
 
