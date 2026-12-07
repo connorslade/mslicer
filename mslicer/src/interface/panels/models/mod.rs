@@ -10,7 +10,7 @@ use egui_phosphor::regular::{COPY, FOLDER_DASHED, LINE_SEGMENT, TRASH};
 use crate::{
     core::{
         App,
-        history::{Action, ModelAction},
+        history::{Change, ModelChange},
         project::Collection,
     },
     interface::{
@@ -62,11 +62,11 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
         match action {
             UiAction::Remove(i) => {
                 let model = Box::new(app.project.models.remove(i));
-                app.history.track(Action::ModelRemoved { index: i, model });
+                app.history.track(Change::ModelRemoved { index: i, model });
             }
             UiAction::Duplicate(i) => {
                 let model = app.project.models[i].clone();
-                app.history.track(Action::ModelAdded { id: model.id });
+                app.history.track(Change::ModelAdded { id: model.id });
                 app.project.models.push(model);
             }
             UiAction::None => {}
@@ -125,7 +125,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
                         .unwrap_or(app.project.models.len());
 
                     app.history
-                        .track_model(model.id, ModelAction::Move(dragged.index, old_collection));
+                        .track_model(model.id, ModelChange::Move(dragged.index, old_collection));
                     app.project.models.insert(insert_pos, model);
                     app.project.models[insert_pos].collection = Some(coll_id);
                 }
@@ -161,7 +161,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
                     let model = app.project.models.remove(dragged.index);
 
                     app.history
-                        .track_model(model.id, ModelAction::Move(dragged.index, old_collection));
+                        .track_model(model.id, ModelChange::Move(dragged.index, old_collection));
                     app.project.models.insert(to, model);
                     app.project.models[to].collection = target_collection;
                 }
@@ -193,7 +193,7 @@ fn selection_properties(app: &mut App, ui: &mut Ui) {
             for id in selected {
                 if let Some(index) = app.project.models.iter().position(|x| x.id == id) {
                     let model = Box::new(app.project.models.remove(index));
-                    app.history.track(Action::ModelRemoved { index, model });
+                    app.history.track(Change::ModelRemoved { index, model });
                 }
             }
             app.state.selected.clear();
@@ -210,13 +210,13 @@ fn selection_properties(app: &mut App, ui: &mut Ui) {
             for model_id in selected {
                 if let Some(model) = app.project.models.iter_mut().find(|x| x.id == model_id) {
                     app.history
-                        .track_model(model_id, ModelAction::Collection(model.collection));
+                        .track_model(model_id, ModelChange::Collection(model.collection));
                     model.collection = Some(collection.id);
                 }
             }
 
             app.history
-                .track(Action::CollectionAdded { id: collection.id });
+                .track(Change::CollectionAdded { id: collection.id });
             app.project.collections.push(collection);
         }
 
@@ -228,7 +228,7 @@ fn selection_properties(app: &mut App, ui: &mut Ui) {
             for id in app.state.selected.selected_models() {
                 if let Some(model) = app.project.models.iter().find(|x| x.id == id) {
                     let new = model.clone();
-                    app.history.track(Action::ModelAdded { id: new.id });
+                    app.history.track(Change::ModelAdded { id: new.id });
                     app.project.models.push(new);
                 }
             }

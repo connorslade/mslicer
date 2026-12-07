@@ -8,7 +8,7 @@ use egui_phosphor::regular::{CURSOR_TEXT, EYE, EYE_SLASH, FOLDER, FOLDER_OPEN, S
 use crate::{
     core::{
         App,
-        history::{Action, ModelAction},
+        history::{Change, ModelChange},
         project::{CollectionId, RenameState},
     },
     interface::{
@@ -147,7 +147,7 @@ pub fn collection_properties(app: &mut App, ui: &mut Ui, id: CollectionId) {
             for model in app.project.models.iter_mut() {
                 if model.collection == Some(id) {
                     app.history
-                        .track_model(model.id, ModelAction::Collection(Some(id)));
+                        .track_model(model.id, ModelChange::Collection(Some(id)));
                     model.collection = None;
                 }
             }
@@ -155,7 +155,7 @@ pub fn collection_properties(app: &mut App, ui: &mut Ui, id: CollectionId) {
             if let Some(index) = app.project.collections.iter().position(|x| x.id == id) {
                 let collection = app.project.collections.remove(index);
                 app.history
-                    .track(Action::CollectionRemoved { index, collection });
+                    .track(Change::CollectionRemoved { index, collection });
             }
         }
 

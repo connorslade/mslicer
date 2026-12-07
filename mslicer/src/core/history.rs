@@ -33,13 +33,13 @@ const MAX_HISTORY: usize = 0x80; // random number i picked
 
 #[derive(Default)]
 pub struct History {
-    pub history: VecDeque<Action>,
-    pub future: VecDeque<Action>,
+    pub history: VecDeque<Change>,
+    pub future: VecDeque<Change>,
 
     pub max_mesh_size: u32, // in MiB
 }
 
-pub struct ActionDescription {
+pub struct ChangeDescription {
     pub name: Cow<'static, str>,
     pub extra: Option<Cow<'static, str>>,
 }
@@ -47,13 +47,12 @@ pub struct ActionDescription {
 app_ref_type!(History, history);
 
 #[derive(Clone, PartialEq)]
-pub enum Action {
+pub enum Change {
     Model {
         id: ModelId,
-        action: ModelAction,
+        action: ModelChange,
     },
-    SliceConfig(SliceConfigAction),
-
+    SliceConfig(SliceConfigChange),
     ModelAdded {
         id: ModelId,
     },
@@ -71,7 +70,7 @@ pub enum Action {
 }
 
 #[derive(Clone, PartialEq)]
-pub enum SliceConfigAction {
+pub enum SliceConfigChange {
     Mode(SliceMode),
     PlatformResolution(Vector2<u32>),
     PlatformSize(Vector3<Milimeters>),
@@ -87,7 +86,7 @@ pub enum SliceConfigAction {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum ModelAction {
+pub enum ModelChange {
     Name(String),
     Color(LinearRgb<f32>),
     Hidden(bool),
@@ -129,8 +128,8 @@ impl History {
         self.max_mesh_size = mib;
     }
 
-    pub fn track(&mut self, action: Action) {
-        if let Action::ModelRemoved { model, .. } = &action
+    pub fn track(&mut self, action: Change) {
+        if let Change::ModelRemoved { model, .. } = &action
             && (model.mesh.memory_size() / B_PER_MIB) as u32 > self.max_mesh_size
         {
             return;
@@ -141,21 +140,21 @@ impl History {
         self.future.clear();
     }
 
-    pub fn track_model(&mut self, id: ModelId, action: ModelAction) {
-        self.track(Action::Model { id, action });
+    pub fn track_model(&mut self, id: ModelId, action: ModelChange) {
+        self.track(Change::Model { id, action });
     }
 
     pub fn memory_size(&self, loaded_models: &HashMap<MeshId, usize>) -> usize {
         let mut models = 0;
         for action in self.history.iter().chain(self.future.iter()) {
-            if let Action::ModelRemoved { model, .. } = action
+            if let Change::ModelRemoved { model, .. } = action
                 && !loaded_models.contains_key(&model.mesh.mesh_id())
             {
                 models += model.mesh_memory_size();
             }
         }
 
-        (self.future.capacity() + self.history.capacity()) * mem::size_of::<Action>() + models
+        (self.future.capacity() + self.history.capacity()) * mem::size_of::<Change>() + models
     }
 }
 
@@ -187,7 +186,7 @@ impl<'a> HistoryRef<'a> {
     }
 }
 
-impl ActionDescription {
+impl ChangeDescription {
     pub fn new(name: &'static str) -> Self {
         Self {
             name: Cow::Borrowed(name),
@@ -203,23 +202,23 @@ impl ActionDescription {
     }
 }
 
-impl Action {
-    pub fn description(&self) -> ActionDescription {
+impl Change {
+    pub fn description(&self) -> ChangeDescription {
         match self {
             Self::Model { action, .. } => action.description(),
             Self::SliceConfig(action) => action.description(),
-            Self::ModelAdded { .. } => ActionDescription::new("Loaded Model"),
+            Self::ModelAdded { .. } => ChangeDescription::new("Loaded Model"),
             Self::ModelRemoved { model, .. } => {
-                ActionDescription::new("Removed Model").with_extra(model.name.clone())
+                ChangeDescription::new("Removed Model").with_extra(model.name.clone())
             }
-            Self::CollectionAdded { .. } => ActionDescription::new("Created Collection"),
+            Self::CollectionAdded { .. } => ChangeDescription::new("Created Collection"),
             Self::CollectionRemoved { collection, .. } => {
-                ActionDescription::new("Removed Collection").with_extra(collection.name.clone())
+                ChangeDescription::new("Removed Collection").with_extra(collection.name.clone())
             }
         }
     }
 
-    pub fn undo(self, app: &mut App) -> Option<Action> {
+    pub fn undo(self, app: &mut App) -> Option<Change> {
         match self {
             Self::Model { id, action } => action
                 .undo(app, id)
@@ -246,30 +245,30 @@ impl Action {
                 app.project.collections.insert(index, collection);
                 Some(Self::CollectionAdded { id })
             }
-            Self::SliceConfig(action) => action.undo(app).map(Action::SliceConfig),
+            Self::SliceConfig(action) => action.undo(app).map(Change::SliceConfig),
         }
     }
 }
 
-impl SliceConfigAction {
-    pub fn description(&self) -> ActionDescription {
+impl SliceConfigChange {
+    pub fn description(&self) -> ChangeDescription {
         match self {
-            Self::Mode(_) => ActionDescription::new("Changed Slice Mode"),
-            Self::PlatformResolution(_) => ActionDescription::new("Changed Platform Resolution"),
-            Self::PlatformSize(_) => ActionDescription::new("Changed Platform Size"),
-            Self::SliceHeight(_) => ActionDescription::new("Changed Slice Height"),
-            Self::Supersample(_) => ActionDescription::new("Changed Anti Aliasing"),
-            Self::FirstLayers(_) => ActionDescription::new("Changed First Layers"),
-            Self::TransitionLayers(_) => ActionDescription::new("Changed Transition Layers"),
-            Self::NormalExposure(_) => ActionDescription::new("Changed Normal Layer Exposure"),
-            Self::FirstExposure(_) => ActionDescription::new("Changed First Layer Exposure"),
-            Self::ExposureRemap(_) => ActionDescription::new("Changed Exposure Remapping"),
-            Self::VariableLayerHeight(_) => ActionDescription::new("Changed Variable Layer Height"),
-            Self::ElephantFootFixer(_) => ActionDescription::new("Changed Elephant Foot Fixer"),
+            Self::Mode(_) => ChangeDescription::new("Changed Slice Mode"),
+            Self::PlatformResolution(_) => ChangeDescription::new("Changed Platform Resolution"),
+            Self::PlatformSize(_) => ChangeDescription::new("Changed Platform Size"),
+            Self::SliceHeight(_) => ChangeDescription::new("Changed Slice Height"),
+            Self::Supersample(_) => ChangeDescription::new("Changed Anti Aliasing"),
+            Self::FirstLayers(_) => ChangeDescription::new("Changed First Layers"),
+            Self::TransitionLayers(_) => ChangeDescription::new("Changed Transition Layers"),
+            Self::NormalExposure(_) => ChangeDescription::new("Changed Normal Layer Exposure"),
+            Self::FirstExposure(_) => ChangeDescription::new("Changed First Layer Exposure"),
+            Self::ExposureRemap(_) => ChangeDescription::new("Changed Exposure Remapping"),
+            Self::VariableLayerHeight(_) => ChangeDescription::new("Changed Variable Layer Height"),
+            Self::ElephantFootFixer(_) => ChangeDescription::new("Changed Elephant Foot Fixer"),
         }
     }
 
-    pub fn undo(self, app: &mut App) -> Option<SliceConfigAction> {
+    pub fn undo(self, app: &mut App) -> Option<SliceConfigChange> {
         let slice_config = &mut app.project.slice_config;
         let post_processing = &mut app.project.post_processing;
 
@@ -317,26 +316,26 @@ impl SliceConfigAction {
     }
 }
 
-impl ModelAction {
-    pub fn description(&self) -> ActionDescription {
+impl ModelChange {
+    pub fn description(&self) -> ChangeDescription {
         match self {
-            Self::Name(name) => ActionDescription::new("Renamed Model").with_extra(name.clone()),
-            Self::Color(_) => ActionDescription::new("Changed Model Color"),
+            Self::Name(name) => ChangeDescription::new("Renamed Model").with_extra(name.clone()),
+            Self::Color(_) => ChangeDescription::new("Changed Model Color"),
             Self::Hidden(hide) => {
-                ActionDescription::new(if *hide { "Showed Model" } else { "Hid Model" })
+                ChangeDescription::new(if *hide { "Showed Model" } else { "Hid Model" })
             }
-            Self::Position(_) => ActionDescription::new("Moved Model"),
-            Self::Scale(_) => ActionDescription::new("Scaled Model"),
-            Self::Rotation(_) => ActionDescription::new("Rotated Model"),
-            Self::RelativeExposure(_) => ActionDescription::new("Changed Model Exposure"),
-            Self::Collection(_) => ActionDescription::new("Changed Model Collection"),
-            Self::Move(..) => ActionDescription::new("Moved Model"),
+            Self::Position(_) => ChangeDescription::new("Moved Model"),
+            Self::Scale(_) => ChangeDescription::new("Scaled Model"),
+            Self::Rotation(_) => ChangeDescription::new("Rotated Model"),
+            Self::RelativeExposure(_) => ChangeDescription::new("Changed Model Exposure"),
+            Self::Collection(_) => ChangeDescription::new("Changed Model Collection"),
+            Self::Move(..) => ChangeDescription::new("Moved Model"),
         }
     }
 
     /// Undoes the model action on the specified model, returning an action to
     /// revert the undo (redo) if the model was found.
-    pub fn undo(self, app: &mut App, model_id: ModelId) -> Option<ModelAction> {
+    pub fn undo(self, app: &mut App, model_id: ModelId) -> Option<ModelChange> {
         let model = app.project.models.iter_mut().find(|x| x.id == model_id)?;
         let platform_size = &app.project.slice_config.platform_size;
 
@@ -377,8 +376,8 @@ impl ModelAction {
     }
 }
 
-impl From<SliceConfigAction> for Action {
-    fn from(value: SliceConfigAction) -> Self {
+impl From<SliceConfigChange> for Change {
+    fn from(value: SliceConfigChange) -> Self {
         Self::SliceConfig(value)
     }
 }

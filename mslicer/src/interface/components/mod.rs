@@ -7,7 +7,7 @@ use egui::{
 use egui_phosphor::regular::LINK;
 
 use crate::core::{
-    history::{Action, History, ModelAction},
+    history::{Change, History, ModelChange},
     project::model::ModelId,
 };
 
@@ -56,7 +56,7 @@ impl BeingEditedExt for Response {
 // todo: don't think the data stored through egui is ever being freed...
 pub fn history_tracked_value(
     (edited, ui, history): (bool, &mut Ui, &mut History),
-    (salt, value): (impl Hash, impl Fn() -> Action),
+    (salt, value): (impl Hash, impl Fn() -> Change),
 ) {
     let id = ui.next_auto_id().with(salt);
     let old = ui.data_mut(|data| mem::replace(data.get_temp_mut_or(id, edited), edited));
@@ -65,21 +65,21 @@ pub fn history_tracked_value(
     (edited && !old).then(|| ui.data_mut(|data| data.insert_temp(data_id, value())));
 
     if (old && !edited)
-        && let Some(old_value) = ui.data_mut(|data| data.get_temp::<Action>(data_id))
+        && let Some(old_value) = ui.data_mut(|data| data.get_temp::<Change>(data_id))
         && old_value != value()
     {
-        ui.data_mut(|data| data.remove::<Action>(data_id));
+        ui.data_mut(|data| data.remove::<Change>(data_id));
         history.track(old_value);
     }
 }
 
 pub fn history_tracked_model(
     (edited, ui, history): (bool, &mut Ui, &mut History),
-    (model, value): (ModelId, impl Fn() -> ModelAction),
+    (model, value): (ModelId, impl Fn() -> ModelChange),
 ) {
     history_tracked_value(
         (edited, ui, history),
-        (model, || Action::Model {
+        (model, || Change::Model {
             id: model,
             action: value(),
         }),

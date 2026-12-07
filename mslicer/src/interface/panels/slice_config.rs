@@ -23,7 +23,7 @@ use crate::{
             Config,
             printers::{PresetGuid, PrinterPreset, PrinterRef, ResolvedPrinterRef},
         },
-        history::SliceConfigAction,
+        history::SliceConfigChange,
     },
     interface::{
         components::{
@@ -79,7 +79,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                 }
             });
         if slice_config.mode != old_mode {
-            app.history.track(SliceConfigAction::Mode(old_mode).into());
+            app.history.track(SliceConfigChange::Mode(old_mode).into());
         }
         ui.end_row();
 
@@ -159,7 +159,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
             history_tracked_value(
                 (editing, ui, &mut app.history),
                 ("slice_height", || {
-                    SliceConfigAction::SliceHeight(old_slice_height).into()
+                    SliceConfigChange::SliceHeight(old_slice_height).into()
                 }),
             );
             ui.take_available_width();
@@ -207,7 +207,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
             history_tracked_value(
                 (edit, ui, &mut app.history),
                 ("supersample", || {
-                    SliceConfigAction::Supersample(old_supersample).into()
+                    SliceConfigChange::Supersample(old_supersample).into()
                 }),
             );
 
@@ -227,7 +227,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         history_tracked_value(
             (changed, ui, &mut app.history),
             ("first_layers", || {
-                SliceConfigAction::FirstLayers(old_first_layers).into()
+                SliceConfigChange::FirstLayers(old_first_layers).into()
             }),
         );
         ui.end_row();
@@ -245,7 +245,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         history_tracked_value(
             (changed, ui, &mut app.history),
             ("transition_layers", || {
-                SliceConfigAction::TransitionLayers(old_transition_layers).into()
+                SliceConfigChange::TransitionLayers(old_transition_layers).into()
             }),
         );
         ui.end_row();
@@ -257,7 +257,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         history_tracked_value(
             (editing, ui, &mut app.history),
             ("normal_exposure", || {
-                SliceConfigAction::NormalExposure(slice_config.exposure_config.clone()).into()
+                SliceConfigChange::NormalExposure(slice_config.exposure_config.clone()).into()
             }),
         );
     });
@@ -267,7 +267,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         history_tracked_value(
             (editing, ui, &mut app.history),
             ("first_exposure", || {
-                SliceConfigAction::FirstExposure(slice_config.first_exposure_config.clone()).into()
+                SliceConfigChange::FirstExposure(slice_config.first_exposure_config.clone()).into()
             }),
         );
     });
@@ -285,7 +285,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         history_tracked_value(
             (editing, ui, &mut app.history),
             ("exposure_remap", || {
-                SliceConfigAction::ExposureRemap(slice_config.exposure_remap.clone()).into()
+                SliceConfigChange::ExposureRemap(slice_config.exposure_remap.clone()).into()
             }),
         );
         ui.add_space(8.0);
@@ -304,12 +304,12 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
     );
     if post_processing.variable_layer_height.enabled != old_variable_layer_height.enabled {
         app.history
-            .track(SliceConfigAction::VariableLayerHeight(old_variable_layer_height).into());
+            .track(SliceConfigChange::VariableLayerHeight(old_variable_layer_height).into());
     }
     history_tracked_value(
         (editing, ui, &mut app.history),
         ("variable_layer_height", || {
-            SliceConfigAction::VariableLayerHeight(post_processing.variable_layer_height.clone())
+            SliceConfigChange::VariableLayerHeight(post_processing.variable_layer_height.clone())
                 .into()
         }),
     );
@@ -325,12 +325,12 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
     );
     if post_processing.elephant_foot_fixer.enabled != old_elephant_foot_fixer.enabled {
         app.history
-            .track(SliceConfigAction::ElephantFootFixer(old_elephant_foot_fixer).into());
+            .track(SliceConfigChange::ElephantFootFixer(old_elephant_foot_fixer).into());
     }
     history_tracked_value(
         (editing, ui, &mut app.history),
         ("elephant_foot_fixer", || {
-            SliceConfigAction::ElephantFootFixer(post_processing.elephant_foot_fixer.clone()).into()
+            SliceConfigChange::ElephantFootFixer(post_processing.elephant_foot_fixer.clone()).into()
         }),
     );
 }

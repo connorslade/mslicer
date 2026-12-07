@@ -18,7 +18,7 @@ use crate::{
     core::{
         App,
         config::ui::B_PER_MIB,
-        history::ModelAction,
+        history::ModelChange,
         project::{
             Collection, RenameState,
             model::{MeshUnit, MeshWarnings},
@@ -86,7 +86,7 @@ pub fn model_entry(
                 .clicked()
             {
                 app.history
-                    .track_model(model.id, ModelAction::Hidden(model.hidden));
+                    .track_model(model.id, ModelChange::Hidden(model.hidden));
                 model.hidden ^= true;
             }
 
@@ -107,7 +107,7 @@ pub fn model_entry(
 
                 history_tracked_model(
                     (editing, ui, &mut app.history),
-                    (id, || ModelAction::Name(model.name.clone())),
+                    (id, || ModelChange::Name(model.name.clone())),
                 )
             }
 
@@ -188,7 +188,7 @@ pub fn model_properties(
             Keybind::Align,
         ) {
             let old_pos = model.mesh.position();
-            app.history.track_model(id, ModelAction::Position(old_pos));
+            app.history.track_model(id, ModelChange::Position(old_pos));
 
             model.align_to_bed();
             model.update_oob(platform);
@@ -264,7 +264,7 @@ pub fn model_properties(
                     let editing = dragger::vec3(ui, position.as_mut(), |x| x);
                     history_tracked_model(
                         (editing, ui, &mut app.history),
-                        (id, || ModelAction::Position(model.mesh.position())),
+                        (id, || ModelChange::Position(model.mesh.position())),
                     );
                     (editing && model.mesh.position() != position)
                         .then(|| model.set_position(platform, position));
@@ -289,7 +289,7 @@ pub fn model_properties(
                     };
                     history_tracked_model(
                         (editing, ui, &mut app.history),
-                        (id, || ModelAction::Scale(model.mesh.scale())),
+                        (id, || ModelChange::Scale(model.mesh.scale())),
                     );
 
                     scale *= factor;
@@ -307,7 +307,7 @@ pub fn model_properties(
                 let editing = dragger::vec3(ui, rotation.as_mut(), |x| x.suffix("°"));
                 history_tracked_model(
                     (editing, ui, &mut app.history),
-                    (id, || ModelAction::Rotation(model.mesh.rotation())),
+                    (id, || ModelChange::Rotation(model.mesh.rotation())),
                 );
 
                 if editing {
@@ -327,11 +327,11 @@ pub fn model_properties(
                         .then(|| model.color = color);
                     history_tracked_model(
                         (editing, ui, &mut app.history),
-                        (id, || ModelAction::Color(original_color)),
+                        (id, || ModelChange::Color(original_color)),
                     );
 
                     if ui.button(concatcp!(DICE_THREE, " Random")).clicked() {
-                        app.history.track_model(id, ModelAction::Color(model.color));
+                        app.history.track_model(id, ModelChange::Color(model.color));
                         model.randomize_color();
                     }
                 });
@@ -380,7 +380,7 @@ pub fn model_properties(
 
             history_tracked_model(
                 (editing, ui, &mut app.history),
-                (id, || ModelAction::RelativeExposure(model.exposure)),
+                (id, || ModelChange::RelativeExposure(model.exposure)),
             );
             editing.then(|| model.exposure = (value * 2.55).round() as u8);
 
