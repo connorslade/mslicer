@@ -5,7 +5,7 @@ use const_format::concatcp;
 use nalgebra::Vector3;
 
 use crate::core::{
-    config::printers::PrinterRef,
+    config::printers::{PrinterRef, find_global_preset},
     project::{
         Collection, CollectionId, PostProcessing, Project, RenameState,
         model::{MeshUnit, Model},
@@ -220,13 +220,15 @@ impl Project {
             String::new()
         };
 
-        let printer = if version >= 17 {
-            PrinterRef::deserialize(des)
-        } else {
-            PrinterRef::Custom
-        };
+        let printer = (version >= 17).then(|| PrinterRef::deserialize(des));
         let slice_config = SliceConfig::deserialize(des, version)?;
         let post_processing = PostProcessing::deserialize(des, version);
+
+        // If file doesn't contain printer ref, attempt to resolve from global
+        // preset list
+        let printer = printer
+            .or_else(|| find_global_preset(&slice_config).map(PrinterRef::Preset))
+            .unwrap_or(PrinterRef::Custom);
 
         let models = des.read_u32_be();
         let models = (0..models)

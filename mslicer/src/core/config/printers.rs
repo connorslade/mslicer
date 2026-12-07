@@ -3,7 +3,8 @@ use std::borrow::Cow;
 use asset_data::{DEFAULT_PRINTERS, PrinterPreset as PrinterPresetData};
 use common::{
     serde::{Deserializer, Serializer},
-    units::Milimeters,
+    slice::SliceConfig,
+    units::{Milimeter, Milimeters},
 };
 use nalgebra::{Vector2, Vector3};
 use serde::{Deserialize, Serialize};
@@ -110,6 +111,18 @@ impl PrinterRef {
             _ => PrinterRef::Unset,
         }
     }
+}
+
+pub fn find_global_preset(slice_config: &SliceConfig) -> Option<PresetGuid> {
+    let (resolution, volume) = (slice_config.platform_resolution, slice_config.platform_size);
+
+    let raw_resolution = [resolution.x, resolution.y];
+    let raw_volume = [volume.x, volume.y, volume.z].map(|x| x.get::<Milimeter>());
+    DEFAULT_PRINTERS
+        .iter()
+        .flat_map(|(_, presets)| presets.iter())
+        .find(|x| x.resolution == raw_resolution && x.volume == raw_volume)
+        .map(|x| PresetGuid { inner: x.guid })
 }
 
 impl From<&PrinterPresetData> for PrinterPreset {
