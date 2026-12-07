@@ -182,7 +182,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                                 ui.menu_button(concatcp!(FLOPPY_DISK_BACK, " Save"), |ui| {
                                     ui.set_width(150.0);
                                     for format in RasterFormat::ALL {
-                                        let disabled = result.variable_layer_height
+                                        let disabled = result.variable_layer_thickness.is_some()
                                             && matches!(format, RasterFormat::NanoDLP);
 
                                         let mut response =
@@ -303,20 +303,19 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                                 state.preview_offset = Vector2::zeros();
                                 state.preview_scale = 1.0;
                             }
+                            if !app.config.sliced.sidebar {
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    let duration = human_duration(raster.print_time.convert());
+                                    ui.add_space(2.0);
+                                    ui.label(format!("{CLOCK} {duration}"));
 
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                let duration = human_duration(raster.print_time.convert());
-                                ui.add_space(2.0);
-                                ui.label(format!("{CLOCK} {duration}"));
-
-                                if !app.config.sliced.sidebar {
                                     ui.separator();
                                     let volume = raster.volume.get::<Centimeter>();
                                     ui.label(format!("{DROP} {volume:.2} ml"));
-                                }
 
-                                ui.take_available_width();
-                            })
+                                    ui.take_available_width();
+                                });
+                            }
                         });
 
                         // Some printers have non square pixels, this option
@@ -966,49 +965,70 @@ fn sidebar(operation: &SliceOperation, result: &mut SliceResult, app: SidebarApp
                 });
         });
 
-    CollapsingHeader::new("Layer Properties")
+    CollapsingHeader::new("File Properties")
         .default_open(true)
         .show(ui, |ui| {
-            grid("layer").show(ui, |ui| {
-                let layer_height = layer.height.get::<Milimeter>();
-                ui.label("Layer Height");
-                ui.label(format!("{layer_height:.2} mm"))
-                    .on_hover_text(format!("{layer_height} mm"));
-                ui.end_row();
-
-                ui.label("Runs");
-                ui.label(separate_thousands(layer.data.len()));
-                ui.end_row();
-
-                let memory = (layer.data.len() * mem::size_of::<Run>()) as f32 / 1024.0; // in KiB
-                ui.label("Memory Usage");
+            grid("file").show(ui, |ui| {
+                let duration = human_duration(raster.print_time.convert());
+                ui.label("Print Time");
                 ui.horizontal(|ui| {
-                    if memory > 1024.0 {
-                        ui.label(format!("{:.1} MiB", memory / 1024.0));
-                    } else {
-                        ui.label(format!("{memory:.1} KiB"));
-                    }
+                    ui.label(duration);
                     ui.take_available_width();
                 });
+                ui.end_row();
+
+                ui.label("Layer Height");
+                if let Some(range) = result.variable_layer_thickness {
+                    let [min, max] = range.map(|x| x.get::<Micrometer>());
+                    ui.label(format!("Variable ({min:.0} μm to {max:.0} μm)"));
+                } else {
+                    let slice_height = result.config.slice_height.get::<Micrometer>();
+                    ui.label(format!("{slice_height:.0} μm"));
+                }
+                ui.end_row();
             });
+
+            ui.visuals_mut().collapsing_header_frame = false;
+            ui.collapsing("Printer", |ui| {
+                grid("file_printer").show(ui, |ui| {
+                    let size = result.config.platform_size.map(|x| x.get::<Milimeter>());
+                    ui.label("Size (mm)");
+                    ui.horizontal(|ui| {
+                        ui.label(format!("{} × {} × {}", size.x, size.y, size.z));
+                        ui.take_available_width();
+                    });
+                    ui.end_row();
+
+                    let resolution = result.config.platform_resolution;
+                    ui.label("Resolution");
+                    ui.label(format!("{} × {}", resolution.x, resolution.y));
+                    ui.end_row();
+                });
+            })
         });
 
-    ui.collapsing("File Properties", |ui| {
-        grid("file").show(ui, |ui| {
-            let slice_height = result.config.slice_height.get::<Micrometer>();
-            ui.label("Slice Height");
-            ui.label(format!("{slice_height:.0} μm"));
+    ui.collapsing("Layer Properties", |ui| {
+        grid("layer").show(ui, |ui| {
+            let layer_height = layer.height.get::<Milimeter>();
+            ui.label("Layer Height");
+            ui.label(format!("{layer_height:.2} mm"))
+                .on_hover_text(format!("{layer_height} mm"));
             ui.end_row();
 
-            let size = result.config.platform_size.map(|x| x.get::<Milimeter>());
-            ui.label("Size (mm)");
-            ui.label(format!("{} × {} × {}", size.x, size.y, size.z));
+            ui.label("Runs");
+            ui.label(separate_thousands(layer.data.len()));
             ui.end_row();
 
-            let resolution = result.config.platform_resolution;
-            ui.label("Resolution");
-            ui.label(format!("{} × {}", resolution.x, resolution.y));
-            ui.end_row();
+            let memory = (layer.data.len() * mem::size_of::<Run>()) as f32 / 1024.0; // in KiB
+            ui.label("Memory Usage");
+            ui.horizontal(|ui| {
+                if memory > 1024.0 {
+                    ui.label(format!("{:.1} MiB", memory / 1024.0));
+                } else {
+                    ui.label(format!("{memory:.1} KiB"));
+                }
+                ui.take_available_width();
+            });
         });
     });
 

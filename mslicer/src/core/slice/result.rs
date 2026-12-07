@@ -4,7 +4,7 @@ use common::{
     misc::human_duration,
     progress::Progress,
     slice::{DynSlicedFile, Layer, SliceConfig, VectorLayer, format::Format},
-    units::{Miliseconds, Milliliters, Seconds},
+    units::{Milimeters, Miliseconds, Milliliters, Seconds},
 };
 use image::RgbaImage;
 use rayon::iter::IntoParallelRefIterator;
@@ -19,7 +19,7 @@ pub struct SliceResult {
     pub sliced: bool,
     pub triangles: Option<u64>,
 
-    pub variable_layer_height: bool,
+    pub variable_layer_thickness: Option<[Milimeters; 2]>, // min, max thickness
     pub inner: GenericSliceResult,
 }
 

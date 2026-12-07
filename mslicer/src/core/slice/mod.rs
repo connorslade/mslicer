@@ -1,13 +1,12 @@
 use std::{iter, ops::Deref, sync::Arc, time::Instant};
 
 use common::{
-    misc::IteratorExt,
     progress::{CombinedProgress, Progress},
     slice::{Layer, SliceConfig, VectorLayer, print_time},
-    units::{CubicMilimeters, Milimeters},
+    units::{CubicMilimeters, Micrometers, Milimeters},
 };
 use image::RgbaImage;
-use itertools::Itertools;
+use itertools::{Itertools, MinMaxResult};
 use parking_lot::{Mutex, MutexGuard};
 use tracing::info;
 
@@ -110,11 +109,17 @@ impl SliceOperationInner {
         let elapsed = self.start_time.elapsed();
         info!("Raster slice operation completed in {:?}", elapsed);
 
-        let variable_layer_height = !(layers.iter())
-            .map(|x| x.height.raw())
+        let layer_thickness = (layers.iter())
+            .map(|x| x.height)
             .tuple_windows()
             .map(|(a, b)| b - a)
-            .all_equal_float(0.001);
+            .minmax();
+
+        let epsilon = Micrometers::new(1.0).convert();
+        let variable_layer_thickness = match layer_thickness {
+            MinMaxResult::MinMax(min, max) if max - min > epsilon => Some([min, max]),
+            _ => None,
+        };
 
         let raster = RasterSliceResult {
             voxels,
@@ -133,7 +138,7 @@ impl SliceOperationInner {
             sliced: true,
             triangles,
 
-            variable_layer_height,
+            variable_layer_thickness,
             inner: raster.into(),
         });
     }
@@ -154,7 +159,7 @@ impl SliceOperationInner {
             sliced: true,
             triangles,
 
-            variable_layer_height: false,
+            variable_layer_thickness: None,
             inner: VectorSliceResult { layers }.into(),
         });
     }
