@@ -9,10 +9,10 @@ pub fn handle(file: PathBuf) -> anyhow::Result<TokenStream> {
     let data = fs::read(file)?;
     let parsed = toml::from_slice::<PrinterPresets>(&data)?;
     let mut entries = parsed.brands.into_iter().collect::<Vec<_>>();
-    entries.sort_by(|(a, _), (b, _)| a.cmp(b));
+    entries.sort_by(|a, b| a.1.priority.cmp(&b.1.priority).then_with(|| a.0.cmp(&b.0)));
 
     let keys = entries.iter().map(|(key, _)| key.as_str());
-    let values = entries.iter().map(|(_, presets)| presets);
+    let values = entries.iter().map(|(_, presets)| &presets.printers);
 
     Ok(quote! {
         &[(&str, &[PrinterPreset])] = &[
@@ -24,19 +24,26 @@ pub fn handle(file: PathBuf) -> anyhow::Result<TokenStream> {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct PrinterPresets {
+struct PrinterPresets {
     #[serde(flatten)]
-    pub brands: HashMap<String, Vec<PrinterPreset>>,
+    brands: HashMap<String, Brand>,
 }
 
 #[derive(Debug, Deserialize)]
-pub struct PrinterPreset {
-    pub id: u32,
-    pub name: String,
-    pub resolution: [u32; 2],
-    pub volume: [f32; 3],
+struct Brand {
+    #[serde(default = "max_priority")]
+    priority: u32,
+    printers: Vec<PrinterPreset>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PrinterPreset {
+    id: u32,
+    name: String,
+    resolution: [u32; 2],
+    volume: [f32; 3],
     #[serde(default)]
-    pub validated: bool,
+    validated: bool,
 }
 
 impl ToTokens for PrinterPreset {
@@ -60,4 +67,8 @@ impl ToTokens for PrinterPreset {
             }
         });
     }
+}
+
+fn max_priority() -> u32 {
+    u32::MAX
 }

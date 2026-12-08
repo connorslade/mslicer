@@ -36,7 +36,7 @@ const NO_MODELS_ERROR: &str = concatcp!(
 impl App {
     pub fn slice(&mut self) {
         if self.project.printer.is_unset() {
-            Popup::simple("Printer Unselected", PopupIcon::Error, NO_PRINTER_ERROR)
+            Popup::simple("No Printer Selected", PopupIcon::Error, NO_PRINTER_ERROR)
                 .open(&mut self.popup);
             return;
         }

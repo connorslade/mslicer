@@ -5,7 +5,9 @@
 # IDs must remain globally unique across mslicer versions, if adding a new
 # printer continue with { id = 101 }
 
-Elegoo = [
+[Elegoo]
+priority = 1
+printers = [
     { id =   1, name = "Jupiter Se",         resolution = [ 5448, 3064], volume = [277.848, 156.264, 300.0] },
     { id =   2, name = "Jupiter",            resolution = [ 5448, 3064], volume = [277.848, 156.264, 300.0] },
     { id =   3, name = "Mars 2 Pro",         resolution = [ 1620, 2560], volume = [ 82.620, 130.560, 160.0], validated = true },
@@ -32,7 +34,9 @@ Elegoo = [
     { id =  24, name = "Saturn",             resolution = [ 3840, 2400], volume = [192.000, 120.000, 200.0] },
 ]
 
-Phrozen = [
+[Phrozen]
+priority = 1
+printers = [
     { id =  25, name = "Sonic 4K",           resolution = [ 3840, 2160], volume = [134.40,  75.60, 200.0] },
     { id =  26, name = "Sonic Mega 8K S",    resolution = [ 7680, 4320], volume = [330.24, 185.76, 300.0] },
     { id =  27, name = "Sonic Mega 8K V2",   resolution = [ 7680, 4320], volume = [330.24, 185.76, 400.0] },
@@ -45,28 +49,34 @@ Phrozen = [
     { id =  34, name = "Sonic Mini 8K",      resolution = [ 7500, 3240], volume = [165.00,  71.28, 180.0] },
 ]
 
-Concepts3D = [
+[Concepts3D]
+priority = 2
+printers = [
     { id =  35, name = "Athena II",          resolution = [15120, 6230], volume = [211.68, 118.37, 235.0], validated = true },
 ]
 
-ApexMaker = [
+[ApexMaker]
+printers = [
     { id =  36, name = "X1 mini",            resolution = [13320, 5120], volume = [223.776, 126.976, 200.0] },
     { id =  37, name = "X1",                 resolution = [ 7680, 4320], volume = [353.280, 198.720, 400.0] },
 ]
 
-Creality = [
+[Creality]
+printers = [
     { id =  38, name = "LD-002H",            resolution = [ 1620, 2560], volume = [ 82.620, 130.560, 160.0] },
     { id =  39, name = "LD-002R",            resolution = [ 1440, 2560], volume = [ 68.040, 120.960, 160.0] },
     { id =  40, name = "LD-006",             resolution = [ 3840, 2400], volume = [192.000, 120.000, 250.0] },
     { id =  41, name = "HALOT-MAGE",         resolution = [ 7680, 4320], volume = [228.096, 128.304, 230.0] },
 ]
 
-Emake3D = [
+[Emake3D]
+printers = [
     { id =  42, name = "Megalabs 1",         resolution = [ 3840, 2160], volume = [533.00, 299.8125, 550.0] },
     { id =  43, name = "Stellar 1",          resolution = [13320, 5120], volume = [223.78, 126.9800, 200.0] },
 ]
 
-EPAX = [
+[EPAX]
+printers = [
     { id =  44, name = "DX1 PRO",            resolution = [ 4098, 2560], volume = [143.43,  89.600, 120.0] },
     { id =  45, name = "DX10 PRO 5K",        resolution = [ 4920, 2880], volume = [221.40, 129.600, 120.0] },
     { id =  46, name = "DX10 PRO 8K/8KW",    resolution = [ 7680, 4320], volume = [218.88, 123.120, 120.0] },
@@ -92,7 +102,8 @@ EPAX = [
     { id =  66, name = "X1K",                resolution = [ 1620, 2560], volume = [ 82.62, 130.560, 155.0] },
 ]
 
-HIFUN = [
+[HIFUN]
+printers = [
     { id =  67, name = "HF-L1-9K",           resolution = [ 8520, 4320], volume = [153.36,  77.76, 150.0] },
     { id =  68, name = "HF-L3-14K PRO",      resolution = [13320, 5120], volume = [223.78, 126.98, 240.0] },
     { id =  69, name = "HF-L3-14K",          resolution = [13320, 5120], volume = [223.78, 126.98, 250.0] },
@@ -100,20 +111,24 @@ HIFUN = [
     { id =  71, name = "HF-L6-8K",           resolution = [ 7680, 4320], volume = [353.28, 198.72, 400.0] },
 ]
 
-HITRY = [
+[HITRY]
+printers = [
     { id =  72, name = "Rocket 1 Pro",       resolution = [3840, 2400], volume = [145.000,  90.625, 150.0] },
     { id =  73, name = "Rocket 1",           resolution = [1620, 2560], volume = [ 86.505, 136.700, 150.0] },
 ]
 
-LYNcase = [
+[LYNcase]
+printers = [
     { id =  74, name = "LYN cast LY-01",     resolution = [2560, 1440], volume = [134.4, 75.6, 165.0] },
 ]
 
-Magforms = [
+[Magforms]
+printers = [
     { id =  75, name = "P13",                resolution = [5448, 3064], volume = [277.848, 156.264, 395.0] },
 ]
 
-NOVA3D = [
+[NOVA3D]
+printers = [
     { id =  76, name = "Whale2 Pro",         resolution = [ 7680, 4320], volume = [228.096, 128.304, 250.0] },
     { id =  77, name = "Whale3 Pro",         resolution = [ 7680, 4320], volume = [228.096, 128.304, 260.0] },
     { id =  78, name = "Whale3 SE",          resolution = [ 7680, 4320], volume = [228.096, 128.304, 260.0] },
@@ -123,12 +138,14 @@ NOVA3D = [
     { id =  82, name = "Whale3 Super-14k",   resolution = [13320, 5120], volume = [223.780, 126.980, 260.0] },
 ]
 
-"Newbie Box" = [
+["Newbie Box"]
+ printers = [
     { id =  83, name = "Kylin Two",          resolution = [ 7680, 4320], volume = [228.096, 128.304, 350.0] },
     { id =  84, name = "Phoenix One",        resolution = [13320, 5120], volume = [223.780, 126.980, 260.0] },
 ]
 
-Peopoly = [
+[Peopoly]
+printers = [
     { id =  85, name = "Phenom L",           resolution = [3840, 2160], volume = [345.600, 194.400, 400.0] },
     { id =  86, name = "Phenom Noir",        resolution = [3840, 2160], volume = [293.760, 165.240, 400.0] },
     { id =  87, name = "Phenom Prime",       resolution = [5448, 3064], volume = [277.848, 156.264, 400.0] },
@@ -136,7 +153,8 @@ Peopoly = [
     { id =  89, name = "Phenom",             resolution = [3840, 2160], volume = [276.480, 155.520, 400.0] },
 ]
 
-QIDI = [
+[QIDI]
+printers = [
     { id =  90, name = "6.08 mono",          resolution = [1620, 2560], volume = [ 82.62, 130.560, 150.0] },
     { id =  91, name = "S-box",              resolution = [1600, 2560], volume = [135.36, 216.576, 200.0] },
     { id =  92, name = "Shadow5.5s",         resolution = [1440, 2560], volume = [ 68.04, 120.960, 150.0] },
@@ -144,14 +162,16 @@ QIDI = [
     { id =  94, name = "i-box mono",         resolution = [3840, 2400], volume = [192.00, 120.000, 200.0] },
 ]
 
-UniFormation = [
+[UniFormation]
+printers = [
     { id =  95, name = "GK3 Pro",            resolution = [15120, 6230], volume = [211.68, 118.37, 240.0] },
     { id =  96, name = "GK3 Ultra",          resolution = [15120, 6230], volume = [302.40, 161.98, 300.0] },
     { id =  97, name = "GK3",                resolution = [15120, 6230], volume = [211.68, 118.37, 240.0] },
     { id =  98, name = "GKtwo",              resolution = [ 7680, 4320], volume = [228.10, 128.30, 245.0] },
 ]
 
-WanHao = [
+[WanHao]
+printers = [
     { id =  99, name = "CGR MINI MONO",      resolution = [1620, 2560], volume = [82.62, 130.56, 200.0] },
     { id = 100, name = "CGR MONO",           resolution = [3840, 2400], volume = [192.0, 120.0,  180.0] },
 ]
