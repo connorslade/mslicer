@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=mslicer
+GenericName=MSLA slicer
+Comment=High-performance, open-source resin slicer
+# winit's Wayland backend doesn't support file drag and drop, so run through
+# XWayland by hiding the Wayland display. @BIN@ is replaced by install.sh.
+Exec=env -u WAYLAND_DISPLAY @BIN@ %F
+Terminal=false
+Icon=mslicer
+StartupWMClass=mslicer
+Categories=Graphics;3DGraphics;Engineering;
+MimeType=model/stl;model/obj;application/vnd.chitubox.ctb;application/vnd.elegoo.goo;application/vnd.nano3d.nanodlp;application/vnd.connorcode.mslicer;
