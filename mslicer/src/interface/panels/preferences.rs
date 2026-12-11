@@ -46,16 +46,14 @@ const AVG_TIME_TIP: &str = "The duration which the frame time and FPS is average
 
 pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
     ui.horizontal_wrapped(|ui| {
-        if ui
-            .button(concatcp!(FOLDER, " Open Config Directory"))
-            .clicked()
+        if ui.button(concatcp!(FOLDER, " Open Directory")).clicked()
             && let Err(err) = open::that_detached(&app.config_dir)
         {
-            error!("Failed to open config directory: {}", err);
+            error!("Failed to open preferences directory: {}", err);
         }
 
         if ui
-            .button(concatcp!(ARROW_COUNTER_CLOCKWISE, " Reset Config"))
+            .button(concatcp!(ARROW_COUNTER_CLOCKWISE, " Restore Defaults"))
             .clicked()
         {
             app.config = Default::default();

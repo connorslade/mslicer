@@ -6,13 +6,13 @@ use std::{
 mod logs;
 mod models;
 mod notes;
+mod preferences;
 pub mod remote_print;
 mod slice_config;
 mod sliced;
 mod supports;
 mod tabs;
 mod viewport;
-mod workspace;
 
 use egui_dock::{DockState, Node, NodeIndex, Tree};
 
@@ -116,7 +116,7 @@ fn default_dock_layout(surface: &mut Tree<Tab>) {
         0.4,
         vec![Tab::SliceConfig, Tab::Supports, Tab::Notes],
     );
-    surface.split_below(new_node, 0.6, vec![Tab::Workspace, Tab::RemotePrint]);
+    surface.split_below(new_node, 0.6, vec![Tab::Preferences, Tab::RemotePrint]);
 }
 
 impl Deref for Panels {

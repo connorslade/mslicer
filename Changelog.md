@@ -31,6 +31,7 @@
 - Restrict multiple 'Add Text' popups from being opened
 - Move bottom/transition layer setting into bottom exposure dropdown
 - Show correct keybind in sliced panel
+- Rename 'Workspace' panel to 'Preferences'
 
 ## v0.10.1 &mdash; November 2nd, 2026
 

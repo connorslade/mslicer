@@ -14,13 +14,13 @@ pub struct Tabs<'a> {
 pub enum Tab {
     Logs,
     Models,
+    Notes,
+    Preferences,
     RemotePrint,
     SliceConfig,
     Sliced,
     Supports,
     Viewport,
-    Workspace,
-    Notes,
 }
 
 impl Tab {
@@ -28,11 +28,11 @@ impl Tab {
         Self::Logs,
         Self::Models,
         Self::Notes,
+        Self::Preferences,
         Self::RemotePrint,
         Self::SliceConfig,
         Self::Sliced,
         Self::Supports,
-        Self::Workspace,
     ];
 
     pub fn name(&self) -> &'static str {
@@ -40,12 +40,12 @@ impl Tab {
             Self::Logs => "Logs",
             Self::Models => "Models",
             Self::Notes => "Notes",
+            Self::Preferences => "Preferences",
             Self::RemotePrint => "Remote Print",
             Self::SliceConfig => "Slice Config",
             Self::Sliced => "Sliced",
             Self::Supports => "Supports",
             Self::Viewport => "Viewport",
-            Self::Workspace => "Workspace",
         }
     }
 }
@@ -62,12 +62,12 @@ impl TabViewer for Tabs<'_> {
             Tab::Logs => logs::ui(self.app, ui, self.ctx),
             Tab::Models => models::ui(self.app, ui, self.ctx),
             Tab::Notes => notes::ui(self.app, ui, self.ctx),
+            Tab::Preferences => preferences::ui(self.app, ui, self.ctx),
             Tab::RemotePrint => remote_print::ui(self.app, ui, self.ctx),
             Tab::SliceConfig => slice_config::ui(self.app, ui, self.ctx),
             Tab::Sliced => sliced::ui(self.app, ui, self.ctx),
             Tab::Supports => supports::ui(self.app, ui, self.ctx),
             Tab::Viewport => viewport::ui(self.app, ui, self.ctx),
-            Tab::Workspace => workspace::ui(self.app, ui, self.ctx),
         }
     }
 
