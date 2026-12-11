@@ -6,7 +6,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-26, macos-26-intel]
+        include:
+          - os: ubuntu-latest
+            type: linux
+            target: x86_64-unknown-linux-gnu
+          - os: windows-latest
+            type: windows
+            target: x86_64-pc-windows-msvc
+          - os: macos-26
+            type: macos
+            target: aarch64-apple-darwin
+          - os: macos-26-intel
+            type: macos
+            target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -18,28 +30,10 @@ jobs:
         run: cargo b -r -p mslicer -p slicer
 
       - name: Package
-        run: |
-          mkdir out
-          TOOLCHAIN=$(rustup show active-toolchain | sed 's/^[^-]*-\(.*\) (.*)/\1/')
-          if [ "$RUNNER_OS" == "Linux" ]; then
-            cp target/release/mslicer out/mslicer-$TOOLCHAIN
-            cp target/release/slicer out/slicer-$TOOLCHAIN
-          elif [ "$RUNNER_OS" == "Windows" ]; then
-            cp target/release/mslicer.exe out/mslicer-$TOOLCHAIN.exe
-            cp target/release/slicer.exe out/slicer-$TOOLCHAIN.exe
-          elif [ "$RUNNER_OS" == "macOS" ]; then
-            cp -r dist/mslicer.app out/mslicer.app
-            mkdir out/mslicer.app/Contents/MacOS
-            cp target/release/mslicer out/mslicer.app/Contents/MacOS
-            cp target/release/slicer out/slicer-$TOOLCHAIN
-          else
-            echo "$RUNNER_OS not supported"
-            exit 1
-          fi
-        shell: bash
+        run: bash dist/${{ matrix.type }}/package.sh
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: mslicer-${{ matrix.os }}
-          path: out/*
+          name: mslicer-${{ matrix.target }}
+          path: dist/${{ matrix.type }}/package/*

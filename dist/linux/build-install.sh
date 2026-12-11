@@ -28,8 +28,8 @@ fi
 cargo build --release --manifest-path "$root/Cargo.toml" -p mslicer
 
 install -Dm755 "$root/target/release/mslicer" "$bin"
-install -Dm644 "$root/dist/icon.svg" "$icon"
-install -Dm644 "$root/dist/flatpak/com.connorcode.mslicer-mime.xml" "$mime"
+install -Dm644 "$root/dist/icon/icon.svg" "$icon"
+install -Dm644 "$root/dist/linux/mime.xml" "$mime"
 mkdir -p "$(dirname "$desktop")"
 sed "s|@BIN@|$bin|" "$root/dist/linux/mslicer.desktop" > "$desktop"
 chmod 644 "$desktop"
