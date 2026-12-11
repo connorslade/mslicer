@@ -91,6 +91,11 @@ impl Keybinds {
         !ctx.wants_keyboard_input() && ctx.input_mut(|i| i.consume_shortcut(&shortcut))
     }
 
+    pub fn format(&self, key: Keybind) -> String {
+        self.get(key)
+            .format(&ModifierNames::NAMES, cfg!(target_os = "macos"))
+    }
+
     pub fn update(&mut self, ctx: &Context) {
         let Some(editing) = self.editing else { return };
 
@@ -116,16 +121,12 @@ impl Keybinds {
     fn shortcut_row(&mut self, ui: &mut Ui, name: &str, key: Keybind) {
         ui.label(name);
         ui.horizontal(|ui| {
-            let shortcut = self.get(key);
             if self.editing == Some(key) {
                 if ui.button("…").highlight().clicked() {
                     self.editing = None;
                 }
             } else {
-                if ui
-                    .button(shortcut.format(&ModifierNames::NAMES, cfg!(target_os = "macos")))
-                    .clicked()
-                {
+                if ui.button(self.format(key)).clicked() {
                     self.editing = Some(key);
                 }
             };

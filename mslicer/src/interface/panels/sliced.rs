@@ -42,6 +42,7 @@ use crate::{
     },
     interface::{
         components::{collapsing_toggle, dragger, grid},
+        keybinds::Keybind,
         panels::slice_config::exposure_config,
         popup::{Popup, PopupIcon, PopupManager},
     },
@@ -373,7 +374,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
             ui.label("You can start a slice operation by pressing the");
             ui.code("Slice");
             ui.label("button on the top bar, or with the");
-            ui.code("Ctrl+R");
+            ui.code(app.config.keybinds.format(Keybind::Slice));
             ui.label("keyboard shortcut.");
         });
     }
