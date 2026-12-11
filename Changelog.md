@@ -29,6 +29,7 @@
   - Default printer is now unset
   - Only allow one printer preset popup to open
 - Restrict multiple 'Add Text' popups from being opened
+- Move bottom/transition layer setting into bottom exposure dropdown
 
 ## v0.10.1 &mdash; November 2nd, 2026
 

@@ -220,59 +220,66 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                 .clicked();
         });
         ui.end_row();
-
-        ui.label("Bottom Layers");
-        let old_first_layers = slice_config.first_layers;
-        let changed = dragger::height(
-            ui,
-            slice_config.slice_height,
-            &mut slice_config.first_layers,
-        );
-        history_tracked_value(
-            (changed, ui, &mut app.history),
-            ("first_layers", || {
-                SliceConfigChange::FirstLayers(old_first_layers).into()
-            }),
-        );
-        ui.end_row();
-
-        ui.horizontal(|ui| {
-            ui.label("Transition Layers");
-            ui.label(INFO).on_hover_text(TRANSITION_LAYER_TIP);
-        });
-        let old_transition_layers = slice_config.transition_layers;
-        let changed = dragger::height(
-            ui,
-            slice_config.slice_height,
-            &mut slice_config.transition_layers,
-        );
-        history_tracked_value(
-            (changed, ui, &mut app.history),
-            ("transition_layers", || {
-                SliceConfigChange::TransitionLayers(old_transition_layers).into()
-            }),
-        );
-        ui.end_row();
     });
 
     let slice_config = &mut app.project.slice_config;
     ui.add_space(8.0);
-    ui.collapsing("Layer Exposure", |ui| {
-        let editing = exposure_config(ui, &mut slice_config.exposure_config);
-        history_tracked_value(
-            (editing, ui, &mut app.history),
-            ("normal_exposure", || {
-                SliceConfigChange::NormalExposure(slice_config.exposure_config.clone()).into()
-            }),
-        );
-    });
 
     ui.collapsing("Bottom Exposure", |ui| {
+        grid("bottom_exposure_layers").show(ui, |ui| {
+            ui.label("Bottom Layers");
+            let old_first_layers = slice_config.first_layers;
+            ui.horizontal(|ui| {
+                let changed = dragger::height(
+                    ui,
+                    slice_config.slice_height,
+                    &mut slice_config.first_layers,
+                );
+                history_tracked_value(
+                    (changed, ui, &mut app.history),
+                    ("first_layers", || {
+                        SliceConfigChange::FirstLayers(old_first_layers).into()
+                    }),
+                );
+                ui.take_available_width();
+            });
+            ui.end_row();
+
+            ui.horizontal(|ui| {
+                ui.label("Transition Layers");
+                ui.label(INFO).on_hover_text(TRANSITION_LAYER_TIP);
+            });
+            let old_transition_layers = slice_config.transition_layers;
+            let changed = dragger::height(
+                ui,
+                slice_config.slice_height,
+                &mut slice_config.transition_layers,
+            );
+            history_tracked_value(
+                (changed, ui, &mut app.history),
+                ("transition_layers", || {
+                    SliceConfigChange::TransitionLayers(old_transition_layers).into()
+                }),
+            );
+            ui.end_row();
+        });
+        ui.separator();
+
         let editing = exposure_config(ui, &mut slice_config.first_exposure_config);
         history_tracked_value(
             (editing, ui, &mut app.history),
             ("first_exposure", || {
                 SliceConfigChange::FirstExposure(slice_config.first_exposure_config.clone()).into()
+            }),
+        );
+    });
+
+    ui.collapsing("Normal Exposure", |ui| {
+        let editing = exposure_config(ui, &mut slice_config.exposure_config);
+        history_tracked_value(
+            (editing, ui, &mut app.history),
+            ("normal_exposure", || {
+                SliceConfigChange::NormalExposure(slice_config.exposure_config.clone()).into()
             }),
         );
     });
