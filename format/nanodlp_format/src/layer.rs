@@ -7,7 +7,7 @@ use common::{
         },
     },
     serde::DynamicSerializer,
-    slice::{EncodableLayer, ExposureConfig, SliceConfig},
+    slice::SliceConfig,
     units::Milimeters,
 };
 use image::{GrayImage, RgbImage};
@@ -33,6 +33,54 @@ pub struct LayerDecoder {
 }
 
 impl LayerEncoder {
+    pub fn new(platform: Vector2<u32>) -> Self {
+        Self {
+            platform,
+            runs: Vec::new(),
+        }
+    }
+
+    pub fn add_run(&mut self, length: u64, value: u8) {
+        self.runs.push(Run { length, value });
+    }
+
+    pub fn finish(self, config: &SliceConfig) -> Layer {
+        let nonzero = rle::bits::from_runs(&self.runs);
+        let chunks = rle::bits::chunks(&nonzero, config.platform_resolution.x as u64);
+
+        let mut min = Vector2::repeat(u64::MAX);
+        let mut max = Vector2::repeat(u64::MIN);
+        let mut islands = Clusters::default();
+
+        let width = config.platform_resolution.x as u64;
+        for row in 1..chunks.len() {
+            row_bounds(&chunks[row], width, row, &mut min, &mut max);
+            rle::bits::cluster_row_adjacency(&mut islands, &chunks, row - 1, row);
+        }
+
+        let islands = (islands.clusters())
+            .map(|(_, runs)| runs.iter().map(|r| r.size).sum::<u64>())
+            .collect::<Vec<_>>();
+        let smallest_area = islands.iter().min().copied().unwrap_or_default();
+        let largest_area = islands.iter().max().copied().unwrap_or_default();
+        let total_area = islands.iter().sum::<u64>();
+
+        let pixel_area = config.pixel_area();
+        Layer {
+            info: LayerInfo {
+                total_solid_area: total_area as f32 * pixel_area,
+                largest_area: largest_area as f32 * pixel_area,
+                smallest_area: smallest_area as f32 * pixel_area,
+                min_x: min.x as u32,
+                min_y: min.y as u32,
+                max_x: max.x as u32,
+                max_y: max.y as u32,
+                area_count: islands.len() as u32,
+            },
+            inner: self.image_data(),
+        }
+    }
+
     pub fn from_gray_image(gray_image: GrayImage) -> Self {
         let platform = Vector2::new(gray_image.width(), gray_image.height());
         let image = Image::from_raw(platform.cast(), gray_image.into_raw());
@@ -69,63 +117,6 @@ impl LayerEncoder {
         encoder.write_image_data(self.runs);
         encoder.write_end();
         ser.into_inner()
-    }
-}
-
-impl EncodableLayer for LayerEncoder {
-    type Output = Layer;
-
-    fn new(platform: Vector2<u32>) -> Self {
-        Self {
-            platform,
-            runs: Vec::new(),
-        }
-    }
-
-    fn add_run(&mut self, length: u64, value: u8) {
-        self.runs.push(Run { length, value });
-    }
-
-    fn finish(
-        self,
-        config: &SliceConfig,
-        _exposure: &ExposureConfig,
-        _height: Milimeters,
-    ) -> Self::Output {
-        let nonzero = rle::bits::from_runs(&self.runs);
-        let chunks = rle::bits::chunks(&nonzero, config.platform_resolution.x as u64);
-
-        let mut min = Vector2::repeat(u64::MAX);
-        let mut max = Vector2::repeat(u64::MIN);
-        let mut islands = Clusters::default();
-
-        let width = config.platform_resolution.x as u64;
-        for row in 1..chunks.len() {
-            row_bounds(&chunks[row], width, row, &mut min, &mut max);
-            rle::bits::cluster_row_adjacency(&mut islands, &chunks, row - 1, row);
-        }
-
-        let islands = (islands.clusters())
-            .map(|(_, runs)| runs.iter().map(|r| r.size).sum::<u64>())
-            .collect::<Vec<_>>();
-        let smallest_area = islands.iter().min().copied().unwrap_or_default();
-        let largest_area = islands.iter().max().copied().unwrap_or_default();
-        let total_area = islands.iter().sum::<u64>();
-
-        let pixel_area = config.pixel_area();
-        Layer {
-            info: LayerInfo {
-                total_solid_area: total_area as f32 * pixel_area,
-                largest_area: largest_area as f32 * pixel_area,
-                smallest_area: smallest_area as f32 * pixel_area,
-                min_x: min.x as u32,
-                min_y: min.y as u32,
-                max_x: max.x as u32,
-                max_y: max.y as u32,
-                area_count: islands.len() as u32,
-            },
-            inner: self.image_data(),
-        }
     }
 }
 

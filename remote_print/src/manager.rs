@@ -8,7 +8,6 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 use clone_macro::clone;
-use common::{misc::random_string, slice::format::RasterFormat};
 use parking_lot::Mutex;
 use serde::Serialize;
 use soon::Soon;
@@ -133,18 +132,7 @@ impl RemotePrintManagerInner {
         }
     }
 
-    pub fn upload(
-        &self,
-        mainboard: &str,
-        data: Arc<Vec<u8>>,
-        mut filename: String,
-        format: RasterFormat,
-    ) -> Result<()> {
-        (!filename.is_empty()).then(|| filename.push('_'));
-        filename.push_str(&random_string(8));
-        filename.push('.');
-        filename.push_str(format.extension());
-
+    pub fn upload(&self, mainboard: &str, data: Arc<Vec<u8>>, filename: String) -> Result<()> {
         match self.protocol_version(mainboard).unwrap() {
             ProtocolVersion::V1 => self.v1.upload(mainboard, data, filename),
             ProtocolVersion::V3 => self.v3.upload(mainboard, data, filename),

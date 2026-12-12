@@ -1,22 +1,26 @@
 use std::{
+    borrow::Borrow,
     io::{Cursor, Read, Seek, Write},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use anyhow::Result;
 use common::{
+    container::rle::downsample::RunFlattenExt,
     progress::Progress,
-    serde::{DynamicSerializer, Serializer},
-    slice::{ExposureConfig, Height, SliceConfig, SliceMode, SlicedFile},
+    serde::Serializer,
+    slice::{ExposureConfig, Height, SliceConfig, SliceMode},
 };
 use image::{DynamicImage, RgbaImage};
 use nalgebra::{Vector2, Vector3};
-use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
+use rayon::iter::{
+    IndexedParallelIterator, IntoParallelIterator, IntoParallelRefIterator, ParallelIterator,
+};
 use serde::Serialize;
 use zip::{ZipArchive, ZipWriter, write::FileOptions};
 
 use crate::{
-    Layer, LayerDecoder, decode_png, encode_png,
+    LayerDecoder, LayerEncoder, decode_png, encode_png,
     layer::layers_bounds,
     read_to_bytes,
     types::{
@@ -37,7 +41,28 @@ pub struct File {
 }
 
 impl File {
-    pub fn from_layers(config: &SliceConfig, layers: Vec<Layer>, voxels: u64) -> Self {
+    pub fn encode<Layers, Layer>(
+        progress: &Progress,
+        config: &SliceConfig,
+        layers: Layers,
+        voxels: u64,
+    ) -> Self
+    where
+        Layers: IntoParallelIterator<Item = Layer>,
+        Layer: Borrow<common::slice::Layer>,
+    {
+        let layers = (layers.into_par_iter())
+            .map(|layer| {
+                let layer = layer.borrow();
+                let mut encoder = LayerEncoder::new(config.platform_resolution);
+                (layer.data.iter().copied())
+                    .run_flatten()
+                    .for_each(|run| encoder.add_run(run.length, run.value));
+                encoder.finish(config)
+            })
+            .inspect(|_| progress.add_complete(1))
+            .collect::<Vec<_>>();
+
         let (layers, layer_info): (Vec<_>, Vec<_>) =
             layers.into_iter().map(|x| (x.inner, x.info)).unzip();
 
@@ -196,18 +221,12 @@ impl File {
             )
         })
     }
-}
 
-impl SlicedFile for File {
-    fn serialize(&self, ser: &mut DynamicSerializer, progress: &Progress) {
-        self.serialize(ser, progress).unwrap();
-    }
-
-    fn set_preview(&mut self, preview: &RgbaImage) {
+    pub fn set_preview(&mut self, preview: &RgbaImage) {
         self.preview = preview.to_owned().into();
     }
 
-    fn slice_config(&self) -> SliceConfig {
+    pub fn slice_config(&self) -> SliceConfig {
         let platform_size = Vector3::new(
             self.options.x_pixel_size * self.options.p_width as f32,
             self.options.y_pixel_size * self.options.p_height as f32,
@@ -226,20 +245,5 @@ impl SlicedFile for File {
             first_layers: Height::Layers(0),
             transition_layers: Height::Layers(0),
         }
-    }
-
-    fn layer_count(&self) -> usize {
-        self.layers.len()
-    }
-
-    fn layers(&self, progress: &Progress) -> Vec<common::slice::Layer> {
-        progress.set_total(self.layers.len() as u64);
-        self.into_layers()
-            .inspect(|_| progress.add_complete(1))
-            .collect()
-    }
-
-    fn previews(&self) -> Vec<RgbaImage> {
-        vec![self.preview.to_rgba8()]
     }
 }

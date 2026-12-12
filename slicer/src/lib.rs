@@ -3,4 +3,3 @@
 pub mod geometry;
 pub mod post_process;
 pub mod slicer;
-pub mod util;

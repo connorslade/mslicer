@@ -9,9 +9,10 @@ use std::{
 use common::{
     container::{Run, rle::downsample::RunQueue},
     progress::Progress,
-    slice::{Layer, SliceConfig, SlicedFile},
+    slice::{Layer, SliceConfig},
 };
 use nalgebra::Vector2;
+use raster_format::RasterExposure;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
 #[derive(Clone)]
@@ -30,7 +31,7 @@ pub enum Source {
     Empty,
     File {
         path: PathBuf,
-        file: Arc<Box<dyn SlicedFile + Send + Sync>>,
+        file: Arc<RasterExposure>,
     },
     Loaded {
         config: SliceConfig,
@@ -182,8 +183,7 @@ impl Source {
     fn load(&self, progress: &Progress) -> Option<(SliceConfig, Arc<Vec<Layer>>)> {
         Some(match self {
             Source::File { file, .. } => {
-                let layers = file.layers(progress);
-                (file.slice_config(), Arc::new(layers))
+                (file.slice_config(), Arc::new(file.into_layers(progress)))
             }
             Source::Loaded { config, layers } => (config.clone(), layers.clone()),
             Source::Empty => return None,

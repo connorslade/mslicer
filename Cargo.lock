@@ -1412,6 +1412,7 @@ dependencies = [
  "common",
  "image",
  "nalgebra 0.34.1",
+ "rayon",
  "sha2",
 ]
 
@@ -2529,6 +2530,7 @@ dependencies = [
  "common",
  "image",
  "nalgebra 0.34.1",
+ "rayon",
 ]
 
 [[package]]
@@ -3408,6 +3410,7 @@ dependencies = [
  "parking_lot",
  "poll-promise",
  "rand 0.10.2",
+ "raster_format",
  "rayon",
  "remote_print",
  "rfd",
@@ -4627,6 +4630,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d6831663a5098ea164f89cff59c6284e95f4e3c76ce9848d4529f5ccca9bde"
 
 [[package]]
+name = "raster_format"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "common",
+ "ctb_format",
+ "goo_format",
+ "image",
+ "nanodlp_format",
+ "rayon",
+ "serde",
+]
+
+[[package]]
 name = "rav1e"
 version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5183,16 +5200,14 @@ dependencies = [
  "clone-macro",
  "common",
  "criterion",
- "ctb_format",
- "goo_format",
  "image",
  "imageproc",
  "itertools 0.14.0",
  "mesh_format",
  "nalgebra 0.34.1",
- "nanodlp_format",
  "num-integer",
  "ordered-float",
+ "raster_format",
  "rayon",
  "serde",
  "svg",
@@ -5662,6 +5677,7 @@ dependencies = [
  "ordered-float",
  "parking_lot",
  "rand 0.10.2",
+ "raster_format",
  "rayon",
  "slicer",
  "svg",

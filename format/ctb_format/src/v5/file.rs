@@ -1,22 +1,25 @@
 use std::{
+    borrow::Borrow,
     fmt::{self, Debug},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use anyhow::{Result, ensure};
 use common::{
+    container::rle::downsample::RunFlattenExt,
     progress::Progress,
     serde::{Deserializer, DynamicSerializer, Serializer, SliceDeserializer},
-    slice::{self, ExposureConfig, Height, SliceConfig, SliceMode, SlicedFile},
+    slice::{ExposureConfig, Height, SliceConfig, SliceMode},
     units::{Milimeters, MilimetersPerMinute, Seconds},
 };
-use image::RgbaImage;
 use nalgebra::{Vector2, Vector3, Vector4};
+use rayon::iter::{IntoParallelIterator, IntoParallelRefIterator, ParallelIterator};
 use sha2::{Digest, Sha256};
 
 use crate::{
     shared::{
-        DEFAULT_XOR_KEY, DISCLAIMER, PAGE_SIZE, PreviewImage, Section, read_string, scale_preview,
+        DEFAULT_XOR_KEY, DISCLAIMER, LayerDecoder, LayerEncoder, PAGE_SIZE, PreviewImage, Section,
+        read_string, scale_preview,
     },
     v5::{
         decrypt, encrypt, encrypt_in_place,
@@ -376,7 +379,27 @@ impl File {
 }
 
 impl File {
-    pub fn from_layers(config: &SliceConfig, layers: Vec<Layer>) -> Self {
+    pub fn encode<Layers, Layer>(
+        progress: &Progress,
+        config: &SliceConfig,
+        layers: Layers,
+        per_layer_settings: bool,
+    ) -> Self
+    where
+        Layers: IntoParallelIterator<Item = Layer>,
+        Layer: Borrow<common::slice::Layer>,
+    {
+        let layers = (layers.into_par_iter())
+            .map(|layer| {
+                let layer = layer.borrow();
+                let mut encoder = LayerEncoder::default();
+                (layer.data.iter().copied())
+                    .run_flatten()
+                    .for_each(|run| encoder.add_run(run.length, run.value));
+                encoder.finish_v5(&layer.exposure, layer.height)
+            })
+            .inspect(|_| progress.add_complete(1))
+            .collect::<Vec<_>>();
         let layer_count = layers.len();
 
         let epoch = SystemTime::now()
@@ -407,7 +430,7 @@ impl File {
             transition_layer_count: transition_layers,
             anti_alias_flag: 7,
             anti_alias_level: 0,
-            per_layer_settings: 0x40,
+            per_layer_settings: 0x40 * per_layer_settings as u8,
             print_time: 0,
             material_milliliters: 0.0,
             material_grams: 0.0,
@@ -443,22 +466,14 @@ impl File {
             rest_time_after_lift_2: Seconds::new(0.0),
         }
     }
-}
 
-impl SlicedFile for File {
-    fn serialize(&self, ser: &mut DynamicSerializer, progress: &Progress) {
-        progress.set_total(1);
-        self.serialize(ser);
-        progress.set_finished();
-    }
-
-    fn set_preview(&mut self, preview: &image::RgbaImage) {
+    pub fn set_preview(&mut self, preview: &image::RgbaImage) {
         let (large, small) = scale_preview(preview);
         self.large_preview = large;
         self.small_preview = small;
     }
 
-    fn slice_config(&self) -> SliceConfig {
+    pub fn slice_config(&self) -> SliceConfig {
         SliceConfig {
             mode: SliceMode::Raster,
             supersample: Default::default(),
@@ -487,22 +502,23 @@ impl SlicedFile for File {
         }
     }
 
-    fn layer_count(&self) -> usize {
-        self.layers.len()
-    }
+    pub fn into_layers(&self) -> impl ParallelIterator<Item = common::slice::Layer> {
+        self.layers.par_iter().map(|layer| {
+            let data = LayerDecoder::new(&layer.data).collect();
 
-    fn layers(&self, progress: &Progress) -> Vec<slice::Layer> {
-        progress.set_total(self.layers.len() as u64);
-        (self.layers.iter())
-            .map(|l| l.into_layer())
-            .inspect(|_| progress.add_complete(1))
-            .collect()
-    }
-
-    fn previews(&self) -> Vec<RgbaImage> {
-        [&self.large_preview, &self.small_preview]
-            .map(|x| x.into_image())
-            .to_vec()
+            common::slice::Layer::new(
+                data,
+                layer.position_z,
+                ExposureConfig {
+                    exposure_time: layer.exposure_time,
+                    exposure_delay: layer.rest_time_after_lift,
+                    pwm: layer.light_pwm as u8,
+                    lift_distance: layer.lift_height,
+                    lift_speed: layer.lift_speed.convert(),
+                    retract_speed: layer.retract_speed.convert(),
+                },
+            )
+        })
     }
 }
 

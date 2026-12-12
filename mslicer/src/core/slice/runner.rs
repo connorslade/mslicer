@@ -1,4 +1,4 @@
-use std::{sync::Arc, thread};
+use std::thread;
 
 use clone_macro::clone;
 use const_format::concatcp;
@@ -20,7 +20,7 @@ use crate::{
     render::camera::Camera,
     util::misc::invert_color,
 };
-use common::{progress::CombinedProgress, slice::SliceMode, units::Milimeter};
+use common::{progress::CombinedProgress, units::Milimeter};
 use slicer::{
     geometry::{bounds::Bounds3D, mesh::Mesh},
     slicer::{Slicer, SlicerModel},
@@ -141,23 +141,23 @@ impl App {
             move || {
                 let slice_operation = slice_operation.as_ref().unwrap();
 
-                match slicer.slice_config.mode {
-                    SliceMode::Raster => {
-                        let mut layers = slicer.slice_raster();
-                        let mut config = slicer.slice_config;
+                // match slicer.slice_config.mode {
+                //     SliceMode::Raster => {
+                let mut layers = slicer.slice_raster();
+                let mut config = slicer.slice_config;
 
-                        post_processing.process(&mut config, &mut layers, post_process);
-                        slice_operation.add_raster_result(config, layers, triangles);
-                    }
-                    SliceMode::Vector => {
-                        let layers = slicer.slice_vector();
-                        slice_operation.add_vector_result(
-                            slicer.slice_config,
-                            Arc::new(layers),
-                            triangles,
-                        );
-                    }
-                }
+                post_processing.process(&mut config, &mut layers, post_process);
+                slice_operation.add_raster_result(config, layers, triangles);
+                //     }
+                //     SliceMode::Vector => {
+                //         let layers = slicer.slice_vector();
+                //         slice_operation.add_vector_result(
+                //             slicer.slice_config,
+                //             Arc::new(layers),
+                //             triangles,
+                //         );
+                //     }
+                // }
             }
         ));
     }

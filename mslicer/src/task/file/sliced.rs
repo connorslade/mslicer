@@ -4,15 +4,16 @@ use clone_macro::clone;
 use common::{
     progress::{CombinedProgress, Progress},
     serde::DynamicSerializer,
-    slice::{
-        Layer, SliceConfig,
-        format::{Format, RasterFormat},
-    },
+    slice::{Layer, SliceConfig},
 };
 use image::RgbaImage;
+use raster_format::{
+    RasterExposure,
+    format::{LazyRasterFormat, export::RasterExportFormat},
+};
 
 use crate::{
-    core::slice::{SliceOperation, result::GenericSliceData},
+    core::slice::SliceOperation,
     interface::panels::Tab,
     task::{PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
 };
@@ -24,14 +25,21 @@ pub struct SaveSliced {
 }
 
 impl SaveSliced {
+    // todo: clean up ↓
     pub fn new(
-        (format, file, config, preview): (Format, GenericSliceData, SliceConfig, Arc<RgbaImage>),
+        (format, layers, config, preview): (
+            RasterExportFormat,
+            Arc<Vec<Layer>>,
+            SliceConfig,
+            Arc<RgbaImage>,
+        ),
         file_name: String,
         callback: impl FnOnce(Vec<u8>) + Send + 'static,
     ) -> Self {
         let progress = CombinedProgress::new();
         let handle = TaskThread::spawn(clone!([progress], move || {
-            let file = file.file(&progress[0], &config, &preview, format);
+            let mut file = RasterExposure::from_layers(&progress[0], &config, &*layers, format);
+            file.set_preview(&preview);
 
             let mut serializer = DynamicSerializer::new();
             file.serialize(&mut serializer, &progress[1]);
@@ -80,11 +88,16 @@ impl LoadSliced {
 
         let handle = TaskThread::spawn(clone!([path, progress], move || {
             let ext = path.extension().unwrap().to_string_lossy();
-            let format = RasterFormat::from_extension(&ext).unwrap();
+            let format = LazyRasterFormat::from_extension(&ext).unwrap();
 
             let file = File::open(path).unwrap();
-            let file = slicer::util::load_sliced(&format, file).unwrap();
-            (file.slice_config(), file.layers(&progress), file.previews())
+            let file = RasterExposure::deserialize_reader(format, file).unwrap();
+
+            (
+                file.slice_config(),
+                file.into_layers(&progress),
+                file.previews(),
+            )
         }));
 
         Self {

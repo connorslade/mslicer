@@ -1,11 +1,6 @@
 use std::{collections::HashSet, sync::Arc};
 
-use common::{
-    progress::Progress,
-    serde::{DynamicSerializer, Serializer},
-    slice::{SliceConfig, SliceMode, SlicedFile, VectorLayer},
-    units::Milimeter,
-};
+use common::{serde::Serializer, slice::VectorLayer, units::Milimeter};
 use nalgebra::Vector2;
 use ordered_float::OrderedFloat;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
@@ -135,33 +130,8 @@ impl SvgFile {
 
         ser.write_bytes(svg.to_string().as_bytes());
     }
-}
 
-impl SlicedFile for SvgFile {
-    fn serialize(&self, ser: &mut DynamicSerializer, progress: &Progress) {
-        self.serialize(ser);
-        progress.set_total(1);
-        progress.set_finished();
-    }
-
-    fn set_preview(&mut self, _preview: &image::RgbaImage) {}
-
-    fn slice_config(&self) -> common::slice::SliceConfig {
-        SliceConfig {
-            mode: SliceMode::Vector,
-            ..SliceConfig::default()
-        }
-    }
-
-    fn layer_count(&self) -> usize {
+    pub fn layer_count(&self) -> usize {
         self.layers.len()
-    }
-
-    fn layers(&self, _progress: &Progress) -> Vec<common::slice::Layer> {
-        vec![]
-    }
-
-    fn previews(&self) -> Vec<image::RgbaImage> {
-        vec![]
     }
 }

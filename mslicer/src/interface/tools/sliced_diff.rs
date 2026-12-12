@@ -1,14 +1,13 @@
 use std::{fs::File, mem, sync::Arc};
 
-use common::{misc::separate_thousands, slice::format::RasterFormat};
+use common::misc::separate_thousands;
 use const_format::concatcp;
 use egui::{Button, CollapsingHeader, ComboBox, DragValue, RichText, Ui, vec2};
 use egui_phosphor::regular::{FOLDER_OPEN, INFO, STACK_SIMPLE, SWAP};
-use slicer::util;
+use raster_format::{RasterExposure, format::LazyRasterFormat};
 use tools::sliced_diff::{Difference, Source, SourceId};
 
 use crate::{
-    core::slice::result::GenericSliceData,
     generator_tool,
     interface::{components::grid, popup::PopupApp},
     task::FileDialog,
@@ -112,7 +111,6 @@ fn source_ui(app: &mut PopupApp, ui: &mut Ui, id: SourceId) {
 
         if let Some(result) = app.slice_operation.as_ref().map(|x| x.result())
             && let Some(result) = result.as_ref()
-            && let GenericSliceData::Raster { data, .. } = result.slice_data()
         {
             if ui
                 .button(STACK_SIMPLE)
@@ -121,7 +119,7 @@ fn source_ui(app: &mut PopupApp, ui: &mut Ui, id: SourceId) {
             {
                 *source = Source::Loaded {
                     config: result.config.clone(),
-                    layers: Arc::new(data),
+                    layers: Arc::new(result.inner.layers.clone()),
                 };
             }
         } else {
@@ -138,11 +136,12 @@ fn source_ui(app: &mut PopupApp, ui: &mut Ui, id: SourceId) {
                 move |app, path, _tasks| {
                     let file = File::open(path).unwrap();
                     let ext = path.extension().unwrap().to_string_lossy();
-                    let format = RasterFormat::from_extension(&ext).unwrap();
+                    let format = LazyRasterFormat::from_extension(&ext).unwrap();
 
+                    let file = RasterExposure::deserialize_reader(format, file).unwrap();
                     *app.state.tools.sliced_diff.source_mut(id) = Source::File {
                         path: path.to_path_buf(),
-                        file: Arc::new(util::load_sliced(&format, file).unwrap()),
+                        file: Arc::new(file),
                     };
                 },
             ));

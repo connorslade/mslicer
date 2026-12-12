@@ -2,7 +2,7 @@ use std::{iter, ops::Deref, sync::Arc, time::Instant};
 
 use common::{
     progress::{CombinedProgress, Progress},
-    slice::{Layer, SliceConfig, VectorLayer, print_time},
+    slice::{Layer, SliceConfig, print_time},
     units::{CubicMilimeters, Micrometers, Milimeters},
 };
 use image::RgbaImage;
@@ -14,7 +14,7 @@ use crate::{
     core::{
         slice::{
             annotations::Annotations,
-            result::{RasterSliceResult, SliceResult, VectorSliceResult},
+            result::{RasterSliceResult, SliceResult},
         },
         state::PreviewModel,
     },
@@ -143,26 +143,26 @@ impl SliceOperationInner {
         });
     }
 
-    pub fn add_vector_result(
-        &self,
-        config: SliceConfig,
-        layers: Arc<Vec<VectorLayer>>,
-        triangles: Option<u64>,
-    ) {
-        let elapsed = self.start_time.elapsed();
-        info!("Vector slice operation completed in {:?}", elapsed);
-
-        self.result().replace(SliceResult {
-            config,
-            elapsed,
-            fresh: true,
-            sliced: true,
-            triangles,
-
-            variable_layer_thickness: None,
-            inner: VectorSliceResult { layers }.into(),
-        });
-    }
+    //     pub fn add_vector_result(
+    //         &self,
+    //         config: SliceConfig,
+    //         layers: Arc<Vec<VectorLayer>>,
+    //         triangles: Option<u64>,
+    //     ) {
+    //         let elapsed = self.start_time.elapsed();
+    //         info!("Vector slice operation completed in {:?}", elapsed);
+    //
+    //         self.result().replace(SliceResult {
+    //             config,
+    //             elapsed,
+    //             fresh: true,
+    //             sliced: true,
+    //             triangles,
+    //
+    //             variable_layer_thickness: None,
+    //             inner: VectorSliceResult { layers }.into(),
+    //         });
+    //     }
 
     pub fn set_loaded(&self) {
         self.result().as_mut().unwrap().sliced = false;

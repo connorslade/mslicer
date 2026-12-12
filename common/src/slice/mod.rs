@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use image::RgbaImage;
 use nalgebra::{Vector2, Vector3};
 
 mod config;
@@ -12,42 +11,8 @@ pub use format::SliceMode;
 
 use crate::{
     container::Run,
-    progress::Progress,
-    serde::DynamicSerializer,
     units::{Milimeters, Seconds},
 };
-
-/// Boxed [`SlicedFile`].
-pub type DynSlicedFile = Box<dyn SlicedFile + Send + Sync>;
-
-/// Sliced file interface.
-///
-/// Implemented by all format File types.
-pub trait SlicedFile {
-    fn serialize(&self, ser: &mut DynamicSerializer, progress: &Progress);
-    fn set_preview(&mut self, preview: &RgbaImage);
-    fn slice_config(&self) -> SliceConfig;
-
-    fn layer_count(&self) -> usize;
-    fn layers(&self, progress: &Progress) -> Vec<Layer>;
-    fn previews(&self) -> Vec<RgbaImage>;
-}
-
-/// Layer encoder interface.
-///
-/// Implemented by all format layer encoders.
-pub trait EncodableLayer {
-    type Output: Send;
-
-    fn new(platform: Vector2<u32>) -> Self;
-    fn add_run(&mut self, length: u64, value: u8);
-    fn finish(
-        self,
-        config: &SliceConfig,
-        exposure: &ExposureConfig,
-        height: Milimeters,
-    ) -> Self::Output;
-}
 
 /// Format agnostic sliced file info.
 pub struct SliceInfo {

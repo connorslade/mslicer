@@ -33,6 +33,7 @@
 - Show correct keybind in sliced panel
 - Rename 'Workspace' panel to 'Preferences'
 - Added Machine section to slice config panel
+- Don't limit remote print upload filetypes
 
 ## v0.10.1 &mdash; November 2nd, 2026
 

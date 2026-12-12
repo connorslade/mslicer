@@ -127,3 +127,13 @@ impl<const N: usize> Default for CombinedProgress<N> {
         Self::new()
     }
 }
+
+pub fn dummy_progress<F, R>(progress: &Progress, func: F) -> R
+where
+    F: FnOnce() -> R,
+{
+    progress.set_total(1);
+    let out = func();
+    progress.set_finished();
+    out
+}
