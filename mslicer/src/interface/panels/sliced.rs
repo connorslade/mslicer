@@ -165,7 +165,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                                         file.set_preview(&slice_operation.preview());
 
                                         let mut serializer = DynamicSerializer::new();
-                                        file.serialize(&mut serializer, &Progress::new()).unwrap(); // todo: dont crash
+                                        file.serialize(&mut serializer, &Progress::new());
                                         let data = Arc::new(serializer.into_inner());
 
                                         name_popup(client.mainboard.clone(), data)

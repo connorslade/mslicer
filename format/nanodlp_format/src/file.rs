@@ -132,46 +132,45 @@ impl File {
         }
     }
 
-    pub fn serialize<T: Serializer>(&self, ser: &mut T, progress: &Progress) -> Result<()> {
+    pub fn serialize<T: Serializer>(&self, ser: &mut T, progress: &Progress) {
         let mut bytes = Vec::new();
         let mut zip = ZipWriter::new(Cursor::new(&mut bytes));
 
-        fn serialize_file<W, T>(zip: &mut ZipWriter<W>, name: &str, value: &T) -> Result<()>
+        fn serialize_file<W, T>(zip: &mut ZipWriter<W>, name: &str, value: &T)
         where
             W: Write + Seek,
             T: Serialize,
         {
-            zip.start_file(name, FileOptions::DEFAULT)?;
-            serde_json::to_writer_pretty(zip, &value)?;
-            Ok(())
+            zip.start_file(name, FileOptions::DEFAULT).unwrap();
+            serde_json::to_writer_pretty(zip, &value).unwrap();
         }
 
-        serialize_file(&mut zip, "meta.json", &self.meta)?;
-        serialize_file(&mut zip, "info.json", &self.layer_info)?;
-        serialize_file(&mut zip, "plate.json", &self.plate)?;
-        serialize_file(&mut zip, "profile.json", &self.profile)?;
+        serialize_file(&mut zip, "meta.json", &self.meta);
+        serialize_file(&mut zip, "info.json", &self.layer_info);
+        serialize_file(&mut zip, "plate.json", &self.plate);
+        serialize_file(&mut zip, "profile.json", &self.profile);
 
         // The actual NanoDLP software seems to work with options.json, but this
         // is not currently recognized by UVTools like slicer.json is. Not sure
         // whats going on here, but to maximize compatibility Ill just output
-        // both?
-        serialize_file(&mut zip, "options.json", &self.options)?;
-        serialize_file(&mut zip, "slicer.json", &self.options)?;
+        // both
+        serialize_file(&mut zip, "options.json", &self.options);
+        serialize_file(&mut zip, "slicer.json", &self.options);
 
-        zip.start_file("3d.png", FileOptions::DEFAULT)?;
-        zip.write_all(&encode_png(&self.preview)?)?;
+        zip.start_file("3d.png", FileOptions::DEFAULT).unwrap();
+        zip.write_all(&encode_png(&self.preview)).unwrap();
 
         progress.set_total(self.layers.len() as u64);
         for (i, layer) in self.layers.iter().enumerate() {
             progress.set_complete(i as u64);
-            zip.start_file(format!("{}.png", i + 1), FileOptions::DEFAULT)?;
-            zip.write_all(layer)?;
+            zip.start_file(format!("{}.png", i + 1), FileOptions::DEFAULT)
+                .unwrap();
+            zip.write_all(layer).unwrap();
         }
 
         drop(zip);
         ser.write_bytes(&bytes);
         progress.set_finished();
-        Ok(())
     }
 
     pub fn deserialize<T: Read + Seek>(reader: T) -> Result<Self> {

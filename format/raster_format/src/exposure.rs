@@ -5,7 +5,7 @@ use std::{
 
 use anyhow::{Result, bail};
 use common::{
-    progress::Progress,
+    progress::{Progress, dummy_progress},
     serde::{Serializer, SliceDeserializer},
     slice::SliceConfig,
 };
@@ -63,11 +63,11 @@ impl RasterExposure {
         }
     }
 
-    pub fn serialize<T: Serializer>(&self, ser: &mut T, progress: &Progress) -> Result<()> {
+    pub fn serialize<T: Serializer>(&self, ser: &mut T, progress: &Progress) {
         match self {
-            RasterExposure::Goo(file) => dummy(progress, || file.serialize(ser)),
-            RasterExposure::CtbEncrypted(file) => dummy(progress, || file.serialize(ser)),
-            RasterExposure::CtbLegacy(file) => dummy(progress, || file.serialize(ser)),
+            RasterExposure::Goo(file) => dummy_progress(progress, || file.serialize(ser)),
+            RasterExposure::CtbEncrypted(file) => dummy_progress(progress, || file.serialize(ser)),
+            RasterExposure::CtbLegacy(file) => dummy_progress(progress, || file.serialize(ser)),
             RasterExposure::NanoDLP(file) => file.serialize(ser, progress),
         }
     }
@@ -162,11 +162,4 @@ impl RasterExposure {
             RasterExposure::NanoDLP(file) => vec![file.preview.to_rgba8()],
         }
     }
-}
-
-fn dummy(progress: &Progress, func: impl FnOnce()) -> Result<()> {
-    progress.set_total(1);
-    func();
-    progress.set_finished();
-    Ok(())
 }
