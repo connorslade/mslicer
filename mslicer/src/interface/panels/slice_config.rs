@@ -2,7 +2,9 @@ use std::borrow::Cow;
 
 use asset_data::DEFAULT_PRINTERS;
 use const_format::concatcp;
-use egui::{Color32, ComboBox, Context, DragValue, Grid, Ui, Widget, emath::OrderedFloat};
+use egui::{
+    Align, Color32, ComboBox, Context, DragValue, Grid, Layout, Ui, Widget, emath::OrderedFloat,
+};
 use egui_extras::{Column, TableBuilder};
 use egui_phosphor::regular::{
     ARROW_COUNTER_CLOCKWISE, ARROW_LINE_DOWN, ARROW_LINE_UP, CHECK_CIRCLE, INFO, LINK_BREAK,
@@ -48,6 +50,11 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
             || app.project.printer != app.config.default_printer,
         |ui| {
             ui.horizontal_wrapped(|ui| {
+                if ui.button(concatcp!(NOTE_PENCIL, " Set Default")).clicked() {
+                    app.config.default_slice_config = app.project.slice_config.clone();
+                    app.config.default_printer = app.project.printer;
+                }
+
                 if ui
                     .button(concatcp!(ARROW_COUNTER_CLOCKWISE, " Reset to Default"))
                     .clicked()
@@ -56,42 +63,25 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                     app.project.printer = app.config.default_printer;
                     // todo: update bounds, history
                 }
-
-                if ui.button(concatcp!(NOTE_PENCIL, " Set Default")).clicked() {
-                    app.config.default_slice_config = app.project.slice_config.clone();
-                    app.config.default_printer = app.project.printer;
-                }
             });
         },
     );
+
     ui.add_space(8.0);
+    let user_presets = &app.config.printers;
+    let preset = app.project.printer.resolve(user_presets);
+    ui.horizontal(|ui| {
+        ui.heading("Machine");
 
-    grid("slice_config").show(ui, |ui| {
-        ui.label("Slice Mode");
-        let slice_config = &mut app.project.slice_config;
-        let old_mode = slice_config.mode;
-        ComboBox::from_id_salt("slice_mode")
-            .selected_text(slice_config.mode.name())
-            .show_ui(ui, |ui| {
-                for format in SliceMode::ALL {
-                    ui.selectable_value(&mut slice_config.mode, format, format.name());
-                }
-            });
-        if slice_config.mode != old_mode {
-            app.history.track(SliceConfigChange::Mode(old_mode).into());
-        }
-        ui.end_row();
-
-        ui.label("Printer");
-        let user_presets = &app.config.printers;
-        let preset = app.project.printer.resolve(user_presets);
-        ui.horizontal(|ui| {
-            ui.style_mut().spacing.item_spacing.x = 4.0;
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ComboBox::from_id_salt("printer")
                 .selected_text(match preset.clone() {
                     ResolvedPrinterRef::Unset => Cow::Borrowed("Unset"),
                     ResolvedPrinterRef::Custom => Cow::Borrowed("Custom"),
-                    ResolvedPrinterRef::Preset(printer) => printer.name,
+                    ResolvedPrinterRef::Preset(None, printer) => printer.name,
+                    ResolvedPrinterRef::Preset(Some(brand), printer) => {
+                        Cow::Owned(format!("{brand} {}", printer.name))
+                    }
                 })
                 .show_ui(ui, |ui| {
                     match printer_presets(ui, &app.config, &app.project.printer) {
@@ -107,13 +97,32 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                         }
                     }
                 });
+            ui.take_available_width();
         });
-        ui.end_row();
+    });
 
-        let slice_config = &mut app.project.slice_config;
-        if let ResolvedPrinterRef::Custom = preset {
+    ui.add_space(8.0);
+    let slice_config = &mut app.project.slice_config;
+    ui.collapsing("Specifications", |ui| {
+        // todo: do better than just disabling the whole ui block
+        app.project.printer.is_builtin().then(|| ui.disable());
+        grid("custom_printer").show(ui, |ui| {
             let platform = &mut slice_config.platform_size;
             let old_platform = *platform;
+
+            ui.label("Slice Mode");
+            let old_mode = slice_config.mode;
+            ComboBox::from_id_salt("slice_mode")
+                .selected_text(slice_config.mode.name())
+                .show_ui(ui, |ui| {
+                    for format in SliceMode::ALL {
+                        ui.selectable_value(&mut slice_config.mode, format, format.name());
+                    }
+                });
+            if slice_config.mode != old_mode {
+                app.history.track(SliceConfigChange::Mode(old_mode).into());
+            }
+            ui.end_row();
 
             ui.label("Resolution");
             let old_resolution = slice_config.platform_resolution;
@@ -126,7 +135,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
             );
             ui.end_row();
 
-            ui.label("Volume (mm)");
+            ui.label("Volume");
             let mut editing = false;
             ui.horizontal(|ui| {
                 (DragValue::new(platform.x.raw_mut()).ui(ui)).being_edited(&mut editing);
@@ -134,6 +143,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                 (DragValue::new(platform.y.raw_mut()).ui(ui)).being_edited(&mut editing);
                 ui.label("×");
                 (DragValue::new(platform.z.raw_mut()).ui(ui)).being_edited(&mut editing);
+                ui.take_available_width();
             });
             history_tracked_value(
                 (editing, ui, &mut app.history),
@@ -147,8 +157,29 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                 (app.project.models.iter_mut())
                     .for_each(|model| model.update_oob(&slice_config.platform_size));
             }
-        }
+        });
+    });
 
+    ui.collapsing("Export", |ui| {
+        ui.visuals_mut().collapsing_header_frame = false;
+        //         grid("export_params").show(ui, |ui| {
+        //             ui.label("Exposure Definition");
+        //             ui.horizontal(|ui| {
+        //                 ComboBox::from_id_salt("layer_settings")
+        //                     .selected_text("Per Layer")
+        //                     .show_ui(ui, |ui| {});
+        //                 ui.take_available_width();
+        //             });
+        //             ui.end_row();
+        //         });
+        //
+        //         ui.collapsing("NanoDLP", |ui| {});
+    });
+
+    ui.add_space(8.0);
+    ui.heading("Exposure");
+    grid("slice_config").show(ui, |ui| {
+        let slice_config = &mut app.project.slice_config;
         ui.label("Layer Height");
         ui.horizontal(|ui| {
             let old_slice_height = slice_config.slice_height;
@@ -595,6 +626,7 @@ fn edit_presets(app: &mut PopupApp, ui: &mut Ui) -> bool {
                 validated: false,
 
                 // why these values?
+                slice_mode: SliceMode::Raster,
                 resolution: Vector2::new(10_000, 5_000),
                 volume: Vector3::repeat(100.0).map(Milimeters::new),
             });

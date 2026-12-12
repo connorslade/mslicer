@@ -232,7 +232,7 @@ impl Change {
             Self::Printer(printer) => {
                 let slice_config = &mut app.project.slice_config;
                 let resolve = printer.resolve(&app.config.printers);
-                if let ResolvedPrinterRef::Preset(preset) = resolve {
+                if let ResolvedPrinterRef::Preset(_, preset) = resolve {
                     slice_config.platform_resolution = preset.resolution;
                     slice_config.platform_size = preset.volume;
                     // todo: update bounds

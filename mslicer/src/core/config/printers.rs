@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use asset_data::{DEFAULT_PRINTERS, PrinterPreset as PrinterPresetData};
 use common::{
     serde::{Deserializer, Serializer},
-    slice::SliceConfig,
+    slice::{SliceConfig, SliceMode},
     units::{Milimeter, Milimeters},
 };
 use nalgebra::{Vector2, Vector3};
@@ -15,6 +15,7 @@ pub struct PrinterPreset {
     pub guid: PresetGuid,
     pub validated: bool,
 
+    pub slice_mode: SliceMode,
     pub resolution: Vector2<u32>,
     pub volume: Vector3<Milimeters>,
 }
@@ -31,7 +32,7 @@ pub enum PrinterRef {
 pub enum ResolvedPrinterRef {
     Unset,
     Custom,
-    Preset(PrinterPreset),
+    Preset(Option<&'static str>, PrinterPreset),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,18 +46,22 @@ impl PresetGuid {
         Self { inner }
     }
 
-    pub fn is_global(&self) -> bool {
+    pub fn is_builtin(&self) -> bool {
         self.inner & (1 << 31) == 0
     }
 
-    pub fn resolve(self, user: &[PrinterPreset]) -> Option<PrinterPreset> {
-        if self.is_global() {
-            (DEFAULT_PRINTERS.iter())
-                .flat_map(|x| x.1)
-                .find(|x| x.guid == self.inner)
-                .map(PrinterPreset::from)
+    pub fn resolve(self, user: &[PrinterPreset]) -> Option<(Option<&'static str>, PrinterPreset)> {
+        if self.is_builtin() {
+            DEFAULT_PRINTERS.iter().find_map(|(brand, presets)| {
+                presets
+                    .iter()
+                    .find(|preset| preset.guid == self.inner)
+                    .map(|preset| (Some(*brand), PrinterPreset::from(preset)))
+            })
         } else {
-            user.iter().find(|x| x.guid == self).cloned()
+            user.iter()
+                .find(|x| x.guid == self)
+                .map(|x| (None, x.clone()))
         }
     }
 }
@@ -64,6 +69,14 @@ impl PresetGuid {
 impl PrinterRef {
     pub fn is_unset(&self) -> bool {
         matches!(self, Self::Unset)
+    }
+
+    pub fn is_builtin(&self) -> bool {
+        match self {
+            PrinterRef::Unset => true,
+            PrinterRef::Custom => false,
+            PrinterRef::Preset(guid) => guid.is_builtin(),
+        }
     }
 
     pub fn is_custom(&self) -> bool {
@@ -84,7 +97,7 @@ impl PrinterRef {
 
             // If preset is not found, fall back to expectantly specified values
             PrinterRef::Preset(preset) => match preset.resolve(user) {
-                Some(preset) => ResolvedPrinterRef::Preset(preset),
+                Some((brand, preset)) => ResolvedPrinterRef::Preset(brand, preset),
                 None => ResolvedPrinterRef::Custom,
             },
         }
@@ -117,7 +130,7 @@ impl ResolvedPrinterRef {
         match self {
             ResolvedPrinterRef::Unset => PrinterRef::Unset,
             ResolvedPrinterRef::Custom => PrinterRef::Custom,
-            ResolvedPrinterRef::Preset(preset) => PrinterRef::Preset(preset.guid),
+            ResolvedPrinterRef::Preset(_, preset) => PrinterRef::Preset(preset.guid),
         }
     }
 }
@@ -141,6 +154,7 @@ impl From<&PrinterPresetData> for PrinterPreset {
             guid: PresetGuid { inner: value.guid },
             validated: value.validated,
 
+            slice_mode: SliceMode::Raster,
             resolution: value.resolution.into(),
             volume: Vector3::from(value.volume).map(Milimeters::new),
         }

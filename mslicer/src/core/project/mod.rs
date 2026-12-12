@@ -106,7 +106,8 @@ impl Project {
 
     pub fn set_printer(&mut self, printer: ResolvedPrinterRef) {
         self.printer = printer.as_ref();
-        if let ResolvedPrinterRef::Preset(printer) = printer {
+        if let ResolvedPrinterRef::Preset(_, printer) = printer {
+            self.slice_config.mode = printer.slice_mode;
             self.slice_config.platform_resolution = printer.resolution;
             self.slice_config.platform_size = printer.volume;
         }

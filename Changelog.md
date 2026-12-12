@@ -32,6 +32,7 @@
 - Move bottom/transition layer setting into bottom exposure dropdown
 - Show correct keybind in sliced panel
 - Rename 'Workspace' panel to 'Preferences'
+- Added Machine section to slice config panel
 
 ## v0.10.1 &mdash; November 2nd, 2026
 
