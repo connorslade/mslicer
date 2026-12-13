@@ -49,6 +49,8 @@ impl Slicer {
 // this can be made more efficient with some kinda spacial partitioning system
 // (it's currently like n²), but it's like whatever. its fast enough for what
 // i'm doing.
+//
+// actually i think matching points should be bit exact, so no need for any of this
 fn join_segments(segments_raw: &[Vector2<f32>]) -> Vec<Vec<Vector2<f32>>> {
     const DISTANCE_CUTOFF: f32 = 0.5;
 

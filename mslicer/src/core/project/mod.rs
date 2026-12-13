@@ -16,6 +16,7 @@ use common::{
     slice::{Layer, SliceConfig},
     units::Milimeters,
 };
+use raster_format::format::export::ExportOptions;
 use slicer::post_process::{
     elephant_foot_fixer::ElephantFootFixer, variable_layer_height::VariableLayerHeight,
 };
@@ -31,6 +32,7 @@ pub struct Project {
     pub notes: String,
 
     pub slice_config: SliceConfig,
+    pub export: ExportOptions,
     pub printer: PrinterRef,
     pub support_config: SupportConfig,
     pub post_processing: PostProcessing,

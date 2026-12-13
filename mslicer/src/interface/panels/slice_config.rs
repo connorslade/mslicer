@@ -162,18 +162,40 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
 
     ui.collapsing("Export", |ui| {
         ui.visuals_mut().collapsing_header_frame = false;
-        //         grid("export_params").show(ui, |ui| {
-        //             ui.label("Exposure Definition");
-        //             ui.horizontal(|ui| {
-        //                 ComboBox::from_id_salt("layer_settings")
-        //                     .selected_text("Per Layer")
-        //                     .show_ui(ui, |ui| {});
-        //                 ui.take_available_width();
-        //             });
-        //             ui.end_row();
-        //         });
-        //
-        //         ui.collapsing("NanoDLP", |ui| {});
+
+        ui.collapsing("Goo", |ui| {
+            let options = &mut app.project.export.goo;
+            grid("export_goo").show(ui, |ui| {
+                ui.label("Exposure Definition");
+                ui.horizontal(|ui| {
+                    let text = ["Per File", "Per Layer"][options.per_layer_settings as usize];
+                    ComboBox::from_id_salt("layer_settings")
+                        .selected_text(text)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut options.per_layer_settings, false, "Per File");
+                            ui.selectable_value(&mut options.per_layer_settings, true, "Per Layer");
+                        });
+                    ui.take_available_width();
+                });
+                ui.end_row();
+            });
+        });
+
+        // todo: merge ctb formats!!
+        ui.collapsing("Ctb Encrypted", |ui| {
+            let options = &mut app.project.export.ctb_encrypted;
+            //
+        });
+
+        ui.collapsing("Ctb Legacy", |ui| {
+            let options = &mut app.project.export.ctb_legacy;
+            //
+        });
+
+        ui.collapsing("NanoDLP", |ui| {
+            let options = &mut app.project.export.nanodlp;
+            //
+        });
     });
 
     ui.add_space(8.0);

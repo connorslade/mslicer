@@ -34,6 +34,8 @@
 - Rename 'Workspace' panel to 'Preferences'
 - Added Machine section to slice config panel
 - Don't limit remote print upload filetypes
+- Removed half-baked 'Vector' slice mode
+- Export format specific options
 
 ## v0.10.1 &mdash; November 2nd, 2026
 

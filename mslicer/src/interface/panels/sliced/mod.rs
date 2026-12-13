@@ -15,10 +15,7 @@ use image::RgbaImage;
 use nalgebra::Vector2;
 use raster_format::{
     SlicedFile,
-    format::{
-        Format,
-        export::{ExportOptions, FileExport},
-    },
+    format::{Format, export::FileExport},
 };
 use rayon::iter::IntoParallelRefIterator;
 
@@ -159,7 +156,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                                     &Progress::new(),
                                     &result.config,
                                     result.layers.par_iter(),
-                                    FileExport::CtbEncrypted(Default::default()),
+                                    app.project.export.for_format(Format::CtbEncrypted),
                                 );
                                 file.set_preview(&slice_operation.preview());
 
@@ -175,10 +172,8 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
 
                 ui.menu_button(concatcp!(FLOPPY_DISK_BACK, " Save"), |ui| {
                     ui.set_width(150.0);
-                    let params = ExportOptions::default(); // todo!!!
-
                     for format in Format::ALL {
-                        let export = params.for_format(format);
+                        let export = app.project.export.for_format(format);
                         let disabled = result.variable_layer_thickness.is_some()
                             && !export.supports_variable_layer_height();
 

@@ -7,12 +7,12 @@ pub enum FileExport {
     NanoDlp(NanoDlpExportOptions),
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct ExportOptions {
-    goo: GooExportOptions,
-    ctb_encrypted: CtbEncryptedExportOptions,
-    ctb_legacy: CtbLegacyExportOptions,
-    nanodlp: NanoDlpExportOptions,
+    pub goo: GooExportOptions,
+    pub ctb_encrypted: CtbEncryptedExportOptions,
+    pub ctb_legacy: CtbLegacyExportOptions,
+    pub nanodlp: NanoDlpExportOptions,
 }
 
 #[derive(Default, Clone)]

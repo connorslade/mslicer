@@ -267,6 +267,7 @@ impl Project {
             slice_config,
             support_config: Default::default(),
             post_processing,
+            export: todo!(),
 
             models,
             collections,
