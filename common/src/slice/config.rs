@@ -17,7 +17,7 @@ use crate::{
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct SliceConfig {
-    pub mode: SliceMode,
+    pub mode: SliceMode, // todo: this is dumb
     pub supersample: Supersample,
     pub exposure_remap: ExposureRemap,
 

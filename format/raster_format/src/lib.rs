@@ -1,4 +1,4 @@
-mod exposure;
+mod file;
 pub mod format;
 
-pub use self::exposure::RasterExposure;
+pub use self::file::SlicedFile;

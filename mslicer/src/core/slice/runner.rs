@@ -4,20 +4,19 @@ use clone_macro::clone;
 use const_format::concatcp;
 use egui_phosphor::regular::CARET_RIGHT;
 use nalgebra::Vector3;
-use parking_lot::Mutex;
 use tracing::info;
 
 use crate::{
     core::{
         App,
-        slice::{InteractivePreviews, SliceOperation},
+        slice::{PreviewState, SliceOperation},
         state::PreviewModel,
     },
     interface::{
         panels::Tab,
         popup::{Popup, PopupIcon},
     },
-    render::camera::Camera,
+    render::workspace::model::preview_camera,
     util::misc::invert_color,
 };
 use common::{progress::CombinedProgress, units::Milimeter};
@@ -110,29 +109,16 @@ impl App {
         }
 
         let preview = &self.config.render.preview;
-
-        let aspect = preview.size.x as f32 / preview.size.y as f32;
-        let (target, radius) = bounds.bounding_sphere();
-        let mut camera = Camera {
-            fov: preview.fov,
-            target,
-            ..Default::default()
-        };
-        camera.visible_sphere(aspect, radius);
-
-        let previews = InteractivePreviews {
-            camera: Mutex::new(camera),
-            models: preview_models,
-        };
+        let camera = preview_camera(preview, bounds);
+        let preview = PreviewState::new(preview_models, camera);
 
         let slicer = Slicer::new(slice_config, out);
         let post_process = CombinedProgress::new();
         let slice_operation =
-            SliceOperation::new(slicer.progress(), post_process.clone(), Some(previews));
+            SliceOperation::new(slicer.progress(), post_process.clone(), Some(preview));
         self.slice_operation.replace(slice_operation);
         self.panels.focus_tab(Tab::Sliced);
 
-        let triangles = Some(triangles);
         thread::spawn(clone!(
             [
                 { self.slice_operation } as slice_operation,
@@ -141,23 +127,11 @@ impl App {
             move || {
                 let slice_operation = slice_operation.as_ref().unwrap();
 
-                // match slicer.slice_config.mode {
-                //     SliceMode::Raster => {
                 let mut layers = slicer.slice_raster();
                 let mut config = slicer.slice_config;
 
                 post_processing.process(&mut config, &mut layers, post_process);
-                slice_operation.add_raster_result(config, layers, triangles);
-                //     }
-                //     SliceMode::Vector => {
-                //         let layers = slicer.slice_vector();
-                //         slice_operation.add_vector_result(
-                //             slicer.slice_config,
-                //             Arc::new(layers),
-                //             triangles,
-                //         );
-                //     }
-                // }
+                slice_operation.add_result(config, layers, Some(triangles));
             }
         ));
     }

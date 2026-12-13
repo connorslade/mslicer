@@ -4,7 +4,7 @@ use common::misc::separate_thousands;
 use const_format::concatcp;
 use egui::{Button, CollapsingHeader, ComboBox, DragValue, RichText, Ui, vec2};
 use egui_phosphor::regular::{FOLDER_OPEN, INFO, STACK_SIMPLE, SWAP};
-use raster_format::{RasterExposure, format::LazyRasterFormat};
+use raster_format::{SlicedFile, format::LazyFormat};
 use tools::sliced_diff::{Difference, Source, SourceId};
 
 use crate::{
@@ -119,7 +119,7 @@ fn source_ui(app: &mut PopupApp, ui: &mut Ui, id: SourceId) {
             {
                 *source = Source::Loaded {
                     config: result.config.clone(),
-                    layers: Arc::new(result.inner.layers.clone()),
+                    layers: Arc::new(result.layers.clone()),
                 };
             }
         } else {
@@ -136,9 +136,9 @@ fn source_ui(app: &mut PopupApp, ui: &mut Ui, id: SourceId) {
                 move |app, path, _tasks| {
                     let file = File::open(path).unwrap();
                     let ext = path.extension().unwrap().to_string_lossy();
-                    let format = LazyRasterFormat::from_extension(&ext).unwrap();
+                    let format = LazyFormat::from_extension(&ext).unwrap();
 
-                    let file = RasterExposure::deserialize_reader(format, file).unwrap();
+                    let file = SlicedFile::deserialize_reader(format, file).unwrap();
                     *app.state.tools.sliced_diff.source_mut(id) = Source::File {
                         path: path.to_path_buf(),
                         file: Arc::new(file),

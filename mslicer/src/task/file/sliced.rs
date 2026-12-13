@@ -8,8 +8,8 @@ use common::{
 };
 use image::RgbaImage;
 use raster_format::{
-    RasterExposure,
-    format::{LazyRasterFormat, export::RasterExportFormat},
+    SlicedFile,
+    format::{LazyFormat, export::FileExport},
 };
 
 use crate::{
@@ -27,18 +27,13 @@ pub struct SaveSliced {
 impl SaveSliced {
     // todo: clean up ↓
     pub fn new(
-        (format, layers, config, preview): (
-            RasterExportFormat,
-            Arc<Vec<Layer>>,
-            SliceConfig,
-            Arc<RgbaImage>,
-        ),
+        (format, layers, config, preview): (FileExport, Vec<Layer>, SliceConfig, Arc<RgbaImage>),
         file_name: String,
         callback: impl FnOnce(Vec<u8>) + Send + 'static,
     ) -> Self {
         let progress = CombinedProgress::new();
         let handle = TaskThread::spawn(clone!([progress], move || {
-            let mut file = RasterExposure::from_layers(&progress[0], &config, &*layers, format);
+            let mut file = SlicedFile::from_layers(&progress[0], &config, &*layers, format);
             file.set_preview(&preview);
 
             let mut serializer = DynamicSerializer::new();
@@ -88,10 +83,10 @@ impl LoadSliced {
 
         let handle = TaskThread::spawn(clone!([path, progress], move || {
             let ext = path.extension().unwrap().to_string_lossy();
-            let format = LazyRasterFormat::from_extension(&ext).unwrap();
+            let format = LazyFormat::from_extension(&ext).unwrap();
 
             let file = File::open(path).unwrap();
-            let file = RasterExposure::deserialize_reader(format, file).unwrap();
+            let file = SlicedFile::deserialize_reader(format, file).unwrap();
 
             (
                 file.slice_config(),
@@ -118,8 +113,8 @@ impl Task for LoadSliced {
                 app.config.ui.recents.add_recent(mem::take(&mut self.path));
 
                 let operation = self.operation.take().unwrap();
-                operation.add_raster_result(config, layers, None);
-                (image.into_iter()).for_each(|x| operation.add_preview(x));
+                operation.add_result(config, layers, None);
+                (image.into_iter()).for_each(|x| operation.add_preview(x)); // todo: only final image is retained
                 operation.set_loaded();
 
                 app.slice_operation.replace(operation);

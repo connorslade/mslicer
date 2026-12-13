@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Instant};
+use std::sync::Arc;
 
 use common::color::SRgb;
 use egui::Vec2;
@@ -43,16 +43,6 @@ pub struct UiState {
     pub remote_print_connecting: RemotePrintConnectStatus,
     pub shared_webhook: Arc<SharedPrintCompletion>,
 
-    // slice preview
-    pub preview_layer: usize,
-    pub last_preview_layer: usize,
-    pub preview_offset: Vector2<f32>,
-    pub preview_scale: f32,
-    pub layer_count: (usize, u8),
-
-    pub preview_mode: PreviewMode,
-    pub last_preview_interact: Option<Instant>,
-
     pub reconstruct_subsample: DefaultNum<20, u8>,
 
     pub anisotropic_aa: bool,
@@ -67,13 +57,6 @@ pub struct PreviewModel {
 
     pub transform: Matrix4<f32>,
     pub color: SRgb<f32>,
-}
-
-#[derive(Default, Copy, Clone, PartialEq, Eq)]
-pub enum PreviewMode {
-    Interactive,
-    #[default]
-    Static,
 }
 
 #[derive(Default, PartialEq, Eq)]
@@ -136,15 +119,6 @@ impl WorkspaceHover {
 
     pub fn hovered(&self) -> bool {
         self.uv.x >= 0.0 && self.uv.y >= 0.0
-    }
-}
-
-impl PreviewMode {
-    pub fn other(&self) -> Self {
-        match self {
-            PreviewMode::Interactive => PreviewMode::Static,
-            PreviewMode::Static => PreviewMode::Interactive,
-        }
     }
 }
 

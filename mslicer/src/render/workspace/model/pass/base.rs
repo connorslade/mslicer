@@ -237,9 +237,9 @@ impl BasePass {
     }
 
     pub fn paint_preview(&self, encoder: &mut CommandEncoder, app: &mut App, multi: &MultiStage) {
-        let (Some(bind_group), Some(Some(interactive))) = (
+        let (Some(bind_group), Some(preview)) = (
             &multi.base.bind_group,
-            (app.slice_operation.as_ref()).map(|x| x.interactive_previews.as_ref()),
+            (app.slice_operation.as_ref()).and_then(|x| x.preview.as_ref()),
         ) else {
             return;
         };
@@ -247,7 +247,7 @@ impl BasePass {
         let mut render_pass = self.render_pass(encoder, multi);
         render_pass.set_pipeline(&self.pipeline);
 
-        for (i, model) in interactive.models.iter().enumerate() {
+        for (i, model) in preview.models.iter().enumerate() {
             render_pass.set_bind_group(0, bind_group, &[multi.base.uniform_offsets[i]]);
 
             let buffers = &model.mesh;
@@ -415,8 +415,10 @@ impl BaseResources {
         pass: &BasePass,
         view: Matrix4<f32>,
     ) {
-        let Some(Some(interactive)) =
-            (app.slice_operation.as_ref()).map(|x| x.interactive_previews.as_ref())
+        let Some(preview) = app
+            .slice_operation
+            .as_ref()
+            .and_then(|x| x.preview.as_ref())
         else {
             return;
         };
@@ -426,7 +428,7 @@ impl BaseResources {
         let mut uniform_buffer = DynamicUniformBuffer::new(Vec::new());
         let mut selected_words = Vec::new();
 
-        for model in interactive.models.iter() {
+        for model in preview.models.iter() {
             let uniform = Uniforms {
                 transform: view * model.transform,
                 model_transform: model.transform,

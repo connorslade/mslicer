@@ -18,10 +18,10 @@ use common::{
     units::Milimeter,
 };
 use raster_format::{
-    RasterExposure,
+    SlicedFile,
     format::{
-        LazyRasterFormat,
-        export::{NanoDlpExportOptions, RasterExportFormat},
+        LazyFormat,
+        export::{FileExport, NanoDlpExportOptions},
     },
 };
 use slicer::{
@@ -42,7 +42,7 @@ fn main() -> Result<()> {
     let extension = (args.output.extension())
         .context("Output file has no extension")?
         .to_string_lossy();
-    let format = LazyRasterFormat::from_extension(&extension).context("Unknown output format")?;
+    let format = LazyFormat::from_extension(&extension).context("Unknown output format")?;
 
     let slice_config = args.slice_config()?;
     let mm_to_px = args.mm_to_px();
@@ -99,17 +99,17 @@ fn main() -> Result<()> {
     let handle = thread::spawn(clone!([{ encoding_progress } as p], move || {
         let layers = slicer.slice_raster();
         let format = match format {
-            LazyRasterFormat::Goo => RasterExportFormat::Goo(Default::default()),
-            LazyRasterFormat::Ctb(..) => RasterExportFormat::CtbEncrypted(Default::default()),
-            LazyRasterFormat::NanoDlp => {
+            LazyFormat::Goo => FileExport::Goo(Default::default()),
+            LazyFormat::Ctb(..) => FileExport::CtbEncrypted(Default::default()),
+            LazyFormat::NanoDlp => {
                 let voxels = (layers.iter())
                     .flat_map(|x| x.data.iter().filter(|x| x.value != 0).map(|x| x.length))
                     .sum::<u64>();
-                RasterExportFormat::NanoDlp(NanoDlpExportOptions { voxels })
+                FileExport::NanoDlp(NanoDlpExportOptions { voxels })
             }
         };
 
-        RasterExposure::from_layers(&p, &slicer.slice_config, layers, format)
+        SlicedFile::from_layers(&p, &slicer.slice_config, layers, format)
     }));
 
     if !args.quiet {
@@ -127,7 +127,7 @@ fn main() -> Result<()> {
     let progress = Progress::new();
     let handle = thread::spawn(clone!([progress], move || {
         let mut serializer = DynamicSerializer::new();
-        file.serialize(&mut serializer, &progress).unwrap();
+        file.serialize(&mut serializer, &progress);
         fs::write(args.output, serializer.into_inner()).unwrap();
     }));
 

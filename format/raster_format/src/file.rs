@@ -15,46 +15,46 @@ use image::RgbaImage;
 use nanodlp_format as nanodlp;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
-use crate::format::{LazyCtbFormat, LazyRasterFormat, export::RasterExportFormat};
+use crate::format::{LazyCtbFormat, LazyFormat, export::FileExport};
 
-pub enum RasterExposure {
+pub enum SlicedFile {
     Goo(goo::File),
     CtbEncrypted(ctb5::File),
     CtbLegacy(ctb4::File),
     NanoDLP(nanodlp::File),
 }
 
-impl RasterExposure {
+impl SlicedFile {
     pub fn from_layers<Layers, Layer>(
         progress: &Progress,
         config: &SliceConfig,
         layers: Layers,
-        format: RasterExportFormat,
+        format: FileExport,
     ) -> Self
     where
         Layers: IntoParallelIterator<Item = Layer>,
         Layer: Borrow<common::slice::Layer>,
     {
         match format {
-            RasterExportFormat::Goo(options) => Self::Goo(goo::File::encode(
+            FileExport::Goo(options) => Self::Goo(goo::File::encode(
                 progress,
                 config,
                 layers,
                 options.per_layer_settings,
             )),
-            RasterExportFormat::CtbEncrypted(options) => Self::CtbEncrypted(ctb5::File::encode(
+            FileExport::CtbEncrypted(options) => Self::CtbEncrypted(ctb5::File::encode(
                 progress,
                 config,
                 layers,
                 options.per_layer_settings,
             )),
-            RasterExportFormat::CtbLegacy(options) => Self::CtbLegacy(ctb4::File::encode(
+            FileExport::CtbLegacy(options) => Self::CtbLegacy(ctb4::File::encode(
                 progress,
                 config,
                 layers,
                 options.per_layer_settings,
             )),
-            RasterExportFormat::NanoDlp(options) => Self::NanoDLP(nanodlp::File::encode(
+            FileExport::NanoDlp(options) => Self::NanoDLP(nanodlp::File::encode(
                 progress,
                 config,
                 layers,
@@ -65,14 +65,14 @@ impl RasterExposure {
 
     pub fn serialize<T: Serializer>(&self, ser: &mut T, progress: &Progress) {
         match self {
-            RasterExposure::Goo(file) => dummy_progress(progress, || file.serialize(ser)),
-            RasterExposure::CtbEncrypted(file) => dummy_progress(progress, || file.serialize(ser)),
-            RasterExposure::CtbLegacy(file) => dummy_progress(progress, || file.serialize(ser)),
-            RasterExposure::NanoDLP(file) => file.serialize(ser, progress),
+            SlicedFile::Goo(file) => dummy_progress(progress, || file.serialize(ser)),
+            SlicedFile::CtbEncrypted(file) => dummy_progress(progress, || file.serialize(ser)),
+            SlicedFile::CtbLegacy(file) => dummy_progress(progress, || file.serialize(ser)),
+            SlicedFile::NanoDLP(file) => file.serialize(ser, progress),
         }
     }
 
-    pub fn deserialize_reader(format: LazyRasterFormat, reader: impl Read + Seek) -> Result<Self> {
+    pub fn deserialize_reader(format: LazyFormat, reader: impl Read + Seek) -> Result<Self> {
         fn data(mut reader: impl Read + Seek) -> Result<Vec<u8>> {
             let mut out = Vec::new();
             reader.read_to_end(&mut out)?;
@@ -80,12 +80,12 @@ impl RasterExposure {
         }
 
         Ok(match format {
-            LazyRasterFormat::Goo => {
+            LazyFormat::Goo => {
                 let data = data(reader)?;
                 let mut des = SliceDeserializer::new(&data);
                 Self::Goo(goo::File::deserialize(&mut des)?)
             }
-            LazyRasterFormat::Ctb(ctb) => {
+            LazyFormat::Ctb(ctb) => {
                 let data = data(reader)?;
                 let mut des = SliceDeserializer::new(&data);
 
@@ -96,50 +96,50 @@ impl RasterExposure {
                     CtbFormat::Unknown => bail!("Unsupported CTB format version."),
                 }
             }
-            LazyRasterFormat::NanoDlp => Self::NanoDLP(nanodlp::File::deserialize(reader)?),
+            LazyFormat::NanoDlp => Self::NanoDLP(nanodlp::File::deserialize(reader)?),
         })
     }
 
     pub fn set_preview(&mut self, preview: &RgbaImage) {
         match self {
-            RasterExposure::Goo(file) => file.set_preview(preview),
-            RasterExposure::CtbEncrypted(file) => file.set_preview(preview),
-            RasterExposure::CtbLegacy(file) => file.set_preview(preview),
-            RasterExposure::NanoDLP(file) => file.set_preview(preview),
+            SlicedFile::Goo(file) => file.set_preview(preview),
+            SlicedFile::CtbEncrypted(file) => file.set_preview(preview),
+            SlicedFile::CtbLegacy(file) => file.set_preview(preview),
+            SlicedFile::NanoDLP(file) => file.set_preview(preview),
         }
     }
 
     pub fn slice_config(&self) -> SliceConfig {
         match self {
-            RasterExposure::Goo(file) => file.slice_config(),
-            RasterExposure::CtbEncrypted(file) => file.slice_config(),
-            RasterExposure::CtbLegacy(file) => file.slice_config(),
-            RasterExposure::NanoDLP(file) => file.slice_config(),
+            SlicedFile::Goo(file) => file.slice_config(),
+            SlicedFile::CtbEncrypted(file) => file.slice_config(),
+            SlicedFile::CtbLegacy(file) => file.slice_config(),
+            SlicedFile::NanoDLP(file) => file.slice_config(),
         }
     }
 
     pub fn layer_count(&self) -> usize {
         match self {
-            RasterExposure::Goo(file) => file.layers.len(),
-            RasterExposure::CtbEncrypted(file) => file.layers.len(),
-            RasterExposure::CtbLegacy(file) => file.layers.len(),
-            RasterExposure::NanoDLP(file) => file.layers.len(),
+            SlicedFile::Goo(file) => file.layers.len(),
+            SlicedFile::CtbEncrypted(file) => file.layers.len(),
+            SlicedFile::CtbLegacy(file) => file.layers.len(),
+            SlicedFile::NanoDLP(file) => file.layers.len(),
         }
     }
 
     pub fn into_layers(&self, progress: &Progress) -> Vec<common::slice::Layer> {
         progress.set_total(self.layer_count() as u64);
         match self {
-            RasterExposure::Goo(file) => (file.into_layers())
+            SlicedFile::Goo(file) => (file.into_layers())
                 .inspect(|_| progress.add_complete(1))
                 .collect(),
-            RasterExposure::CtbEncrypted(file) => (file.into_layers())
+            SlicedFile::CtbEncrypted(file) => (file.into_layers())
                 .inspect(|_| progress.add_complete(1))
                 .collect(),
-            RasterExposure::CtbLegacy(file) => (file.into_layers())
+            SlicedFile::CtbLegacy(file) => (file.into_layers())
                 .inspect(|_| progress.add_complete(1))
                 .collect(),
-            RasterExposure::NanoDLP(file) => (file.into_layers())
+            SlicedFile::NanoDLP(file) => (file.into_layers())
                 .inspect(|_| progress.add_complete(1))
                 .collect(),
         }
@@ -147,19 +147,19 @@ impl RasterExposure {
 
     pub fn previews(&self) -> Vec<RgbaImage> {
         match self {
-            RasterExposure::Goo(file) => vec![
+            SlicedFile::Goo(file) => vec![
                 file.header.big_preview.into_image(),
                 file.header.small_preview.into_image(),
             ],
-            RasterExposure::CtbEncrypted(file) => vec![
+            SlicedFile::CtbEncrypted(file) => vec![
                 file.large_preview.into_image(),
                 file.small_preview.into_image(),
             ],
-            RasterExposure::CtbLegacy(file) => vec![
+            SlicedFile::CtbLegacy(file) => vec![
                 file.large_preview.into_image(),
                 file.small_preview.into_image(),
             ],
-            RasterExposure::NanoDLP(file) => vec![file.preview.to_rgba8()],
+            SlicedFile::NanoDLP(file) => vec![file.preview.to_rgba8()],
         }
     }
 }

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 pub mod export;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum RasterFormat {
+pub enum Format {
     Goo,
     CtbEncrypted,
     CtbLegacy,
@@ -12,7 +12,7 @@ pub enum RasterFormat {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum LazyRasterFormat {
+pub enum LazyFormat {
     Goo,
     Ctb(LazyCtbFormat),
     NanoDlp,
@@ -25,26 +25,33 @@ pub enum LazyCtbFormat {
     Unknown,
 }
 
-impl RasterFormat {
+impl Format {
+    pub const ALL: [Self; 4] = [
+        Self::Goo,
+        Self::CtbEncrypted,
+        Self::CtbLegacy,
+        Self::NanoDlp,
+    ];
+
     pub fn name(&self) -> &str {
         match self {
-            RasterFormat::Goo => "Elegoo",
-            RasterFormat::CtbEncrypted => "Chitu Encrypted",
-            RasterFormat::CtbLegacy => "Chitu Legacy",
-            RasterFormat::NanoDlp => "NanoDLP",
+            Format::Goo => "Elegoo",
+            Format::CtbEncrypted => "Chitu Encrypted",
+            Format::CtbLegacy => "Chitu Legacy",
+            Format::NanoDlp => "NanoDLP",
         }
     }
 
     pub fn extension(&self) -> &str {
         match self {
-            RasterFormat::Goo => "goo",
-            RasterFormat::CtbEncrypted | RasterFormat::CtbLegacy => "ctb",
-            RasterFormat::NanoDlp => "nanodlp",
+            Format::Goo => "goo",
+            Format::CtbEncrypted | Format::CtbLegacy => "ctb",
+            Format::NanoDlp => "nanodlp",
         }
     }
 }
 
-impl LazyRasterFormat {
+impl LazyFormat {
     pub fn from_extension(extension: &str) -> Option<Self> {
         Some(match extension.to_lowercase().as_str() {
             "goo" => Self::Goo,
@@ -71,13 +78,13 @@ impl LazyCtbFormat {
     }
 }
 
-impl From<RasterFormat> for LazyRasterFormat {
-    fn from(value: RasterFormat) -> Self {
+impl From<Format> for LazyFormat {
+    fn from(value: Format) -> Self {
         match value {
-            RasterFormat::Goo => Self::Goo,
-            RasterFormat::CtbEncrypted => Self::Ctb(LazyCtbFormat::Encrypted),
-            RasterFormat::CtbLegacy => Self::Ctb(LazyCtbFormat::Legacy),
-            RasterFormat::NanoDlp => Self::NanoDlp,
+            Format::Goo => Self::Goo,
+            Format::CtbEncrypted => Self::Ctb(LazyCtbFormat::Encrypted),
+            Format::CtbLegacy => Self::Ctb(LazyCtbFormat::Legacy),
+            Format::NanoDlp => Self::NanoDlp,
         }
     }
 }

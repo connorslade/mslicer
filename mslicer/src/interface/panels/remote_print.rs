@@ -33,7 +33,6 @@ const PRINTER_READY_TIP: &str = "Upload a file here or send directly from the sl
 const PORTS_DESCRIPTION: &str = "The default service ports can be changed while remote print is disabled. Zero means a random port will be picked.";
 const WEBHOOK_DESCRIPTION: &str =
     "Once a print is finished, a webhook (HTTP POST) can be sent to a service of your choice.";
-const INVALID_FORMAT_MESSAGE: &str = "Unrecognized file format. Only .goo and .ctb are supported.";
 
 enum Action {
     Remove,

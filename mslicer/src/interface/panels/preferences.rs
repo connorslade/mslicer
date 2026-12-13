@@ -20,7 +20,7 @@ use crate::{
             render::{AntiAliasMode, DebugRender, Projection, RenderStyle},
             ui::{B_PER_MIB, UpdateCheckFrequency},
         },
-        state::PreviewMode,
+        slice::result::PreviewMode,
     },
     interface::components::{
         BeingEditedExt,
@@ -94,13 +94,12 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
 
             if edited
                 && let Some(operation) = &mut app.slice_operation
-                && let Some(interactive) = &operation.interactive_previews
+                && let Some(result) = &mut *operation.result()
+                && let Some(state) = &mut result.preview_image
             {
-                app.state.preview_mode = PreviewMode::Interactive;
-                app.state.last_preview_interact = Some(Instant::now());
-
-                let mut camera = interactive.camera.lock();
-                camera.fov = preview.fov.to_radians();
+                state.mode = PreviewMode::Interactive;
+                state.last_preview_interact = Some(Instant::now());
+                state.camera.fov = preview.fov.to_radians();
             }
         });
     });

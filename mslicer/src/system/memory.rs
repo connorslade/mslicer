@@ -73,21 +73,13 @@ impl MemoryBreakdown {
         let sliced = if let Some(slice_operation) = &app.slice_operation
             && let Some(result) = slice_operation.result().as_mut()
         {
-            // match &result.inner {
-            //     GenericSliceResult::Raster(raster) => {
             let mut layer_sizes = HashMap::new();
-            for layer in result.inner.layers.iter() {
+            for layer in result.layers.iter() {
                 let size = layer.data.capacity() * mem::size_of::<Run>();
                 layer_sizes.insert(Arc::as_ptr(&layer.data), size);
             }
 
             layer_sizes.values().sum()
-            //     }
-            //     GenericSliceResult::Vector(vector) => (vector.layers.iter())
-            //         .flat_map(|x| x.iter())
-            //         .map(|x| x.capacity() * mem::size_of::<Vector2<f32>>())
-            //         .sum(),
-            // }
         } else {
             0
         };

@@ -3,6 +3,7 @@ use std::ops::Deref;
 use common::color::SRgb;
 use nalgebra::{Matrix4, Vector2};
 use rand::random_range;
+use slicer::geometry::bounds::Bounds3D;
 use wgpu::{
     Buffer, BufferUsages, CommandEncoder, Device, Origin3d, RenderPass, Sampler,
     TexelCopyTextureInfo, TextureAspect, TextureFormat, TextureView,
@@ -10,9 +11,10 @@ use wgpu::{
 };
 
 use crate::{
-    core::App,
+    core::{App, config::render::Preview},
     render::{
         Gcx,
+        camera::Camera,
         consts::{FILTERING_SAMPLER, NONFILTERING_SAMPLER},
         workspace::model::{
             bindings::texture_size,
@@ -200,15 +202,24 @@ impl ModelPipeline {
         app: &mut App,
         size: Vector2<u32>,
     ) {
-        let Some(Some(interactive)) =
-            (app.slice_operation.as_ref()).map(|x| x.interactive_previews.as_ref())
-        else {
+        let Some(operation) = &app.slice_operation else {
+            return;
+        };
+
+        let camera = if let Some(preview) = operation
+            .result()
+            .as_ref()
+            .and_then(|x| x.preview_image.as_ref())
+        {
+            preview.camera.clone()
+        } else if let Some(ref preview) = operation.preview {
+            preview.camera.clone()
+        } else {
             return;
         };
 
         let occlusion_size = texture_size(app.config.render.ambient_occlusion.scale, size);
         let aspect = size.x as f32 / size.y as f32;
-        let camera = interactive.camera.lock().clone();
 
         let preview = &app.config.render.preview;
         let background = preview.background;
@@ -253,6 +264,18 @@ impl ModelPipeline {
             Target::Preview => &self.preview,
         }
     }
+}
+
+pub fn preview_camera(preview: &Preview, bounds: Bounds3D) -> Camera {
+    let aspect = preview.size.x as f32 / preview.size.y as f32;
+    let (target, radius) = bounds.bounding_sphere();
+    let mut camera = Camera {
+        fov: preview.fov,
+        target,
+        ..Default::default()
+    };
+    camera.visible_sphere(aspect, radius);
+    camera
 }
 
 impl Deref for MultiStage {

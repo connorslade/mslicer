@@ -12,7 +12,7 @@ use common::{
     slice::{Layer, SliceConfig},
 };
 use nalgebra::Vector2;
-use raster_format::RasterExposure;
+use raster_format::SlicedFile;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
 #[derive(Clone)]
@@ -31,7 +31,7 @@ pub enum Source {
     Empty,
     File {
         path: PathBuf,
-        file: Arc<RasterExposure>,
+        file: Arc<SlicedFile>,
     },
     Loaded {
         config: SliceConfig,
