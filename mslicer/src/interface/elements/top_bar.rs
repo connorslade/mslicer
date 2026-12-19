@@ -12,6 +12,7 @@ use egui_phosphor::regular::{
     ARROW_SQUARE_IN, CARDS, FILE_TEXT, GIT_DIFF, HAMMER, HOURGLASS, LIFEBUOY, PUSH_PIN, STACK, X,
 };
 
+use crate::interface::components::grid;
 use crate::{
     core::{App, config::ui::RecentFile, project::Collection},
     interface::{
@@ -340,26 +341,22 @@ fn tasks_button(app: &mut App, ctx: &Context, ui: &mut Ui) {
         .open(app.config.ui.tasks && app.tasks.any_with_status())
         .show(|ui| {
             ui.set_width(300.0);
-            Grid::new("slice_config")
-                .num_columns(2)
-                .spacing([40.0, 4.0])
-                .striped(true)
-                .show(ui, |ui| {
-                    for task in app.tasks.iter() {
-                        let Some(status) = task.status() else {
-                            continue;
-                        };
+            grid("slice_config").show(ui, |ui| {
+                for task in app.tasks.iter() {
+                    let Some(status) = task.status() else {
+                        continue;
+                    };
 
-                        let res1 = ui.label(status.name);
-                        let res2 = ui.add(ProgressBar::new(status.progress).show_percentage());
-                        if let Some(details) = status.details {
-                            res1.on_hover_text(&details);
-                            res2.on_hover_text(details);
-                        }
-
-                        ui.end_row();
+                    let res1 = ui.label(status.name);
+                    let res2 = ui.add(ProgressBar::new(status.progress).show_percentage());
+                    if let Some(details) = status.details {
+                        res1.on_hover_text(&details);
+                        res2.on_hover_text(details);
                     }
-                });
+
+                    ui.end_row();
+                }
+            });
         });
 }
 

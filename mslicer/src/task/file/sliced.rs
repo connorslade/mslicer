@@ -7,10 +7,7 @@ use common::{
     slice::{Layer, SliceConfig},
 };
 use image::RgbaImage;
-use raster_format::{
-    SlicedFile,
-    format::{LazyFormat, export::FileExport},
-};
+use raster_format::{FileExport, LazyFormat, SlicedFile};
 
 use crate::{
     core::slice::SliceOperation,

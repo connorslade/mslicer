@@ -6,7 +6,10 @@ use crate::{
             Config,
             printers::{PrinterRef, ResolvedPrinterRef},
         },
-        project::model::{Model, ModelId},
+        project::{
+            export::ExportConfig,
+            model::{Model, ModelId},
+        },
     },
     task::{FileDialog, ProjectLoad, ProjectSave, Task, TaskApp},
 };
@@ -16,12 +19,12 @@ use common::{
     slice::{Layer, SliceConfig},
     units::Milimeters,
 };
-use raster_format::format::export::ExportOptions;
 use slicer::post_process::{
     elephant_foot_fixer::ElephantFootFixer, variable_layer_height::VariableLayerHeight,
 };
 use tools::supports::{auto::PlacementConfig, mesh::SupportPreset};
 
+pub mod export;
 pub mod model;
 pub mod storage;
 pub mod supports;
@@ -32,7 +35,7 @@ pub struct Project {
     pub notes: String,
 
     pub slice_config: SliceConfig,
-    pub export: ExportOptions,
+    pub export: ExportConfig,
     pub printer: PrinterRef,
     pub support_config: SupportConfig,
     pub post_processing: PostProcessing,

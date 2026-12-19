@@ -3,23 +3,25 @@ use std::fmt::Debug;
 use anyhow::{Result, ensure};
 
 use common::{
-    serde::{Deserializer, Serializer, SizedString, SliceDeserializer},
-    units::{Milimeters, MilimetersPerMinute, Seconds},
+    serde::{Deserializer, SerdeExt, Serializer, SizedString, SliceDeserializer},
+    units::{Milimeter, Milimeters, MilimetersPerMinute, Seconds},
 };
+use nalgebra::{Vector2, Vector3};
 
 use crate::{DELIMITER, MAGIC_TAG, PreviewImage};
 
 /// Everything but the layer data.
 #[derive(Debug)]
 pub struct Header {
-    /// Format version, should be "V3.0".
-    pub version: SizedString<4>,
+    // == Metadata ==
     /// Name of software that generated the file.
-    pub software_info: SizedString<32>,
+    pub software_name: SizedString<32>,
     /// Version of the slicer software.
     pub software_version: SizedString<24>,
     /// Time the file was created, recommended format is "%Y-%m-%d %H:%M:%S".
-    pub file_time: SizedString<24>,
+    pub timestamp: SizedString<24>,
+
+    // == Slicer Info == (Not used for printing)
     /// Name of the printer the file was generated for.
     /// The default is "standard", but I don't think this field is used for anything.
     pub printer_name: SizedString<32>,
@@ -27,7 +29,6 @@ pub struct Header {
     /// The default is "Default", but I don't think this field is used for anything.
     pub printer_type: SizedString<32>,
     /// Name of the profile used to generate the file.
-    /// I don't think this field is used for anything.
     pub profile_name: SizedString<32>,
     /// The anti-aliasing level used when generating the file.
     pub anti_aliasing_level: u16,
@@ -35,30 +36,33 @@ pub struct Header {
     pub grey_level: u16,
     /// The blur level used when generating the file.
     pub blur_level: u16,
-    /// 116 by 116 preview image.
+    /// Indicates if layers are mirrored.
+    pub mirror: Vector2<bool>,
+    /// Bounding box of the printed models
+    pub model_bounds: Vector3<Milimeters>,
+    /// Estimated time to print the file, in seconds.
+    pub printing_time: u32,
+    /// Estimated volume of resin used, in mm^3.
+    pub total_volume: f32,
+    /// Estimated weight of resin used, in grams.
+    pub total_weight: f32,
+    /// Estimated price of resin used, in the currency specified by `price_unit`.
+    pub total_price: f32,
+    /// The currency symbol used for the price.
+    pub price_unit: SizedString<8>,
+
+    // == Preview Images ==
+    /// 116×116 preview image.
     pub small_preview: PreviewImage<116, 116>,
-    /// 290 by 290 preview image.
+    /// 290×290 preview image.
     pub big_preview: PreviewImage<290, 290>,
+
+    // == Global Exposure Settings ==
     /// Number of layers in the file.
     pub layer_count: u32,
-    /// X resolution of the printer, in pixels.
+    /// Resolution of the printer, in pixels.
     /// The sliced file will not print if the printer's resolution does not match this value.
-    pub x_resolution: u16,
-    /// Y resolution of the printer, in pixels.
-    /// The sliced file will not print if the printer's resolution does not match this value.
-    pub y_resolution: u16,
-    /// Indicates if the print should be mirrored in the X direction.
-    /// Not tested, so this might be wrong.
-    pub x_mirror: bool,
-    /// Indicates if the print should be mirrored in the Y direction.
-    /// Not tested, so this might be wrong.
-    pub y_mirror: bool,
-    /// Size of the print area in the X direction.
-    pub x_size: Milimeters,
-    /// Size of the print area in the Y direction.
-    pub y_size: Milimeters,
-    /// Size of the print area in the Z direction.
-    pub z_size: Milimeters,
+    pub resolution: Vector2<u16>,
     /// Thickness of each layer.
     pub layer_thickness: Milimeters,
     /// Default exposure time for each layer.
@@ -123,16 +127,6 @@ pub struct Header {
     pub light_pwm: u8,
     /// If these global settings should be overwritten by each layers settings. Aka "Advanced Mode".
     pub per_layer_settings: bool,
-    /// Estimated time to print the file, in seconds.
-    pub printing_time: u32,
-    /// Estimated volume of resin used, in mm^3.
-    pub total_volume: f32,
-    /// Estimated weight of resin used, in grams.
-    pub total_weight: f32,
-    /// Estimated price of resin used, in the currency specified by `price_unit`.
-    pub total_price: f32,
-    /// The currency symbol used for the price.
-    pub price_unit: SizedString<8>,
     /// If false, layer gray values range from 0x00 to 0x0f, otherwise 0x00 to 0xff.
     pub grey_scale_level: bool,
     /// The number of layers to transition between bottom and regular exposure settings.
@@ -153,11 +147,11 @@ impl Header {
 // this is fine
 impl Header {
     pub fn serialize<T: Serializer>(&self, ser: &mut T) {
-        self.version.serialize(ser);
+        ser.write_bytes(b"V3.0");
         ser.write_bytes(MAGIC_TAG);
-        self.software_info.serialize(ser);
+        self.software_name.serialize(ser);
         self.software_version.serialize(ser);
-        self.file_time.serialize(ser);
+        self.timestamp.serialize(ser);
         self.printer_name.serialize(ser);
         self.printer_type.serialize(ser);
         self.profile_name.serialize(ser);
@@ -169,13 +163,11 @@ impl Header {
         self.big_preview.serializes(ser);
         ser.write_bytes(DELIMITER);
         ser.write_u32_be(self.layer_count);
-        ser.write_u16_be(self.x_resolution);
-        ser.write_u16_be(self.y_resolution);
-        ser.write_bool(self.x_mirror);
-        ser.write_bool(self.y_mirror);
-        ser.write_f32_be(self.x_size.raw());
-        ser.write_f32_be(self.y_size.raw());
-        ser.write_f32_be(self.z_size.raw());
+        self.resolution.serialize(ser);
+        self.mirror.serialize(ser);
+        self.model_bounds
+            .map(|x| x.get::<Milimeter>())
+            .serialize(ser);
         ser.write_f32_be(self.layer_thickness.raw());
         ser.write_f32_be(self.exposure_time.raw());
         ser.write_u8(self.exposure_delay_mode as u8);
@@ -218,14 +210,14 @@ impl Header {
     }
 
     pub fn deserialize(des: &mut SliceDeserializer) -> Result<Self> {
+        ensure!(des.read_bytes(4).as_ref() == b"V3.0");
         Ok(Self {
-            version: SizedString::deserialize(des),
-            software_info: {
+            software_name: {
                 ensure!(des.read_slice(8) == [0x07, 0x00, 0x00, 0x00, 0x44, 0x4C, 0x50, 0x00]);
                 SizedString::deserialize(des)
             },
             software_version: SizedString::deserialize(des),
-            file_time: SizedString::deserialize(des),
+            timestamp: SizedString::deserialize(des),
             printer_name: SizedString::deserialize(des),
             printer_type: SizedString::deserialize(des),
             profile_name: SizedString::deserialize(des),
@@ -241,13 +233,9 @@ impl Header {
                 ensure!(des.read_slice(2) == [0xd, 0xa]);
                 des.read_u32_be()
             },
-            x_resolution: des.read_u16_be(),
-            y_resolution: des.read_u16_be(),
-            x_mirror: des.read_bool(),
-            y_mirror: des.read_bool(),
-            x_size: Milimeters::new(des.read_f32_be()),
-            y_size: Milimeters::new(des.read_f32_be()),
-            z_size: Milimeters::new(des.read_f32_be()),
+            resolution: Vector2::deserialize(des),
+            mirror: Vector2::deserialize(des),
+            model_bounds: Vector3::deserialize(des).map(Milimeters::new),
             layer_thickness: Milimeters::new(des.read_f32_be()),
             exposure_time: Seconds::new(des.read_f32_be()),
             exposure_delay_mode: ExposureDelayMode::from_bool(des.read_bool()),
@@ -305,10 +293,9 @@ impl ExposureDelayMode {
 impl Default for Header {
     fn default() -> Self {
         Self {
-            version: SizedString::new(b"V3.0"),
-            software_info: SizedString::new(b"mslicer by Connor Slade"),
+            software_name: SizedString::new(b"mslicer by Connor Slade"),
             software_version: SizedString::new(b"0.10.1"),
-            file_time: SizedString::new(b""),
+            timestamp: SizedString::new(b""),
             printer_name: SizedString::new(b"standard"),
             printer_type: SizedString::new(b"Default"),
             profile_name: SizedString::new(b"New Script"),
@@ -318,13 +305,9 @@ impl Default for Header {
             small_preview: PreviewImage::empty(),
             big_preview: PreviewImage::empty(),
             layer_count: 0,
-            x_resolution: 11520,
-            y_resolution: 5102,
-            x_mirror: false,
-            y_mirror: false,
-            x_size: Milimeters::new(218.88),
-            y_size: Milimeters::new(122.88),
-            z_size: Milimeters::new(260.0),
+            resolution: Vector2::new(11520, 5102),
+            mirror: Vector2::new(false, false),
+            model_bounds: Vector3::new(218.88, 122.88, 260.0).map(Milimeters::new),
             layer_thickness: Milimeters::new(0.05),
             exposure_time: Seconds::new(3.0),
             exposure_delay_mode: ExposureDelayMode::StaticTime,

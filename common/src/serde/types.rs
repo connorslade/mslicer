@@ -56,40 +56,34 @@ impl<const SIZE: usize> Debug for SizedString<SIZE> {
     }
 }
 
-impl<const N: usize> SerdeExt for Matrix<f32, Const<N>, Const<1>, ArrayStorage<f32, N, 1>>
-where
-    ArrayStorage<f32, N, 1>: Default,
-{
-    fn serialize<T: Serializer>(&self, ser: &mut T) {
-        for i in 0..N {
-            ser.write_f32_be(self[i]);
-        }
-    }
+macro_rules! vector_serde_ext {
+    {$($num:ty => [$write_be:ident, $read_be:ident]),*} => {
+        $(
+            impl<const N: usize> SerdeExt for Matrix<$num, Const<N>, Const<1>, ArrayStorage<$num, N, 1>>
+            where
+                ArrayStorage<$num, N, 1>: Default,
+            {
+                fn serialize<T: Serializer>(&self, ser: &mut T) {
+                    for i in 0..N {
+                        ser.$write_be(self[i]);
+                    }
+                }
 
-    fn deserialize<T: Deserializer>(des: &mut T) -> Self {
-        let mut out = Self::default();
-        for i in 0..N {
-            out[i] = des.read_f32_be();
-        }
-        out
-    }
+                fn deserialize<T: Deserializer>(des: &mut T) -> Self {
+                    let mut out = Self::default();
+                    for i in 0..N {
+                        out[i] = des.$read_be();
+                    }
+                    out
+                }
+            }
+        )*
+    };
 }
 
-impl<const N: usize> SerdeExt for Matrix<u32, Const<N>, Const<1>, ArrayStorage<u32, N, 1>>
-where
-    ArrayStorage<u32, N, 1>: Default,
-{
-    fn serialize<T: Serializer>(&self, ser: &mut T) {
-        for i in 0..N {
-            ser.write_u32_be(self[i]);
-        }
-    }
-
-    fn deserialize<T: Deserializer>(des: &mut T) -> Self {
-        let mut out = Self::default();
-        for i in 0..N {
-            out[i] = des.read_u32_be();
-        }
-        out
-    }
+vector_serde_ext! {
+    f32 => [write_f32_be, read_f32_be],
+    u16 => [write_u16_be, read_u16_be],
+    u32 => [write_u32_be, read_u32_be],
+    bool => [write_bool, read_bool]
 }

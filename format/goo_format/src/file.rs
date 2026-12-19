@@ -8,10 +8,10 @@ use common::{
     progress::Progress,
     serde::{Serializer, SizedString, SliceDeserializer},
     slice::{ExposureConfig, ExposureRemap, Height, SliceConfig, SliceMode},
-    units::Second,
+    units::{Milimeters, Second},
 };
 use image::RgbaImage;
-use nalgebra::{Vector2, Vector3};
+use nalgebra::Vector3;
 use rayon::iter::{IntoParallelIterator, IntoParallelRefIterator, ParallelIterator};
 
 use crate::{ENDING_STRING, Header, Layer, LayerDecoder, LayerEncoder, PreviewImage};
@@ -20,6 +20,12 @@ use crate::{ENDING_STRING, Header, Layer, LayerDecoder, LayerEncoder, PreviewIma
 pub struct File {
     pub header: Header,
     pub layers: Vec<Layer>,
+}
+
+#[derive(Default, Clone)]
+pub struct ExportOptions {
+    pub per_layer_settings: bool,
+    pub volume: Option<Vector3<Milimeters>>,
 }
 
 impl File {
@@ -31,7 +37,7 @@ impl File {
         progress: &Progress,
         config: &SliceConfig,
         layers: Layers,
-        per_layer_settings: bool,
+        options: ExportOptions,
     ) -> Self
     where
         Layers: IntoParallelIterator<Item = Layer>,
@@ -54,13 +60,14 @@ impl File {
         let save_time = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
 
         let (first_layers, transition_layers) = config.layer_counts();
+        let ExportOptions {
+            per_layer_settings,
+            volume,
+        } = options;
         Self::new(
             Header {
-                x_resolution: config.platform_resolution.x as u16,
-                y_resolution: config.platform_resolution.y as u16,
-                x_size: config.platform_size.x,
-                y_size: config.platform_size.y,
-                z_size: config.platform_size.z,
+                resolution: config.platform_resolution.cast(),
+                model_bounds: volume.unwrap_or(config.platform_size),
 
                 layer_count,
                 printing_time: print_time.get::<Second>() as u32,
@@ -85,7 +92,7 @@ impl File {
                 bottom_retract_distance: config.first_exposure_config.lift_distance,
                 bottom_retract_speed: config.first_exposure_config.retract_speed.convert(),
 
-                file_time: SizedString::new(save_time.as_bytes()),
+                timestamp: SizedString::new(save_time.as_bytes()),
                 ..Default::default()
             },
             layers,
@@ -123,8 +130,8 @@ impl File {
             mode: SliceMode::Raster,
             supersample: Default::default(),
             exposure_remap: ExposureRemap::default(),
-            platform_resolution: Vector2::new(header.x_resolution, header.y_resolution).cast(),
-            platform_size: Vector3::new(header.x_size, header.y_size, header.x_size),
+            platform_resolution: header.resolution.cast(),
+            platform_size: header.model_bounds, // incorrect!!!
             slice_height: header.layer_thickness,
             exposure_config: ExposureConfig {
                 exposure_time: header.exposure_time,

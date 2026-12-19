@@ -13,10 +13,7 @@ use egui_phosphor::regular::{
 };
 use image::RgbaImage;
 use nalgebra::Vector2;
-use raster_format::{
-    SlicedFile,
-    format::{Format, export::FileExport},
-};
+use raster_format::{FileExport, Format, SlicedFile};
 use rayon::iter::IntoParallelRefIterator;
 
 use crate::{
@@ -30,6 +27,7 @@ use crate::{
         },
         popup::{Popup, PopupIcon},
     },
+    reminder,
     task::{FileDialog, IslandDetection, ReconstructMesh, ReconstructionMode, SaveSliced},
 };
 use common::{
@@ -152,11 +150,12 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                                 .add_enabled(client.can_transfer(), Button::new(layout_job))
                                 .clicked()
                             {
+                                reminder!("Hook this up!");
                                 let mut file = SlicedFile::from_layers(
                                     &Progress::new(),
                                     &result.config,
                                     result.layers.par_iter(),
-                                    app.project.export.for_format(Format::CtbEncrypted),
+                                    FileExport::Ctb(Default::default()), // app.project.export.for_format(Format::CtbEncrypted),
                                 );
                                 file.set_preview(&slice_operation.preview());
 
@@ -173,7 +172,9 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                 ui.menu_button(concatcp!(FLOPPY_DISK_BACK, " Save"), |ui| {
                     ui.set_width(150.0);
                     for format in Format::ALL {
-                        let export = app.project.export.for_format(format);
+                        reminder!("Hook this up!");
+                        let export = FileExport::Ctb(Default::default());
+                        // let export = app.project.export.for_format(format);
                         let disabled = result.variable_layer_thickness.is_some()
                             && !export.supports_variable_layer_height();
 

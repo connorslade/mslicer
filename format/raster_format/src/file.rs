@@ -3,24 +3,23 @@ use std::{
     io::{Read, Seek},
 };
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use common::{
     progress::{Progress, dummy_progress},
     serde::{Serializer, SliceDeserializer},
     slice::SliceConfig,
 };
-use ctb_format::{v4 as ctb4, v5 as ctb5};
+use ctb_format as ctb;
 use goo_format as goo;
 use image::RgbaImage;
 use nanodlp_format as nanodlp;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
-use crate::format::{LazyCtbFormat, LazyFormat, export::FileExport};
+use crate::{FileExport, LazyFormat};
 
 pub enum SlicedFile {
+    Ctb(ctb::File),
     Goo(goo::File),
-    CtbEncrypted(ctb5::File),
-    CtbLegacy(ctb4::File),
     NanoDLP(nanodlp::File),
 }
 
@@ -36,38 +35,22 @@ impl SlicedFile {
         Layer: Borrow<common::slice::Layer>,
     {
         match format {
-            FileExport::Goo(options) => Self::Goo(goo::File::encode(
-                progress,
-                config,
-                layers,
-                options.per_layer_settings,
-            )),
-            FileExport::CtbEncrypted(options) => Self::CtbEncrypted(ctb5::File::encode(
-                progress,
-                config,
-                layers,
-                options.per_layer_settings,
-            )),
-            FileExport::CtbLegacy(options) => Self::CtbLegacy(ctb4::File::encode(
-                progress,
-                config,
-                layers,
-                options.per_layer_settings,
-            )),
-            FileExport::NanoDlp(options) => Self::NanoDLP(nanodlp::File::encode(
-                progress,
-                config,
-                layers,
-                options.voxels,
-            )),
+            FileExport::Ctb(options) => {
+                Self::Ctb(ctb::File::encode(progress, config, layers, options))
+            }
+            FileExport::Goo(options) => {
+                Self::Goo(goo::File::encode(progress, config, layers, options))
+            }
+            FileExport::NanoDlp(options) => {
+                Self::NanoDLP(nanodlp::File::encode(progress, config, layers, options))
+            }
         }
     }
 
     pub fn serialize<T: Serializer>(&self, ser: &mut T, progress: &Progress) {
         match self {
+            SlicedFile::Ctb(file) => dummy_progress(progress, || file.serialize(ser)),
             SlicedFile::Goo(file) => dummy_progress(progress, || file.serialize(ser)),
-            SlicedFile::CtbEncrypted(file) => dummy_progress(progress, || file.serialize(ser)),
-            SlicedFile::CtbLegacy(file) => dummy_progress(progress, || file.serialize(ser)),
             SlicedFile::NanoDLP(file) => file.serialize(ser, progress),
         }
     }
@@ -80,21 +63,15 @@ impl SlicedFile {
         }
 
         Ok(match format {
+            LazyFormat::Ctb(ctb) => {
+                let data = data(reader)?;
+                let mut des = SliceDeserializer::new(&data);
+                Self::Ctb(ctb::File::deserialize(ctb, &mut des)?)
+            }
             LazyFormat::Goo => {
                 let data = data(reader)?;
                 let mut des = SliceDeserializer::new(&data);
                 Self::Goo(goo::File::deserialize(&mut des)?)
-            }
-            LazyFormat::Ctb(ctb) => {
-                let data = data(reader)?;
-                let mut des = SliceDeserializer::new(&data);
-
-                use LazyCtbFormat as CtbFormat;
-                match ctb.resolve_with_magic(&mut des) {
-                    CtbFormat::Encrypted => Self::CtbEncrypted(ctb5::File::deserialize(&mut des)?),
-                    CtbFormat::Legacy => Self::CtbLegacy(ctb4::File::deserialize(&mut des)?),
-                    CtbFormat::Unknown => bail!("Unsupported CTB format version."),
-                }
             }
             LazyFormat::NanoDlp => Self::NanoDLP(nanodlp::File::deserialize(reader)?),
         })
@@ -102,27 +79,24 @@ impl SlicedFile {
 
     pub fn set_preview(&mut self, preview: &RgbaImage) {
         match self {
+            SlicedFile::Ctb(file) => file.set_preview(preview),
             SlicedFile::Goo(file) => file.set_preview(preview),
-            SlicedFile::CtbEncrypted(file) => file.set_preview(preview),
-            SlicedFile::CtbLegacy(file) => file.set_preview(preview),
             SlicedFile::NanoDLP(file) => file.set_preview(preview),
         }
     }
 
     pub fn slice_config(&self) -> SliceConfig {
         match self {
+            SlicedFile::Ctb(file) => file.slice_config(),
             SlicedFile::Goo(file) => file.slice_config(),
-            SlicedFile::CtbEncrypted(file) => file.slice_config(),
-            SlicedFile::CtbLegacy(file) => file.slice_config(),
             SlicedFile::NanoDLP(file) => file.slice_config(),
         }
     }
 
     pub fn layer_count(&self) -> usize {
         match self {
+            SlicedFile::Ctb(file) => file.layer_count(),
             SlicedFile::Goo(file) => file.layers.len(),
-            SlicedFile::CtbEncrypted(file) => file.layers.len(),
-            SlicedFile::CtbLegacy(file) => file.layers.len(),
             SlicedFile::NanoDLP(file) => file.layers.len(),
         }
     }
@@ -130,13 +104,8 @@ impl SlicedFile {
     pub fn into_layers(&self, progress: &Progress) -> Vec<common::slice::Layer> {
         progress.set_total(self.layer_count() as u64);
         match self {
+            SlicedFile::Ctb(file) => file.into_layers(progress),
             SlicedFile::Goo(file) => (file.into_layers())
-                .inspect(|_| progress.add_complete(1))
-                .collect(),
-            SlicedFile::CtbEncrypted(file) => (file.into_layers())
-                .inspect(|_| progress.add_complete(1))
-                .collect(),
-            SlicedFile::CtbLegacy(file) => (file.into_layers())
                 .inspect(|_| progress.add_complete(1))
                 .collect(),
             SlicedFile::NanoDLP(file) => (file.into_layers())
@@ -147,17 +116,10 @@ impl SlicedFile {
 
     pub fn previews(&self) -> Vec<RgbaImage> {
         match self {
+            SlicedFile::Ctb(file) => file.previews(),
             SlicedFile::Goo(file) => vec![
                 file.header.big_preview.into_image(),
                 file.header.small_preview.into_image(),
-            ],
-            SlicedFile::CtbEncrypted(file) => vec![
-                file.large_preview.into_image(),
-                file.small_preview.into_image(),
-            ],
-            SlicedFile::CtbLegacy(file) => vec![
-                file.large_preview.into_image(),
-                file.small_preview.into_image(),
             ],
             SlicedFile::NanoDLP(file) => vec![file.preview.to_rgba8()],
         }

@@ -18,11 +18,8 @@ use common::{
     units::Milimeter,
 };
 use raster_format::{
-    SlicedFile,
-    format::{
-        LazyFormat,
-        export::{FileExport, NanoDlpExportOptions},
-    },
+    LazyFormat, SlicedFile,
+    export::{FileExport, NanoDlpExportOptions},
 };
 use slicer::{
     geometry::{bounds::Bounds3D, mesh::Mesh},
@@ -100,7 +97,7 @@ fn main() -> Result<()> {
         let layers = slicer.slice_raster();
         let format = match format {
             LazyFormat::Goo => FileExport::Goo(Default::default()),
-            LazyFormat::Ctb(..) => FileExport::CtbEncrypted(Default::default()),
+            LazyFormat::Ctb(..) => FileExport::Ctb(Default::default()),
             LazyFormat::NanoDlp => {
                 let voxels = (layers.iter())
                     .flat_map(|x| x.data.iter().filter(|x| x.value != 0).map(|x| x.length))

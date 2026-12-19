@@ -4,7 +4,7 @@ use common::misc::separate_thousands;
 use const_format::concatcp;
 use egui::{Button, CollapsingHeader, ComboBox, DragValue, RichText, Ui, vec2};
 use egui_phosphor::regular::{FOLDER_OPEN, INFO, STACK_SIMPLE, SWAP};
-use raster_format::{SlicedFile, format::LazyFormat};
+use raster_format::{LazyFormat, SlicedFile};
 use tools::sliced_diff::{Difference, Source, SourceId};
 
 use crate::{

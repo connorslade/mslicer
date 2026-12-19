@@ -10,11 +10,13 @@ mod header;
 mod layer;
 mod preview;
 
-pub use encoding::{LayerDecoder, LayerEncoder};
-pub use file::File;
-pub use header::{ExposureDelayMode, Header};
-pub use layer::Layer;
-pub use preview::PreviewImage;
+pub use self::{
+    encoding::{LayerDecoder, LayerEncoder},
+    file::{ExportOptions, File},
+    header::{ExposureDelayMode, Header},
+    layer::Layer,
+    preview::PreviewImage,
+};
 
 const ENDING_STRING: &[u8] = &[
     0x00, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x44, 0x4C, 0x50, 0x00,

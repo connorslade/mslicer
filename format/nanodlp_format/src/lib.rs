@@ -17,7 +17,7 @@ mod file;
 mod layer;
 mod types;
 pub use crate::{
-    file::File,
+    file::{ExportOptions, File},
     layer::{Layer, LayerDecoder, LayerEncoder},
 };
 

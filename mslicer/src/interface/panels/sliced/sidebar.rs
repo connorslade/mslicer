@@ -34,7 +34,7 @@ use crate::{
     },
     interface::{
         components::{collapsing_toggle, dragger, grid},
-        panels::slice_config::exposure_config,
+        panels::slice_config::exposure::exposure_config,
         popup::{Popup, PopupManager},
     },
     render::workspace::PreviewRenderCallback,

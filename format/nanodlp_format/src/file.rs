@@ -40,12 +40,17 @@ pub struct File {
     pub layers: Vec<Vec<u8>>, // layers encoded as png
 }
 
+#[derive(Default, Clone)]
+pub struct ExportOptions {
+    pub voxels: u64,
+}
+
 impl File {
     pub fn encode<Layers, Layer>(
         progress: &Progress,
         config: &SliceConfig,
         layers: Layers,
-        voxels: u64,
+        options: ExportOptions,
     ) -> Self
     where
         Layers: IntoParallelIterator<Item = Layer>,
@@ -76,6 +81,7 @@ impl File {
         let timestamp = (SystemTime::now().duration_since(UNIX_EPOCH).unwrap()).as_secs();
         let (min, max) = layers_bounds(config, &layer_info);
 
+        let ExportOptions { voxels } = options;
         Self {
             meta: Default::default(),
             plate: Plate {
