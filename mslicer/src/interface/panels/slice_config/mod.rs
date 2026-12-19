@@ -4,7 +4,7 @@ use egui_phosphor::regular::{ARROW_COUNTER_CLOCKWISE, NOTE_PENCIL};
 
 use crate::core::App;
 
-pub mod exposure;
+mod exposure;
 mod machine;
 mod post_process;
 

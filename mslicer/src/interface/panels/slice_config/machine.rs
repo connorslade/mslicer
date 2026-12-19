@@ -25,7 +25,7 @@ use crate::{
 
 const VALIDATED_TIP: &str = "This printer has been tested and verified to work with with mslicer.";
 
-pub(super) fn ui(ui: &mut Ui, app: &mut App) {
+pub fn ui(ui: &mut Ui, app: &mut App) {
     let user_presets = &app.config.printers;
     let preset = app.project.printer.resolve(user_presets);
     ui.horizontal(|ui| {

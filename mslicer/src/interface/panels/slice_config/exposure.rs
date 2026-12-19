@@ -1,23 +1,20 @@
 use egui::{DragValue, Ui, Widget};
-use egui_extras::{Column, TableBuilder};
-use egui_phosphor::regular::{
-    ARROW_LINE_DOWN, ARROW_LINE_UP, INFO, LINK_BREAK, LINK_SIMPLE, TIMER,
-};
+use egui_phosphor::regular::{INFO, LINK_BREAK, LINK_SIMPLE};
 use num_integer::Roots;
 
 use crate::{
     core::{App, history::SliceConfigChange},
-    interface::components::{BeingEditedExt, being_edited, dragger, grid, history_tracked_value},
+    interface::components::{
+        BeingEditedExt, being_edited, dragger, exposure::exposure_config, grid,
+        history_tracked_value,
+    },
 };
-use common::{
-    slice::{ExposureConfig, Supersample},
-    units::{Micrometer, Milimeter, Minute},
-};
+use common::{slice::Supersample, units::Micrometer};
 
 const ANTI_ALIAS_TIP: &str = "Uses supersample anti-aliasing (SSAA) to pick grayscale values that more accurately represent the actual model geometry. The value of this setting is the number of effective samples per voxel.";
 const TRANSITION_LAYER_TIP: &str = "Transition layers interpolate between the bottom exposure settings and the normal exposure settings.";
 
-pub(super) fn ui(ui: &mut Ui, app: &mut App) {
+pub fn ui(ui: &mut Ui, app: &mut App) {
     ui.heading("Exposure");
     grid("slice_config").show(ui, |ui| {
         let slice_config = &mut app.project.slice_config;
@@ -155,103 +152,4 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
             }),
         );
     });
-}
-
-// todo: visually merge lift/retract settings (ARROW_LINE_UP / DOWN)
-pub fn exposure_config(ui: &mut Ui, config: &mut ExposureConfig) -> bool {
-    let mut editing = false;
-    TableBuilder::new(ui)
-        .striped(true)
-        .column(Column::exact(80.0))
-        .column(Column::auto())
-        .column(Column::auto())
-        .column(Column::remainder())
-        .header(16.0, |mut row| {
-            row.col(|ui| {
-                ui.label("Exposure");
-            });
-
-            row.col(|ui| {
-                DragValue::new(config.exposure_time.raw_mut())
-                    .suffix(" s")
-                    .speed(0.1)
-                    .range(0.0..=f32::MAX)
-                    .ui(ui)
-                    .being_edited(&mut editing);
-            });
-
-            row.col(|ui| {
-                ui.label("@");
-            });
-
-            row.col(|ui| {
-                ui.horizontal(|ui| {
-                    let mut pwm = config.pwm as f32 / 2.55;
-                    DragValue::new(&mut pwm)
-                        .max_decimals(0)
-                        .suffix('%')
-                        .ui(ui)
-                        .being_edited(&mut editing);
-                    config.pwm = (pwm * 2.55).round() as u8;
-
-                    ui.label(TIMER).on_hover_text("Exposure delay");
-                    DragValue::new(config.exposure_delay.raw_mut())
-                        .suffix(" s")
-                        .speed(0.1)
-                        .range(0.0..=f32::MAX)
-                        .ui(ui)
-                        .being_edited(&mut editing);
-                });
-            });
-        })
-        .body(|mut body| {
-            body.row(16.0, |mut row| {
-                row.col(|ui| {
-                    ui.label("Lift");
-                });
-
-                row.col(|ui| {
-                    DragValue::new(config.lift_distance.raw_mut())
-                        .suffix(" mm")
-                        .speed(0.1)
-                        .range(0.0..=f32::MAX)
-                        .ui(ui)
-                        .being_edited(&mut editing);
-                });
-
-                row.col(|ui| {
-                    ui.label("@");
-                });
-
-                // todo: needs refinement
-                row.col(|ui| {
-                    ui.horizontal(|ui| {
-                        config.lift_speed.with::<Milimeter, Minute>(|val| {
-                            DragValue::new(val)
-                                .suffix(" mm/min")
-                                .speed(0.1)
-                                .range(0.0..=f32::MAX)
-                                .ui(ui)
-                                .being_edited(&mut editing);
-                        });
-                        ui.label(ARROW_LINE_UP).on_hover_text("Lift speed");
-                        ui.add_space(4.0);
-                    });
-
-                    ui.horizontal(|ui| {
-                        config.retract_speed.with::<Milimeter, Minute>(|val| {
-                            DragValue::new(val)
-                                .suffix(" mm/min")
-                                .speed(0.1)
-                                .range(0.0..=f32::MAX)
-                                .ui(ui)
-                                .being_edited(&mut editing);
-                        });
-                        ui.label(ARROW_LINE_DOWN).on_hover_text("Retract speed");
-                    });
-                });
-            });
-        });
-
-    editing
 }

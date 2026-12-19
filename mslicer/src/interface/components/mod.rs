@@ -13,6 +13,7 @@ use crate::core::{
 
 pub mod chart;
 pub mod dragger;
+pub mod exposure;
 
 pub fn labeled_separator(ui: &mut Ui, text: &str) {
     ui.horizontal(|ui| {

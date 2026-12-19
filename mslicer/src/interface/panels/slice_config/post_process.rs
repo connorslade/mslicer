@@ -16,7 +16,7 @@ use crate::{
 
 const EXPOSURE_REMAPPING_DESCRIPTION: &str = "Fractional exposure values don't necessarily correspond linearly to voxel growth, so you may need to adjust the mapping with the curve below to get ideal results with antialiasing.";
 
-pub(super) fn ui(ui: &mut Ui, app: &mut App) {
+pub fn ui(ui: &mut Ui, app: &mut App) {
     let slice_config = &mut app.project.slice_config;
 
     ui.heading("Post Processors");
