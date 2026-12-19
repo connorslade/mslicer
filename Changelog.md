@@ -32,6 +32,7 @@
 - Move bottom/transition layer setting into bottom exposure dropdown
 - Show correct keybind in sliced panel
 - Rename 'Workspace' panel to 'Preferences'
+- Fix remote print alerts and webhooks never firing, was broken in v0.9.0 ([#50](https://github.com/connorslade/mslicer/pull/50))
 
 ## v0.10.1 &mdash; November 2nd, 2026
 
