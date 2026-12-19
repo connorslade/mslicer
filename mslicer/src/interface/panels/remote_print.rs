@@ -1,4 +1,11 @@
-use std::{collections::HashMap, fs, net::Ipv4Addr, str::FromStr, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    fs,
+    net::Ipv4Addr,
+    str::FromStr,
+    sync::{Arc, atomic::Ordering},
+    time::Duration,
+};
 
 use chrono::{DateTime, Utc};
 use clone_macro::clone;
@@ -55,12 +62,13 @@ pub(crate) fn initialize(app: &mut App) {
     let timeout = Duration::from_secs_f32(config.timeout);
     let status_proxy = config.status_proxy;
     let ports = (config.udp_port, config.mqtt_port, config.http_port);
+    app.state.shared_webhook.update(config);
     let callback = clone!(
         [{ app.state.shared_webhook } as completion],
         move |client: &Client| {
             let file = client.print.file_name().unwrap_or_default();
 
-            if completion.alert {
+            if completion.alert.load(Ordering::Relaxed) {
                 Notification::new()
                     .summary("Print Complete")
                     .body(&format!(
@@ -71,7 +79,7 @@ pub(crate) fn initialize(app: &mut App) {
                     .unwrap();
             }
 
-            let webhook = &completion.webhook;
+            let webhook = completion.webhook.lock().clone();
             if webhook.enabled {
                 let body = (webhook.body)
                     .replace("%file%", file)
@@ -417,6 +425,8 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
             app.remote_print.set_timeout(duration).unwrap();
         }
     });
+
+    app.state.shared_webhook.update(&app.config.remote_print);
 }
 
 // TODO:

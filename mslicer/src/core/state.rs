@@ -1,15 +1,22 @@
-use std::{sync::Arc, time::Instant};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Instant,
+};
 
 use common::color::SRgb;
 use egui::Vec2;
 use egui_phosphor::regular::{CURSOR_CLICK, LINE_SEGMENT, TRIANGLE};
 use nalgebra::{Matrix4, Vector2, Vector3};
+use parking_lot::Mutex;
 use slicer::geometry::mesh::Mesh;
 use wgpu::Device;
 
 use crate::{
     core::{
-        config::peripherals::Webhook,
+        config::peripherals::{RemotePrintConfig, Webhook},
         project::model::{Model, ModelId},
         selected::{SelectedModel, SelectedSupports},
     },
@@ -84,10 +91,23 @@ pub enum Tool {
     Orient,
 }
 
+/// Print completion settings shared with the remote print callback, which runs on
+/// another thread. Kept in sync with the config through [`SharedPrintCompletion::update`].
 #[derive(Default)]
 pub struct SharedPrintCompletion {
-    pub webhook: Webhook,
-    pub alert: bool,
+    pub webhook: Mutex<Webhook>,
+    pub alert: AtomicBool,
+}
+
+impl SharedPrintCompletion {
+    pub fn update(&self, config: &RemotePrintConfig) {
+        self.alert.store(config.alert_completion, Ordering::Relaxed);
+
+        let mut webhook = self.webhook.lock();
+        if *webhook != config.webhook {
+            *webhook = config.webhook.clone();
+        }
+    }
 }
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
