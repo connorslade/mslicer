@@ -38,8 +38,9 @@ pub struct Header {
     pub blur_level: u16,
     /// Indicates if layers are mirrored.
     pub mirror: Vector2<bool>,
-    /// Bounding box of the printed models
-    pub model_bounds: Vector3<Milimeters>,
+    /// Printer build volume dimensions. (ChituBox emits the printer build
+    /// volume but the format spec says its the model bounding box...)
+    pub build_volume: Vector3<Milimeters>,
     /// Estimated time to print the file, in seconds.
     pub printing_time: u32,
     /// Estimated volume of resin used, in mm^3.
@@ -165,7 +166,7 @@ impl Header {
         ser.write_u32_be(self.layer_count);
         self.resolution.serialize(ser);
         self.mirror.serialize(ser);
-        self.model_bounds
+        self.build_volume
             .map(|x| x.get::<Milimeter>())
             .serialize(ser);
         ser.write_f32_be(self.layer_thickness.raw());
@@ -235,7 +236,7 @@ impl Header {
             },
             resolution: Vector2::deserialize(des),
             mirror: Vector2::deserialize(des),
-            model_bounds: Vector3::deserialize(des).map(Milimeters::new),
+            build_volume: Vector3::deserialize(des).map(Milimeters::new),
             layer_thickness: Milimeters::new(des.read_f32_be()),
             exposure_time: Seconds::new(des.read_f32_be()),
             exposure_delay_mode: ExposureDelayMode::from_bool(des.read_bool()),
@@ -307,7 +308,7 @@ impl Default for Header {
             layer_count: 0,
             resolution: Vector2::new(11520, 5102),
             mirror: Vector2::new(false, false),
-            model_bounds: Vector3::new(218.88, 122.88, 260.0).map(Milimeters::new),
+            build_volume: Vector3::new(218.88, 122.88, 260.0).map(Milimeters::new),
             layer_thickness: Milimeters::new(0.05),
             exposure_time: Seconds::new(3.0),
             exposure_delay_mode: ExposureDelayMode::StaticTime,

@@ -8,10 +8,9 @@ use common::{
     progress::Progress,
     serde::{Serializer, SizedString, SliceDeserializer},
     slice::{ExposureConfig, ExposureRemap, Height, SliceConfig},
-    units::{Milimeters, Second},
+    units::Second,
 };
 use image::RgbaImage;
-use nalgebra::Vector3;
 use rayon::iter::{IntoParallelIterator, IntoParallelRefIterator, ParallelIterator};
 
 use crate::{ENDING_STRING, Header, Layer, LayerDecoder, LayerEncoder, PreviewImage};
@@ -25,7 +24,6 @@ pub struct File {
 #[derive(Default, Clone)]
 pub struct ExportOptions {
     pub per_layer_settings: bool,
-    pub volume: Option<Vector3<Milimeters>>,
 }
 
 impl File {
@@ -60,14 +58,11 @@ impl File {
         let save_time = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
 
         let (first_layers, transition_layers) = config.layer_counts();
-        let ExportOptions {
-            per_layer_settings,
-            volume,
-        } = options;
+        let ExportOptions { per_layer_settings } = options;
         Self::new(
             Header {
                 resolution: config.platform_resolution.cast(),
-                model_bounds: volume.unwrap_or(config.platform_size),
+                build_volume: config.platform_size,
 
                 layer_count,
                 printing_time: print_time.get::<Second>() as u32,
@@ -130,7 +125,7 @@ impl File {
             supersample: Default::default(),
             exposure_remap: ExposureRemap::default(),
             platform_resolution: header.resolution.cast(),
-            platform_size: header.model_bounds, // incorrect!!!
+            platform_size: header.build_volume,
             slice_height: header.layer_thickness,
             exposure_config: ExposureConfig {
                 exposure_time: header.exposure_time,

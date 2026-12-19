@@ -30,7 +30,6 @@ impl ExportConfig {
         match format {
             Format::Goo => FileExport::Goo(GooExportOptions {
                 per_layer_settings: self.goo.per_layer_settings,
-                volume: None,
             }),
             Format::Ctb => FileExport::Ctb(CtbExportOptions {
                 version: self.ctb.format,
