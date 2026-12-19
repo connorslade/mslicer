@@ -10,7 +10,7 @@ use common::{
     progress::Progress,
     serde::{Deserializer, DynamicSerializer, Serializer, SliceDeserializer},
     slice::{ExposureConfig, Height, SliceConfig},
-    units::{Milimeters, MilimetersPerMinute, Seconds},
+    units::{Milimeters, MilimetersPerMinute, Second, Seconds},
 };
 use nalgebra::{Vector2, Vector3, Vector4};
 use rayon::iter::{IntoParallelIterator, IntoParallelRefIterator, ParallelIterator};
@@ -400,14 +400,17 @@ impl File {
             })
             .inspect(|_| progress.add_complete(1))
             .collect::<Vec<_>>();
-        let layer_count = layers.len();
 
         let epoch = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_secs();
 
+        let layer_count = layers.len();
+        let print_time = config.print_time(layer_count as u32);
+        let total_height = layers.last().map(|x| x.position_z).unwrap_or_default();
         let (first_layers, transition_layers) = config.layer_counts();
+
         Self {
             layers,
             checksum: 0,
@@ -424,14 +427,14 @@ impl File {
                 resin_name: "Standard".into(),
                 resin_density: 1.1,
             },
-            total_height: config.slice_height * layer_count as f32, // WRONG!
+            total_height,
             layer_height: config.slice_height,
             last_layer_index: layer_count.saturating_sub(1) as u32,
             transition_layer_count: transition_layers,
             anti_alias_flag: 7,
             anti_alias_level: 0,
             per_layer_settings: 0x40 * per_layer_settings as u8,
-            print_time: 0,
+            print_time: print_time.get::<Second>().ceil() as u32,
             material_milliliters: 0.0,
             material_grams: 0.0,
             material_cost: 0.0,
@@ -449,19 +452,19 @@ impl File {
             bottom_light_off_delay: Seconds::new(0.0),
             light_pwm: config.exposure_config.pwm as u16,
             bottom_light_pwm: config.first_exposure_config.pwm as u16,
-            bottom_lift_height_2: Milimeters::new(4.0), // make a setting
-            bottom_lift_speed_2: MilimetersPerMinute::new(320.0), // make a setting
+            bottom_lift_height_2: Milimeters::new(0.0), // make a setting
+            bottom_lift_speed_2: MilimetersPerMinute::new(0.0), // make a setting
             lift_height_2: Milimeters::new(0.0),
             lift_speed_2: MilimetersPerMinute::new(0.0),
             retract_height_2: Milimeters::new(0.0),
             retract_speed_2: MilimetersPerMinute::new(0.0),
             rest_time_after_lift: Seconds::new(0.0),
             bottom_retract_speed: config.first_exposure_config.retract_speed.convert(),
-            bottom_retract_speed_2: MilimetersPerMinute::new(90.0), // make a setting
+            bottom_retract_speed_2: MilimetersPerMinute::new(0.0), // make a setting
             rest_time_after_retract_2: config.first_exposure_config.exposure_delay,
             rest_time_after_lift_3: Seconds::new(0.0),
             rest_time_before_lift: Seconds::new(0.0),
-            bottom_retract_height_2: Milimeters::new(1.5),
+            bottom_retract_height_2: Milimeters::new(0.0),
             rest_time_after_retract: config.exposure_config.exposure_delay,
             rest_time_after_lift_2: Seconds::new(0.0),
         }

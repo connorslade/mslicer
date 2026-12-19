@@ -210,9 +210,10 @@ impl File {
             .inspect(|_| progress.add_complete(1))
             .collect::<Vec<_>>();
 
+        let layer_count = layers.len();
+        let total_height = layers.last().map(|x| x.position_z).unwrap_or_default();
+        let last_layer_idx = layer_count.saturating_sub(1) as u32;
         let (bottom_layer_count, transition_layers) = config.layer_counts();
-        let last_layer_idx = layers.len().saturating_sub(1) as u32;
-        let total_height = (layers.last()).map(|x| x.position_z).unwrap_or_default();
 
         let epoch = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -226,7 +227,7 @@ impl File {
             large_preview: PreviewImage::default(),
             small_preview: PreviewImage::default(),
             total_height,
-            print_time: Seconds::new(0.0),
+            print_time: config.print_time(layer_count as u32),
             layer_height: config.slice_height,
             exposure_time: config.exposure_config.exposure_time,
             bottom_exposure_time: config.first_exposure_config.exposure_time,
