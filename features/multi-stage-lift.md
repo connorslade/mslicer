@@ -30,3 +30,13 @@ Retract   Lower @ 1.0mm 330.0 mm/min
 - For the lift config, the lower/upper or detach/refill modement stage distances must sum to be equal.
   - Perhapse a percentage would be easier to work with?
   - Should it be 'Direction › Stage' or 'Stage › Direction'?
+
+```plain
+Exposure  3.0s  @ 100%
+Delay     Pre   @ 5.0s
+          Post  @ 1.0s
+          Layer @ 0.0s
+
+Lift      5.0mm @ 330.0 mm/min
+Release   1.0mm @ 330.0 mm/min
+```

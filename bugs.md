@@ -12,3 +12,5 @@
 - clicking on tools menu moves it above any floating windows
 - trying to load a broken image file crashes the whole program
 - limit sliced panel min width
+- opening old version for the first time results in update window overlaping
+- goo encoding scales generated preview into square without respecting specified aspect

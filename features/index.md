@@ -7,6 +7,7 @@
 - [Model Origin](model-origin.md)
 - [Multi Stage Lift](multi-stage-lift.md)
 - [Presets](presets.md)
+- [Raster Export Options](raster-export-options.md)
 - [Scripting](scripting.md)
 - [Support Generation](support-gen.md)
 
