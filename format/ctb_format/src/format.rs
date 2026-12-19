@@ -14,6 +14,17 @@ pub enum LazyFormat {
     Unknown,
 }
 
+impl Format {
+    pub const ALL: [Self; 2] = [Self::V5, Self::V4];
+
+    pub fn name(&self) -> &str {
+        match self {
+            Format::V4 => "V4 (Legacy)",
+            Format::V5 => "V5",
+        }
+    }
+}
+
 impl LazyFormat {
     pub fn resolve_with_magic(self, des: &mut SliceDeserializer) -> Self {
         match self {

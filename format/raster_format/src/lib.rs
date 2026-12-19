@@ -3,7 +3,9 @@ mod format;
 
 pub use self::{
     file::SlicedFile,
-    format::{FileExport, Format, LazyFormat},
+    format::{
+        CtbExportOptions, FileExport, Format, GooExportOptions, LazyFormat, NanoDlpExportOptions,
+    },
 };
 
 pub use ctb_format as ctb;

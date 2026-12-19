@@ -7,6 +7,7 @@ use egui::{Align, ComboBox, DragValue, Layout, Ui, Widget};
 use egui_extras::{Column, TableBuilder};
 use egui_phosphor::regular::{CHECK_CIRCLE, PENCIL, PLUS, TRASH};
 use nalgebra::{Vector2, Vector3};
+use raster_format::ctb;
 
 use crate::{
     core::{
@@ -107,34 +108,54 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     ui.collapsing("Export", |ui| {
         ui.visuals_mut().collapsing_header_frame = false;
 
-        ui.collapsing("Chitu (.ctb)", |ui| {
+        ui.collapsing("Chitu", |ui| {
             let options = &mut app.project.export.ctb;
-            //
-        });
+            grid("export_ctb").show(ui, |ui| {
+                ui.label("Version");
+                ComboBox::from_id_salt("ctb_version")
+                    .selected_text(options.format.name())
+                    .show_ui(ui, |ui| {
+                        for version in ctb::Format::ALL {
+                            ui.selectable_value(&mut options.format, version, version.name());
+                        }
+                    });
+                ui.end_row();
 
-        ui.collapsing("Elegoo (.goo)", |ui| {
-            let options = &mut app.project.export.goo;
-            grid("export_goo").show(ui, |ui| {
                 ui.label("Exposure Definition");
                 ui.horizontal(|ui| {
-                    let text = ["Per File", "Per Layer"][options.per_layer_settings as usize];
-                    ComboBox::from_id_salt("layer_settings")
-                        .selected_text(text)
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut options.per_layer_settings, false, "Per File");
-                            ui.selectable_value(&mut options.per_layer_settings, true, "Per Layer");
-                        });
+                    per_layer_settings_dropdown(ui, &mut options.per_layer_settings);
                     ui.take_available_width();
                 });
                 ui.end_row();
             });
         });
 
-        ui.collapsing("NanoDLP (.nanodlp)", |ui| {
-            let options = &mut app.project.export.nanodlp;
-            //
+        ui.collapsing("Elegoo", |ui| {
+            let options = &mut app.project.export.goo;
+            grid("export_goo").show(ui, |ui| {
+                ui.label("Exposure Definition");
+                ui.horizontal(|ui| {
+                    per_layer_settings_dropdown(ui, &mut options.per_layer_settings);
+                    ui.take_available_width();
+                });
+                ui.end_row();
+            });
+        });
+
+        ui.collapsing("NanoDLP", |ui| {
+            ui.label("Please reach out if there are NanoDLP settings you want exposed.");
         });
     });
+}
+
+fn per_layer_settings_dropdown(ui: &mut Ui, value: &mut bool) {
+    const VALUES: [&str; 2] = ["Per File", "Per Layer"];
+    ComboBox::from_id_salt("layer_settings")
+        .selected_text(VALUES[*value as usize])
+        .show_ui(ui, |ui| {
+            ui.selectable_value(value, false, VALUES[0]);
+            ui.selectable_value(value, true, VALUES[1]);
+        });
 }
 
 enum PresetMenuResponse {

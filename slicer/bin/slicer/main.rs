@@ -17,10 +17,7 @@ use common::{
     slice::SliceConfig,
     units::Milimeter,
 };
-use raster_format::{
-    LazyFormat, SlicedFile,
-    export::{FileExport, NanoDlpExportOptions},
-};
+use raster_format::{FileExport, LazyFormat, NanoDlpExportOptions, SlicedFile};
 use slicer::{
     geometry::{bounds::Bounds3D, mesh::Mesh},
     slicer::{Slicer, SlicerModel},

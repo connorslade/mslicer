@@ -27,7 +27,6 @@ use crate::{
         },
         popup::{Popup, PopupIcon},
     },
-    reminder,
     task::{FileDialog, IslandDetection, ReconstructMesh, ReconstructionMode, SaveSliced},
 };
 use common::{
@@ -150,12 +149,12 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                                 .add_enabled(client.can_transfer(), Button::new(layout_job))
                                 .clicked()
                             {
-                                reminder!("Hook this up!");
+                                let export = app.project.export.make(Format::Ctb, result);
                                 let mut file = SlicedFile::from_layers(
                                     &Progress::new(),
                                     &result.config,
                                     result.layers.par_iter(),
-                                    FileExport::Ctb(Default::default()), // app.project.export.for_format(Format::CtbEncrypted),
+                                    export,
                                 );
                                 file.set_preview(&slice_operation.preview());
 
@@ -171,19 +170,18 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
 
                 ui.menu_button(concatcp!(FLOPPY_DISK_BACK, " Save"), |ui| {
                     ui.set_width(150.0);
+                    let export = &app.project.export;
                     for format in Format::ALL {
-                        reminder!("Hook this up!");
-                        let export = FileExport::Ctb(Default::default());
-                        // let export = app.project.export.for_format(format);
                         let disabled = result.variable_layer_thickness.is_some()
-                            && !export.supports_variable_layer_height();
+                            && export.supports_variable_layer_height(format);
 
-                        let response = ui.add_enabled(!disabled, Button::new(format.name()));
+                        let name = format!("{} ({})", format.name(), format.extension());
+                        let response = ui.add_enabled(!disabled, Button::new(name));
                         if response.clicked() {
                             app.tasks.add(save_file(
                                 result.config.clone(),
                                 slice_operation.preview(),
-                                export,
+                                export.make(format, result),
                                 result.layers.clone(),
                             ));
                         }
