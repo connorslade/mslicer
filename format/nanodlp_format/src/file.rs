@@ -9,7 +9,7 @@ use common::{
     container::rle::downsample::RunFlattenExt,
     progress::Progress,
     serde::Serializer,
-    slice::{ExposureConfig, Height, SliceConfig, SliceMode},
+    slice::{ExposureConfig, Height, SliceConfig},
 };
 use image::{DynamicImage, RgbaImage};
 use nalgebra::{Vector2, Vector3};
@@ -239,7 +239,6 @@ impl File {
         );
 
         SliceConfig {
-            mode: SliceMode::Raster,
             supersample: Default::default(),
             exposure_remap: Default::default(),
             platform_resolution: Vector2::new(self.options.p_width, self.options.p_height),

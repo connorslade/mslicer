@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use asset_data::{DEFAULT_PRINTERS, PrinterPreset as PrinterPresetData};
 use common::{
     serde::{Deserializer, Serializer},
-    slice::{SliceConfig, SliceMode},
+    slice::SliceConfig,
     units::{Milimeter, Milimeters},
 };
 use nalgebra::{Vector2, Vector3};
@@ -15,7 +15,6 @@ pub struct PrinterPreset {
     pub guid: PresetGuid,
     pub validated: bool,
 
-    pub slice_mode: SliceMode,
     pub resolution: Vector2<u32>,
     pub volume: Vector3<Milimeters>,
 }
@@ -154,7 +153,6 @@ impl From<&PrinterPresetData> for PrinterPreset {
             guid: PresetGuid { inner: value.guid },
             validated: value.validated,
 
-            slice_mode: SliceMode::Raster,
             resolution: value.resolution.into(),
             volume: Vector3::from(value.volume).map(Milimeters::new),
         }

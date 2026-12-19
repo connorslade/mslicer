@@ -5,8 +5,8 @@ use chrono::Utc;
 use common::{misc::human_duration, units::Seconds};
 use const_format::concatcp;
 use egui::{
-    Align, Align2, Button, Context, FontId, Frame, Grid, Id, Layout, PopupAnchor, ProgressBar,
-    Stroke, StrokeKind, TopBottomPanel, Ui, vec2,
+    Align, Align2, Button, Context, FontId, Frame, Id, Layout, PopupAnchor, ProgressBar, Stroke,
+    StrokeKind, TopBottomPanel, Ui, vec2,
 };
 use egui_phosphor::regular::{
     ARROW_SQUARE_IN, CARDS, FILE_TEXT, GIT_DIFF, HAMMER, HOURGLASS, LIFEBUOY, PUSH_PIN, STACK, X,

@@ -1,10 +1,7 @@
 use std::borrow::Cow;
 
 use asset_data::DEFAULT_PRINTERS;
-use common::{
-    slice::SliceMode,
-    units::{Micrometer, Milimeter, Milimeters},
-};
+use common::units::{Micrometer, Milimeter, Milimeters};
 use const_format::concatcp;
 use egui::{Align, ComboBox, DragValue, Layout, Ui, Widget};
 use egui_extras::{Column, TableBuilder};
@@ -70,20 +67,6 @@ pub(super) fn ui(ui: &mut Ui, app: &mut App) {
         grid("custom_printer").show(ui, |ui| {
             let platform = &mut slice_config.platform_size;
             let old_platform = *platform;
-
-            ui.label("Slice Mode");
-            let old_mode = slice_config.mode;
-            ComboBox::from_id_salt("slice_mode")
-                .selected_text(slice_config.mode.name())
-                .show_ui(ui, |ui| {
-                    for format in SliceMode::ALL {
-                        ui.selectable_value(&mut slice_config.mode, format, format.name());
-                    }
-                });
-            if slice_config.mode != old_mode {
-                app.history.track(SliceConfigChange::Mode(old_mode).into());
-            }
-            ui.end_row();
 
             ui.label("Resolution");
             let old_resolution = slice_config.platform_resolution;
@@ -303,7 +286,6 @@ fn edit_presets(app: &mut PopupApp, ui: &mut Ui) -> bool {
                 validated: false,
 
                 // why these values?
-                slice_mode: SliceMode::Raster,
                 resolution: Vector2::new(10_000, 5_000),
                 volume: Vector3::repeat(100.0).map(Milimeters::new),
             });

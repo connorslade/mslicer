@@ -11,7 +11,6 @@ use common::{
     serde::{DynamicSerializer, SliceDeserializer},
 };
 use goo_format::{File, LayerDecoder};
-use nalgebra::Vector2;
 
 #[derive(Parser)]
 struct Args {

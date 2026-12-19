@@ -6,7 +6,6 @@ use nalgebra::{Vector2, Vector3};
 use crate::{
     misc::lerp,
     serde::{Deserializer, SerdeExt, Serializer},
-    slice::format::SliceMode,
     units::{
         CentimetersPerSecond, CubicMilimeters, Milimeter, Milimeters, Minutes, Seconds,
         SquareMilimeters,
@@ -17,7 +16,6 @@ use crate::{
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct SliceConfig {
-    pub mode: SliceMode, // todo: this is dumb
     pub supersample: Supersample,
     pub exposure_remap: ExposureRemap,
 
@@ -243,7 +241,7 @@ impl Height {
 
 impl SliceConfig {
     pub fn serialize<T: Serializer>(&self, ser: &mut T) {
-        self.mode.serialize(ser);
+        ser.write_u8(0); // Raster mode
         self.supersample.serialize(ser);
         self.exposure_remap.serialize(ser);
         self.platform_resolution.serialize(ser);
@@ -256,12 +254,11 @@ impl SliceConfig {
     }
 
     pub fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Result<Self> {
+        // version <  6: {2 -> Vector, 0, 1, 3 -> Raster}
+        // version >= 6: {1 -> Vector, 0 -> Raster}
+        des.advance_by(1); // just skip it, assume raster
+
         Ok(Self {
-            mode: if version < 6 {
-                [SliceMode::Raster, SliceMode::Vector][(des.read_u8() == 2) as usize]
-            } else {
-                SliceMode::deserialize(des)?
-            },
             supersample: match version {
                 ..5 => Default::default(),
                 5..14 => Supersample::splat(des.read_u8()),
@@ -356,7 +353,6 @@ impl Supersample {
 impl Default for SliceConfig {
     fn default() -> Self {
         Self {
-            mode: SliceMode::Raster,
             supersample: Default::default(),
             exposure_remap: Default::default(),
 

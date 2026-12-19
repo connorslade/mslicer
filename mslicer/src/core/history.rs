@@ -6,7 +6,7 @@ use std::{
 
 use common::{
     color::LinearRgb,
-    slice::{ExposureConfig, ExposureRemap, Height, SliceMode, Supersample},
+    slice::{ExposureConfig, ExposureRemap, Height, Supersample},
     units::Milimeters,
 };
 use nalgebra::{Vector2, Vector3};
@@ -75,7 +75,6 @@ pub enum Change {
 
 #[derive(Clone, PartialEq)]
 pub enum SliceConfigChange {
-    Mode(SliceMode),
     PlatformResolution(Vector2<u32>),
     PlatformSize(Vector3<Milimeters>),
     SliceHeight(Milimeters),
@@ -273,7 +272,6 @@ impl Change {
 impl SliceConfigChange {
     pub fn description(&self) -> ChangeDescription {
         match self {
-            Self::Mode(_) => ChangeDescription::new("Changed Slice Mode"),
             Self::PlatformResolution(_) => ChangeDescription::new("Changed Platform Resolution"),
             Self::PlatformSize(_) => ChangeDescription::new("Changed Platform Size"),
             Self::SliceHeight(_) => ChangeDescription::new("Changed Slice Height"),
@@ -293,7 +291,6 @@ impl SliceConfigChange {
         let post_processing = &mut app.project.post_processing;
 
         Some(match self {
-            Self::Mode(mode) => Self::Mode(mem::replace(&mut slice_config.mode, mode)),
             Self::PlatformResolution(resolution) => {
                 app.project.printer = PrinterRef::Custom;
                 Self::PlatformResolution(mem::replace(

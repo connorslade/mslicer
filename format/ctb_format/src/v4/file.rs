@@ -9,7 +9,7 @@ use common::{
     container::rle::downsample::RunFlattenExt,
     progress::Progress,
     serde::{Deserializer, Serializer, SliceDeserializer},
-    slice::{ExposureConfig, Height, SliceConfig, SliceMode},
+    slice::{ExposureConfig, Height, SliceConfig},
     units::{Milimeter, Milimeters, MilimetersPerMinute, Milliliters, Second, Seconds},
 };
 use image::RgbaImage;
@@ -288,7 +288,6 @@ impl File {
 
     pub fn slice_config(&self) -> SliceConfig {
         SliceConfig {
-            mode: SliceMode::Raster,
             supersample: Default::default(),
             exposure_remap: Default::default(),
             platform_resolution: self.resolution,
