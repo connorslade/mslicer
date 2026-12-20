@@ -23,15 +23,16 @@ pub struct SliceOperationInner {
     start_time: Instant,
     pub progress: Progress,
     pub post_progress: CombinedProgress<2>,
+
     result: Mutex<Option<SliceResult>>,
 
     pub preview: Option<PreviewState>,
+    pub preview_image: Mutex<Option<PreviewImage>>,
 }
 
 pub struct PreviewState {
     pub models: Vec<PreviewModel>,
     pub camera: Camera,
-    pub result: Mutex<Option<PreviewImage>>,
 }
 
 pub struct PreviewImage {
@@ -50,8 +51,11 @@ impl SliceOperation {
                 start_time: Instant::now(),
                 progress: slice,
                 post_progress: post_process,
+
                 result: Mutex::new(None),
+
                 preview,
+                preview_image: Mutex::new(None),
             }),
         }
     }
@@ -63,27 +67,19 @@ impl SliceOperationInner {
     }
 
     pub fn needs_previews(&self) -> bool {
-        match &self.preview {
-            Some(preview) => preview.result.lock().is_none(),
-            None => false,
-        }
+        self.preview.is_some() && self.preview_image.lock().is_none()
     }
 
     pub fn add_preview(&self, image: RgbaImage) {
-        let mut result = self.preview.as_ref().unwrap().result.lock();
-        *result = Some(PreviewImage {
+        self.preview_image.lock().replace(PreviewImage {
             image: Arc::new(image),
             texture: LazyTextureId::empty(),
         });
     }
 
     pub fn preview(&self) -> Arc<RgbaImage> {
-        let result = self.preview.as_ref().unwrap().result.lock();
+        let result = self.preview_image.lock();
         result.as_ref().unwrap().image.clone()
-    }
-
-    pub fn set_loaded(&self) {
-        self.result().as_mut().unwrap().loaded = true;
     }
 
     pub fn result(&self) -> MutexGuard<'_, Option<SliceResult>> {
@@ -93,11 +89,7 @@ impl SliceOperationInner {
 
 impl PreviewState {
     pub fn new(models: Vec<PreviewModel>, camera: Camera) -> Self {
-        Self {
-            models,
-            camera,
-            result: Mutex::new(None),
-        }
+        Self { models, camera }
     }
 }
 

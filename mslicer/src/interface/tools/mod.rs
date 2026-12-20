@@ -48,7 +48,7 @@ macro_rules! generator_tool {
 
         use common::progress::{CombinedProgress, Progress};
         use $crate::{
-            core::slice::SliceOperation,
+            core::slice::{SliceOperation, result::SliceResultBuilder},
             interface::panels::Tab,
         };
 
@@ -60,7 +60,7 @@ macro_rules! generator_tool {
 
         std::thread::spawn(clone!([operation], move || {
             let layers = tool.generate(&config, &operation.progress $(, $extra)*);
-            operation.add_result(config, layers, None);
+            SliceResultBuilder::new().finish(config, layers, &operation);
         }));
         $app.slice_operation.replace(operation);
         $app.panels.focus_tab(Tab::Sliced);

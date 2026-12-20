@@ -10,7 +10,7 @@ use image::RgbaImage;
 use raster_format::{FileExport, LazyFormat, SlicedFile};
 
 use crate::{
-    core::slice::SliceOperation,
+    core::slice::{SliceOperation, result::SliceResultBuilder},
     interface::panels::Tab,
     task::{PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
 };
@@ -110,9 +110,13 @@ impl Task for LoadSliced {
                 app.config.ui.recents.add_recent(mem::take(&mut self.path));
 
                 let operation = self.operation.take().unwrap();
-                operation.add_result(config, layers, None);
-                (image.into_iter()).for_each(|x| operation.add_preview(x)); // todo: only final image is retained
-                operation.set_loaded();
+                SliceResultBuilder::new()
+                    .loaded()
+                    .finish(config, layers, &operation);
+
+                if let Some(preview) = image.into_iter().next() {
+                    operation.add_preview(preview);
+                }
 
                 app.slice_operation.replace(operation);
                 app.panels.focus_tab(Tab::Sliced);

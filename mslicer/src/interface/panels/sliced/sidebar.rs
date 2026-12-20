@@ -8,8 +8,8 @@ use std::{
 
 use const_format::concatcp;
 use egui::{
-    Align2, CollapsingHeader, Color32, ComboBox, CursorIcon, DragValue, FontId, Image, ImageSource,
-    Sense, StrokeKind, Ui, Widget, load::SizedTexture, vec2,
+    Align2, CollapsingHeader, Color32, ComboBox, CursorIcon, DragValue, FontId, Image, Sense,
+    StrokeKind, Ui, Widget, load::SizedTexture, vec2,
 };
 use egui_phosphor::regular::{
     ARROW_CLOCKWISE, ARROW_COUNTER_CLOCKWISE, SIDEBAR, SWAP, TEXT_AA, VECTOR_THREE, VECTOR_TWO,
@@ -109,8 +109,7 @@ pub fn sidebar(operation: &SliceOperation, result: &mut SliceResult, app: Sideba
                         ui.centered_and_justified(|ui| {
                             if ui.button("Composite").clicked() {
                                 if let Some(operation) = app.slice_operation
-                                    && let Some(interactive) = &operation.preview
-                                    && let Some(result) = &mut *interactive.result.lock()
+                                    && let Some(result) = &mut *operation.preview_image.lock()
                                 {
                                     // todo: dont keep re-parsing
                                     let font =
@@ -162,62 +161,60 @@ pub fn sidebar(operation: &SliceOperation, result: &mut SliceResult, app: Sideba
                 CursorIcon::Default
             };
 
-            if let Some(interactive) = &operation.preview
-                && let Some(state) = &mut result.preview_image
+            if let Some(state) = &mut result.preview_image
+                && state.mode == PreviewMode::Interactive
             {
-                if state.mode == PreviewMode::Interactive {
-                    let scale_factor = ui.ctx().pixels_per_point();
-                    let size = (app.config.render.preview.size.cast::<f32>() * scale_factor)
-                        .map(|x| x.round() as u32);
-                    let large_aspect = size.x as f32 / size.y as f32;
-                    let (response, painter) = ui
-                        .allocate_painter(vec2(available, available / large_aspect), Sense::all());
+                let scale_factor = ui.ctx().pixels_per_point();
+                let size = (app.config.render.preview.size.cast::<f32>() * scale_factor)
+                    .map(|x| x.round() as u32);
+                let large_aspect = size.x as f32 / size.y as f32;
+                let (response, painter) =
+                    ui.allocate_painter(vec2(available, available / large_aspect), Sense::all());
 
-                    if state.camera.handle_movement(&response, ui) {
-                        state.last_preview_interact = Some(Instant::now());
-                    }
+                if state.camera.handle_movement(&response, ui) {
+                    state.last_preview_interact = Some(Instant::now());
+                }
 
-                    if let Some(last) = state.last_preview_interact
-                        && last.elapsed() > Duration::from_secs(1)
-                    {
-                        state.mode = PreviewMode::Static;
-                        interactive.result.lock().take();
-                    }
+                if let Some(last) = state.last_preview_interact
+                    && last.elapsed() > Duration::from_secs(1)
+                {
+                    state.mode = PreviewMode::Static;
+                    operation.preview_image.lock().take();
+                }
 
-                    if response.hovered() {
-                        ui.input_mut(|i| {
-                            // todo: surely there is a better way...
-                            i.raw_scroll_delta.y = 0.0;
-                            i.smooth_scroll_delta.y = 0.0;
-                        });
-                    }
+                if response.hovered() {
+                    ui.input_mut(|i| {
+                        // todo: surely there is a better way...
+                        i.raw_scroll_delta.y = 0.0;
+                        i.smooth_scroll_delta.y = 0.0;
+                    });
+                }
 
-                    let callback = PreviewRenderCallback {
-                        app: app.ptr,
-                        viewport: Vector2::new(size.x, size.y),
-                    };
+                let callback = PreviewRenderCallback {
+                    app: app.ptr,
+                    viewport: Vector2::new(size.x, size.y),
+                };
 
-                    let rect = response.on_hover_cursor(cursor).rect;
-                    painter.add(Callback::new_paint_callback(rect, callback));
-                } else if let Some(preview) = &mut *interactive.result.lock() {
-                    let (width, height) = (preview.image.width(), preview.image.height());
+                let rect = response.on_hover_cursor(cursor).rect;
+                painter.add(Callback::new_paint_callback(rect, callback));
+            } else if let Some(preview) = &mut *operation.preview_image.lock() {
+                let (width, height) = (preview.image.width(), preview.image.height());
+                let size = vec2(available, available / width as f32 * height as f32);
 
-                    let size = vec2(available, available / width as f32 * height as f32);
-                    let texture =
-                        SizedTexture::new(preview.texture.get(ui.ctx(), &preview.image), size);
+                let texture = preview.texture.get(ui.ctx(), &preview.image);
+                let response = Image::new(SizedTexture::new(texture, size))
+                    .sense(Sense::all())
+                    .ui(ui)
+                    .on_hover_cursor(cursor)
+                    .on_hover_text(LazyText::new(move || format!("{width}×{height}")));
 
-                    let response = Image::new(ImageSource::Texture(texture))
-                        .sense(Sense::all())
-                        .ui(ui)
-                        .on_hover_cursor(cursor)
-                        .on_hover_text(LazyText::new(move || format!("{width}×{height}")));
-
-                    if response.clicked()
-                        || response.drag_started()
-                        || (response.hovered() && ui.input(|i| i.smooth_scroll_delta.y != 0.0))
-                    {
-                        state.mode = PreviewMode::Interactive;
-                    }
+                let interact = response.clicked()
+                    || response.drag_started()
+                    || (response.hovered() && ui.input(|i| i.smooth_scroll_delta.y != 0.0));
+                if let Some(state) = &mut result.preview_image
+                    && interact
+                {
+                    state.mode = PreviewMode::Interactive;
                 }
             }
         });

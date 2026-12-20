@@ -14,7 +14,7 @@ use nalgebra::Vector2;
 use tracing::info;
 
 use crate::{
-    core::slice::{SliceOperationInner, annotations::Annotations},
+    core::slice::{SliceOperation, annotations::Annotations},
     render::camera::Camera,
 };
 
@@ -63,8 +63,32 @@ pub enum PreviewMode {
     Static,
 }
 
-impl SliceOperationInner {
-    pub fn add_result(&self, config: SliceConfig, layers: Vec<Layer>, triangles: Option<u64>) {
+#[derive(Default)]
+pub struct SliceResultBuilder {
+    triangles: Option<u64>,
+    loaded: bool,
+}
+
+impl SliceResultBuilder {
+    pub fn new() -> Self {
+        Default::default()
+    }
+
+    pub fn loaded(self) -> Self {
+        Self {
+            loaded: true,
+            ..self
+        }
+    }
+
+    pub fn triangles(self, count: u64) -> Self {
+        Self {
+            triangles: Some(count),
+            ..self
+        }
+    }
+
+    pub fn finish(self, config: SliceConfig, layers: Vec<Layer>, operation: &SliceOperation) {
         let heights = iter::once(Milimeters::new(0.0))
             .chain(layers.iter().map(|x| x.height))
             .tuple_windows()
@@ -78,7 +102,7 @@ impl SliceOperationInner {
             .flat_map(|x| x.data.iter().filter(|x| x.value != 0).map(|x| x.length))
             .sum::<u64>();
 
-        let elapsed = self.start_time.elapsed();
+        let elapsed = operation.start_time.elapsed();
         info!("Raster slice operation completed in {:?}", elapsed);
 
         let layer_thickness = (layers.iter())
@@ -94,12 +118,12 @@ impl SliceOperationInner {
         };
 
         // copy over the default camera
-        let preview_image = self.preview.as_ref().map(|preview| PreviewImageState {
+        let preview_image = operation.preview.as_ref().map(|preview| PreviewImageState {
             camera: preview.camera.clone(),
             ..Default::default()
         });
 
-        self.result().replace(SliceResult {
+        operation.result().replace(SliceResult {
             // calculated
             variable_layer_thickness,
             voxels,
@@ -112,8 +136,8 @@ impl SliceOperationInner {
 
             // slicing
             elapsed,
-            triangles,
-            loaded: false,
+            triangles: self.triangles,
+            loaded: self.loaded,
             fresh: true,
 
             // interface
