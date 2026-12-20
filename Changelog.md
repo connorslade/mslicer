@@ -1,6 +1,8 @@
 # Changelog
 
-## Coming Soon
+## Coming Soon™
+
+<!-- ik this needs to be cleaned up... -->
 
 - Rename slice config settings (slice height to layer height, normal layers to layer exposure)
 - Improved recent file list
@@ -36,6 +38,11 @@
 - Don't limit remote print upload filetypes
 - Removed half-baked 'Vector' slice mode
 - Export format specific options
+  - Choose between per layer (default) or per file exposure settings
+- Merge Chitu v5 and v4 legacy formats
+- Multi-thread all layer decoders for all formats
+- Consistent default multi stage lift speeds and distances across all formats
+- Set print time field in Chitu formats
 
 ## v0.10.1 &mdash; November 2nd, 2026
 
