@@ -3358,7 +3358,7 @@ dependencies = [
 
 [[package]]
 name = "msla_format"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aes",
  "anyhow",
@@ -3367,6 +3367,8 @@ dependencies = [
  "crc32fast",
  "image",
  "nalgebra 0.34.1",
+ "rand 0.10.2",
+ "rayon",
  "serde",
  "serde_json",
  "sha2",

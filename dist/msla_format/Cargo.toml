@@ -1,6 +1,6 @@
 [package]
 name = "msla_format"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 
 categories = ["parser-implementations", "rendering::data-formats"]
@@ -18,6 +18,10 @@ crc32fast.workspace = true
 image.workspace = true
 nalgebra.workspace = true
 serde.workspace = true
+rayon.workspace = true
+
+# ↓ REMOVE
+rand.workspace = true
 
 # CTB
 aes = { workspace = true, optional = true }

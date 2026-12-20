@@ -1,5 +1,7 @@
 # Changelog
 
+## v0.3.0 &mdash; Coming Soon™
+
 ## v0.2.0 &mdash; March 23rd, 2026
 
 Based on mslicer [`db1d6e2`](https://github.com/connorslade/mslicer/commit/db1d6e24d65116119182d70b604c36f8fd8936f5).

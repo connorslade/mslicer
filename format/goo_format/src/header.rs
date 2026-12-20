@@ -211,7 +211,7 @@ impl Header {
     }
 
     pub fn deserialize(des: &mut SliceDeserializer) -> Result<Self> {
-        ensure!(des.read_bytes(4).as_ref() == b"V3.0");
+        ensure!(des.read_slice(4) == b"V3.0");
         Ok(Self {
             software_name: {
                 ensure!(des.read_slice(8) == [0x07, 0x00, 0x00, 0x00, 0x44, 0x4C, 0x50, 0x00]);
