@@ -5,6 +5,7 @@ use raster_format::{
 use crate::core::slice::result::SliceResult;
 
 #[derive(Default, Clone)]
+#[allow(unused)]
 pub struct ExportConfig {
     pub ctb: CtbExportConfig,
     pub goo: GooExportConfig,
@@ -22,7 +23,7 @@ pub struct GooExportConfig {
     pub per_layer_settings: bool,
 }
 
-#[derive(Clone)]
+#[derive(Default, Clone)]
 pub struct NanoDlpExportConfig {}
 
 impl ExportConfig {
@@ -64,11 +65,5 @@ impl Default for GooExportConfig {
         Self {
             per_layer_settings: true,
         }
-    }
-}
-
-impl Default for NanoDlpExportConfig {
-    fn default() -> Self {
-        Self {}
     }
 }

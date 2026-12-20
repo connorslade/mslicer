@@ -2,9 +2,9 @@ use common::serde::{Deserializer, SliceDeserializer};
 
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
-    V4,
     #[default]
     V5,
+    V4,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,8 +19,16 @@ impl Format {
 
     pub fn name(&self) -> &str {
         match self {
-            Format::V4 => "V4 (Legacy)",
             Format::V5 => "V5",
+            Format::V4 => "V4 (Legacy)",
+        }
+    }
+
+    /// Matches index of [`Format::ALL`] constant.
+    pub fn id(&self) -> u8 {
+        match self {
+            Format::V5 => 0,
+            Format::V4 => 1,
         }
     }
 }

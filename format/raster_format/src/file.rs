@@ -20,7 +20,7 @@ use crate::{FileExport, LazyFormat};
 pub enum SlicedFile {
     Ctb(ctb::File),
     Goo(goo::File),
-    NanoDLP(nanodlp::File),
+    NanoDLP(Box<nanodlp::File>),
 }
 
 impl SlicedFile {
@@ -41,9 +41,9 @@ impl SlicedFile {
             FileExport::Goo(options) => {
                 Self::Goo(goo::File::encode(progress, config, layers, options))
             }
-            FileExport::NanoDlp(options) => {
-                Self::NanoDLP(nanodlp::File::encode(progress, config, layers, options))
-            }
+            FileExport::NanoDlp(options) => Self::NanoDLP(Box::new(nanodlp::File::encode(
+                progress, config, layers, options,
+            ))),
         }
     }
 
@@ -73,7 +73,7 @@ impl SlicedFile {
                 let mut des = SliceDeserializer::new(&data);
                 Self::Goo(goo::File::deserialize(&mut des)?)
             }
-            LazyFormat::NanoDlp => Self::NanoDLP(nanodlp::File::deserialize(reader)?),
+            LazyFormat::NanoDlp => Self::NanoDLP(Box::new(nanodlp::File::deserialize(reader)?)),
         })
     }
 

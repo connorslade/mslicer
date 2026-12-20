@@ -34,11 +34,11 @@ pub struct Project {
     pub path: Option<PathBuf>,
     pub notes: String,
 
-    pub slice_config: SliceConfig,
-    pub export: ExportConfig,
     pub printer: PrinterRef,
-    pub support_config: SupportConfig,
+    pub export: ExportConfig,
+    pub slice_config: SliceConfig,
     pub post_processing: PostProcessing,
+    pub support_config: SupportConfig,
 
     pub models: Vec<Model>,
     pub collections: Vec<Collection>,

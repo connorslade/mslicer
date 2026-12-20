@@ -3,11 +3,13 @@ use std::{collections::HashMap, sync::Arc};
 use anyhow::{Result, ensure};
 use const_format::concatcp;
 use nalgebra::Vector3;
+use raster_format::ctb;
 
 use crate::core::{
     config::printers::{PrinterRef, find_global_preset},
     project::{
         Collection, CollectionId, PostProcessing, Project, RenameState,
+        export::{CtbExportConfig, ExportConfig, GooExportConfig, NanoDlpExportConfig},
         model::{MeshUnit, Model},
     },
 };
@@ -27,6 +29,8 @@ use slicer::{
 /// changes, even in development so anyone using the dev/prerelease versions
 /// don't ruin their projects.
 ///
+/// - v18 (???????) — Removed slice mode, re-ordered printer ref, and added
+///   format specific export options
 /// - v17 (???????) — Added selected printer.
 /// - v16 (v0.10.0) — Added project notes and an ignored section with info about
 ///   the format in ASCII.
@@ -44,13 +48,12 @@ use slicer::{
 /// - v7 (v0.7.0) — Added exposure delay option to exposure config.
 /// - v6 (v0.7.0) — Store SliceMode (raster / vector) instead of the specific
 ///   Format to save to. Since slicing and encoding are now separated.
-/// - v5 (v0.7.0) — Replaced the (inaccurate and incredibly slow) blur based
-///   anti aliasing with a super sampling approach.
+/// - v5 (v0.7.0) — Replaced the (inaccurate and incredibly slow) blur based anti aliasing with a super sampling approach.
 /// - v4 (v0.6.0) — Added relative exposure value to models.
 /// - v3 (v0.6.0) — Added the PWM value to SliceConfig -> ExposureConfig.
 /// - v2 (v0.5.0) — A complete rewrite using a custom serilizer/deserilizer
 ///   because of the bincode drama...
-const VERSION: u16 = 17;
+const VERSION: u16 = 18;
 const DESCRIPTION: &str = concatcp!(
     "Saved by mslicer v",
     crate::VERSION,
@@ -168,9 +171,10 @@ impl Project {
         ser.write_u32_be(self.notes.len() as u32);
         ser.write_bytes(self.notes.as_bytes());
 
-        self.printer.serialize(ser);
         self.slice_config.serialize(ser);
         self.post_processing.serialize(ser);
+        self.printer.serialize(ser);
+        self.export.serialize(ser);
 
         let mut total = 0;
         let mut map = HashMap::new();
@@ -220,15 +224,20 @@ impl Project {
             String::new()
         };
 
-        let printer = (version >= 17).then(|| PrinterRef::deserialize(des));
+        // my bad... how important is it to support a format version that was
+        // never even released? idk, but its like  ig...
+        let printer = (version == 17).then(|| PrinterRef::deserialize(des));
+
         let slice_config = SliceConfig::deserialize(des, version)?;
         let post_processing = PostProcessing::deserialize(des, version);
 
         // If file doesn't contain printer ref, attempt to resolve from global
         // preset list
-        let printer = printer
+        let printer = ((version >= 18).then(|| PrinterRef::deserialize(des)))
+            .or(printer)
             .or_else(|| find_global_preset(&slice_config).map(PrinterRef::Preset))
             .unwrap_or(PrinterRef::Custom);
+        let export = ExportConfig::deserialize(des, version);
 
         let models = des.read_u32_be();
         let models = (0..models)
@@ -267,7 +276,7 @@ impl Project {
             slice_config,
             support_config: Default::default(),
             post_processing,
-            export: todo!(),
+            export,
 
             models,
             collections,
@@ -313,6 +322,60 @@ impl PostProcessing {
             },
             elephant_foot_fixer: ElephantFootFixer::deserialize(des),
         }
+    }
+}
+
+impl ExportConfig {
+    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
+        self.ctb.serialize(ser);
+        self.goo.serialize(ser);
+        self.nanodlp.serialize(ser);
+    }
+
+    pub fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Self {
+        if version < 18 {
+            return Self::default();
+        }
+
+        Self {
+            ctb: CtbExportConfig::deserialize(des, version),
+            goo: GooExportConfig::deserialize(des, version),
+            nanodlp: NanoDlpExportConfig::deserialize(des, version),
+        }
+    }
+}
+
+impl CtbExportConfig {
+    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
+        ser.write_u8(self.format.id() | (self.per_layer_settings as u8) << 7);
+    }
+
+    pub fn deserialize<T: Deserializer>(des: &mut T, _version: u16) -> Self {
+        let flag = des.read_u8();
+        Self {
+            format: ctb::Format::ALL[(flag & 0b1) as usize],
+            per_layer_settings: (flag >> 7) != 0,
+        }
+    }
+}
+
+impl GooExportConfig {
+    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
+        ser.write_bool(self.per_layer_settings);
+    }
+
+    pub fn deserialize<T: Deserializer>(des: &mut T, _version: u16) -> Self {
+        Self {
+            per_layer_settings: des.read_bool(),
+        }
+    }
+}
+
+impl NanoDlpExportConfig {
+    pub fn serialize<T: Serializer>(&self, _ser: &mut T) {}
+
+    pub fn deserialize<T: Deserializer>(_des: &mut T, _version: u16) -> Self {
+        Self {}
     }
 }
 

@@ -16,12 +16,12 @@ use crate::{
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct SliceConfig {
-    pub supersample: Supersample,
-    pub exposure_remap: ExposureRemap,
-
     pub platform_resolution: Vector2<u32>,
     pub platform_size: Vector3<Milimeters>,
+
     pub slice_height: Milimeters,
+    pub supersample: Supersample,
+    pub exposure_remap: ExposureRemap,
 
     pub exposure_config: ExposureConfig,
     pub first_exposure_config: ExposureConfig,
@@ -241,7 +241,6 @@ impl Height {
 
 impl SliceConfig {
     pub fn serialize<T: Serializer>(&self, ser: &mut T) {
-        ser.write_u8(0); // Raster mode
         self.supersample.serialize(ser);
         self.exposure_remap.serialize(ser);
         self.platform_resolution.serialize(ser);
@@ -254,9 +253,10 @@ impl SliceConfig {
     }
 
     pub fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Result<Self> {
+        // old slice mode setting: raster or vector (removed).
         // version <  6: {2 -> Vector, 0, 1, 3 -> Raster}
         // version >= 6: {1 -> Vector, 0 -> Raster}
-        des.advance_by(1); // just skip it, assume raster
+        (version < 18).then(|| des.advance_by(1));
 
         Ok(Self {
             supersample: match version {
