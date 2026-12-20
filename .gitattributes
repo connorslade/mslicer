@@ -1,0 +1,9 @@
+# Enable the built in diff patterns for relevant languages
+*.md diff=markdown
+*.rs diff=rust
+
+# Show YSH shell scripts in github languge barchart thingie
+*.ysh linguist-language=Shell
+
+# Automatically take lines from both versions
+Changelog.md merge=union
