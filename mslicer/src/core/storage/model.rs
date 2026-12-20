@@ -13,6 +13,7 @@ use crate::core::{
     storage::Serde,
 };
 
+#[derive(Debug)]
 pub struct ModelInfo {
     mesh: u32,
     collection: Option<CollectionId>,

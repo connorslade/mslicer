@@ -1,8 +1,7 @@
 use std::{
     borrow::Cow,
-    io::{ErrorKind, Read, Seek, SeekFrom},
-    mem::{self, MaybeUninit},
-    slice,
+    io::{Read, Seek, SeekFrom},
+    mem::MaybeUninit,
 };
 
 #[rustfmt::skip]
@@ -13,13 +12,8 @@ pub trait Deserializer {
     fn jump_to(&mut self, pos: usize);
     fn execute_at<T>(&mut self, pos: usize, func: impl FnOnce(&mut Self) -> T) -> T;
     fn read_bytes(&mut self, length: usize) -> Cow<'_, [u8]>;
+    fn read_array<const LENGTH: usize>(&mut self) -> [u8; LENGTH];
     fn is_eof(&mut self) -> bool;
-
-    fn read_array<const LENGTH: usize>(&mut self) -> [u8; LENGTH] {
-        as_array::<_, LENGTH>(&self.read_bytes(LENGTH))
-            .copied()
-            .unwrap_or([0; LENGTH])
-    }
 
     fn read_bool(&mut self) -> bool { self.read_u8() != 0 }
     fn read_u8(&mut self) -> u8 { self.read_array::<1>()[0] }
@@ -46,8 +40,10 @@ pub struct SliceDeserializer<'a> {
     offset: usize,
 }
 
-pub struct ReaderDeserializer<T: Read> {
+pub struct ReaderDeserializer<T: Read + Seek> {
     reader: T,
+    position: usize,
+    size: usize,
 }
 
 impl<'a> SliceDeserializer<'a> {
@@ -65,28 +61,16 @@ impl<'a> SliceDeserializer<'a> {
     }
 }
 
-impl<T: Read> ReaderDeserializer<T> {
-    pub fn new(reader: T) -> Self {
-        Self { reader }
-    }
+impl<T: Read + Seek> ReaderDeserializer<T> {
+    pub fn new(mut reader: T) -> Self {
+        let pos = reader.stream_position().unwrap();
+        let size = (reader.seek(SeekFrom::End(0)).unwrap() - pos) as usize;
+        reader.seek(SeekFrom::Start(pos)).unwrap();
 
-    fn read_vec(&mut self, length: usize) -> Vec<u8> {
-        let mut buf = Vec::<MaybeUninit<u8>>::with_capacity(length);
-        let slice = unsafe { slice::from_raw_parts_mut(buf.as_mut_ptr() as *mut u8, length) };
-
-        let mut written = 0;
-        while written < length {
-            match self.reader.read(&mut slice[written..]) {
-                Ok(0) => break,
-                Ok(n) => written += n,
-                Err(e) if e.kind() == ErrorKind::Interrupted => continue,
-                Err(e) => panic!("failed to read from reader: {}", e),
-            }
-        }
-
-        unsafe {
-            buf.set_len(written);
-            mem::transmute(buf)
+        Self {
+            reader,
+            position: 0,
+            size,
         }
     }
 }
@@ -122,6 +106,12 @@ impl<'a> Deserializer for SliceDeserializer<'a> {
         Cow::Borrowed(value)
     }
 
+    fn read_array<const LENGTH: usize>(&mut self) -> [u8; LENGTH] {
+        let start = self.offset;
+        self.offset += LENGTH;
+        *as_array(&self.buffer[start..self.offset]).unwrap()
+    }
+
     fn is_eof(&mut self) -> bool {
         self.offset >= self.buffer.len()
     }
@@ -129,22 +119,22 @@ impl<'a> Deserializer for SliceDeserializer<'a> {
 
 impl<T: Read + Seek> Deserializer for ReaderDeserializer<T> {
     fn pos(&mut self) -> usize {
-        self.reader.stream_position().unwrap() as usize
+        self.position
     }
 
     fn size(&mut self) -> usize {
-        let pos = self.reader.stream_position().unwrap();
-        let len = self.reader.seek(SeekFrom::End(0)).unwrap();
-        (pos != len).then(|| self.reader.seek(SeekFrom::Start(pos)).unwrap());
-        len as usize
+        self.size
     }
 
     fn advance_by(&mut self, amount: usize) {
+        self.position += amount;
         self.reader.seek_relative(amount as i64).unwrap();
     }
 
     fn jump_to(&mut self, pos: usize) {
-        self.reader.seek(SeekFrom::Start(pos as u64)).unwrap();
+        let delta = pos as i64 - self.position as i64;
+        self.position = pos;
+        self.reader.seek(SeekFrom::Current(delta)).unwrap();
     }
 
     fn execute_at<K>(&mut self, pos: usize, func: impl FnOnce(&mut Self) -> K) -> K {
@@ -156,7 +146,22 @@ impl<T: Read + Seek> Deserializer for ReaderDeserializer<T> {
     }
 
     fn read_bytes(&mut self, length: usize) -> Cow<'_, [u8]> {
-        Cow::Owned(self.read_vec(length))
+        let mut buf = Vec::with_capacity(length);
+        (self.reader.by_ref())
+            .take(length as u64)
+            .read_to_end(&mut buf)
+            .unwrap();
+        Cow::Owned(buf)
+    }
+
+    fn read_array<const LENGTH: usize>(&mut self) -> [u8; LENGTH] {
+        let mut out = MaybeUninit::<[u8; LENGTH]>::uninit();
+        let slice = unsafe { out.assume_init_mut() };
+
+        self.reader.read_exact(slice).unwrap();
+        self.position += LENGTH;
+
+        unsafe { out.assume_init() }
     }
 
     fn is_eof(&mut self) -> bool {

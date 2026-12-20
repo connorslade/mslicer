@@ -36,6 +36,7 @@ pub struct DynamicSerializer {
 
 pub struct WriterSerializer<T: Write + Seek> {
     stream: T,
+    position: usize,
 }
 
 impl<'a> SizedSerializer<'a> {
@@ -60,7 +61,10 @@ impl DynamicSerializer {
 
 impl<T: Write + Seek> WriterSerializer<T> {
     pub fn new(stream: T) -> Self {
-        Self { stream }
+        Self {
+            stream,
+            position: 0,
+        }
     }
 }
 
@@ -117,11 +121,12 @@ impl Serializer for DynamicSerializer {
 
 impl<T: Write + Seek> Serializer for WriterSerializer<T> {
     fn pos(&mut self) -> usize {
-        self.stream.stream_position().unwrap() as usize
+        self.position
     }
 
     fn write_bytes(&mut self, data: &[u8]) {
         self.stream.write_all(data).unwrap();
+        self.position += data.len();
     }
 
     fn reserve(&mut self, _length: usize) -> usize {

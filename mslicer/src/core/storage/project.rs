@@ -120,7 +120,8 @@ impl Project {
             .collect::<Vec<_>>();
         let models = models.into_iter().map(|x| x.into_model(&meshes)).collect();
 
-        let collections = (0..des.read_u32_be())
+        let collection_count = if version >= 9 { des.read_u32_be() } else { 0 };
+        let collections = (0..collection_count)
             .map(|_| Collection::deserialize(des, version))
             .collect::<Result<Vec<_>>>()?;
 
