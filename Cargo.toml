@@ -2,8 +2,8 @@
 resolver = "2"
 default-members = ["mslicer"]
 members = [
-    "assets/asset_macro",
     "assets/asset_data",
+    "assets/asset_macro",
     "common",
     "dist/msla_format",
     "experimental",
@@ -11,21 +11,23 @@ members = [
     "format/goo_format",
     "format/mesh_format",
     "format/nanodlp_format",
+    "format/raster_format",
     "mslicer",
     "remote_print",
     "slicer",
-    "tools"
+    "tools",
 ]
 
 [workspace.dependencies]
-asset_macro = { path = "assets/asset_macro" }
 asset_data = { path = "assets/asset_data" }
+asset_macro = { path = "assets/asset_macro" }
 common = { path = "common" }
 ctb_format = { path = "format/ctb_format" }
 experimental = { path = "experimental" }
 goo_format = { path = "format/goo_format" }
 mesh_format = { path = "format/mesh_format" }
 nanodlp_format = { path = "format/nanodlp_format" }
+raster_format = { path = "format/raster_format" }
 remote_print = { path = "remote_print" }
 slicer = { path = "slicer" }
 tools = { path = "tools" }
@@ -94,7 +96,7 @@ zip = "7.2.0"
 # performance for slicing, generating, or encoding.
 [profile.dev]
 opt-level = 0
-package."*".opt-level = 3 # only applies to external deps
+package."*".opt-level = 3            # only applies to external deps
 package.ctb_format.opt-level = 3
 package.goo_format.opt-level = 3
 package.mesh_format.opt-level = 3

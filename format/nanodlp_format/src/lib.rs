@@ -17,7 +17,7 @@ mod file;
 mod layer;
 mod types;
 pub use crate::{
-    file::File,
+    file::{ExportOptions, File},
     layer::{Layer, LayerDecoder, LayerEncoder},
 };
 
@@ -33,8 +33,10 @@ fn decode_png(png: &[u8]) -> Result<DynamicImage> {
     Ok(image)
 }
 
-fn encode_png(image: &DynamicImage) -> Result<Vec<u8>> {
+fn encode_png(image: &DynamicImage) -> Vec<u8> {
     let mut bytes = Vec::new();
-    image.write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)?;
-    Ok(bytes)
+    image
+        .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)
+        .unwrap();
+    bytes
 }

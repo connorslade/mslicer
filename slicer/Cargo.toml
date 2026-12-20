@@ -21,10 +21,8 @@ harness = false
 
 [dependencies]
 common.workspace = true
-ctb_format.workspace = true
-goo_format.workspace = true
 mesh_format.workspace = true
-nanodlp_format.workspace = true
+raster_format.workspace = true
 
 anyhow.workspace = true
 clap.workspace = true

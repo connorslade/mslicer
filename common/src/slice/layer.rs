@@ -1,0 +1,53 @@
+use std::sync::Arc;
+
+use crate::{
+    container::Run,
+    slice::ExposureConfig,
+    units::{Milimeters, Seconds},
+};
+
+#[derive(Clone)]
+pub struct Layer {
+    pub data: Arc<Vec<Run>>,
+    pub area: u64,
+    pub height: Milimeters,
+    pub defects: u64, // Number of scan lines affected by mesh errors
+
+    /// If this exposure is not derived directly from the slice config.
+    /// (Exposure override)
+    pub unique_exposure: bool,
+    pub exposure: ExposureConfig,
+}
+
+impl Layer {
+    pub fn new(data: Vec<Run>, height: Milimeters, exposure: ExposureConfig) -> Self {
+        Self::new_arc(Arc::new(data), height, exposure)
+    }
+
+    pub fn new_arc(data: Arc<Vec<Run>>, height: Milimeters, exposure: ExposureConfig) -> Self {
+        let area = data
+            .iter()
+            .filter(|x| x.value > 0)
+            .fold(0, |acc, run| acc + run.length);
+
+        Self {
+            data,
+            area,
+            height,
+            defects: 0,
+
+            unique_exposure: false,
+            exposure,
+        }
+    }
+
+    pub fn with_defects(self, defects: u64) -> Self {
+        Self { defects, ..self }
+    }
+}
+
+pub fn print_time<'a, I: Iterator<Item = &'a Layer>>(layers: I) -> Seconds {
+    layers
+        .map(|x| x.exposure.print_time())
+        .fold(Seconds::new(0.0), |a, b| a + b)
+}

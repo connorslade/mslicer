@@ -1,22 +1,26 @@
 use std::{
+    borrow::Borrow,
     io::{Cursor, Read, Seek, Write},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use anyhow::Result;
 use common::{
+    container::rle::downsample::RunFlattenExt,
     progress::Progress,
-    serde::{DynamicSerializer, Serializer},
-    slice::{ExposureConfig, Height, SliceConfig, SliceMode, SlicedFile},
+    serde::Serializer,
+    slice::{ExposureConfig, Height, SliceConfig},
 };
 use image::{DynamicImage, RgbaImage};
 use nalgebra::{Vector2, Vector3};
-use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
+use rayon::iter::{
+    IndexedParallelIterator, IntoParallelIterator, IntoParallelRefIterator, ParallelIterator,
+};
 use serde::Serialize;
 use zip::{ZipArchive, ZipWriter, write::FileOptions};
 
 use crate::{
-    Layer, LayerDecoder, decode_png, encode_png,
+    LayerDecoder, LayerEncoder, decode_png, encode_png,
     layer::layers_bounds,
     read_to_bytes,
     types::{
@@ -36,8 +40,34 @@ pub struct File {
     pub layers: Vec<Vec<u8>>, // layers encoded as png
 }
 
+#[derive(Default, Clone)]
+pub struct ExportOptions {
+    pub voxels: u64,
+}
+
 impl File {
-    pub fn from_layers(config: &SliceConfig, layers: Vec<Layer>, voxels: u64) -> Self {
+    pub fn encode<Layers, Layer>(
+        progress: &Progress,
+        config: &SliceConfig,
+        layers: Layers,
+        options: ExportOptions,
+    ) -> Self
+    where
+        Layers: IntoParallelIterator<Item = Layer>,
+        Layer: Borrow<common::slice::Layer>,
+    {
+        let layers = (layers.into_par_iter())
+            .map(|layer| {
+                let layer = layer.borrow();
+                let mut encoder = LayerEncoder::new(config.platform_resolution);
+                (layer.data.iter().copied())
+                    .run_flatten()
+                    .for_each(|run| encoder.add_run(run.length, run.value));
+                encoder.finish(config)
+            })
+            .inspect(|_| progress.add_complete(1))
+            .collect::<Vec<_>>();
+
         let (layers, layer_info): (Vec<_>, Vec<_>) =
             layers.into_iter().map(|x| (x.inner, x.info)).unzip();
 
@@ -51,6 +81,7 @@ impl File {
         let timestamp = (SystemTime::now().duration_since(UNIX_EPOCH).unwrap()).as_secs();
         let (min, max) = layers_bounds(config, &layer_info);
 
+        let ExportOptions { voxels } = options;
         Self {
             meta: Default::default(),
             plate: Plate {
@@ -107,46 +138,45 @@ impl File {
         }
     }
 
-    pub fn serialize<T: Serializer>(&self, ser: &mut T, progress: &Progress) -> Result<()> {
+    pub fn serialize<T: Serializer>(&self, ser: &mut T, progress: &Progress) {
         let mut bytes = Vec::new();
         let mut zip = ZipWriter::new(Cursor::new(&mut bytes));
 
-        fn serialize_file<W, T>(zip: &mut ZipWriter<W>, name: &str, value: &T) -> Result<()>
+        fn serialize_file<W, T>(zip: &mut ZipWriter<W>, name: &str, value: &T)
         where
             W: Write + Seek,
             T: Serialize,
         {
-            zip.start_file(name, FileOptions::DEFAULT)?;
-            serde_json::to_writer_pretty(zip, &value)?;
-            Ok(())
+            zip.start_file(name, FileOptions::DEFAULT).unwrap();
+            serde_json::to_writer_pretty(zip, &value).unwrap();
         }
 
-        serialize_file(&mut zip, "meta.json", &self.meta)?;
-        serialize_file(&mut zip, "info.json", &self.layer_info)?;
-        serialize_file(&mut zip, "plate.json", &self.plate)?;
-        serialize_file(&mut zip, "profile.json", &self.profile)?;
+        serialize_file(&mut zip, "meta.json", &self.meta);
+        serialize_file(&mut zip, "info.json", &self.layer_info);
+        serialize_file(&mut zip, "plate.json", &self.plate);
+        serialize_file(&mut zip, "profile.json", &self.profile);
 
         // The actual NanoDLP software seems to work with options.json, but this
         // is not currently recognized by UVTools like slicer.json is. Not sure
         // whats going on here, but to maximize compatibility Ill just output
-        // both?
-        serialize_file(&mut zip, "options.json", &self.options)?;
-        serialize_file(&mut zip, "slicer.json", &self.options)?;
+        // both
+        serialize_file(&mut zip, "options.json", &self.options);
+        serialize_file(&mut zip, "slicer.json", &self.options);
 
-        zip.start_file("3d.png", FileOptions::DEFAULT)?;
-        zip.write_all(&encode_png(&self.preview)?)?;
+        zip.start_file("3d.png", FileOptions::DEFAULT).unwrap();
+        zip.write_all(&encode_png(&self.preview)).unwrap();
 
         progress.set_total(self.layers.len() as u64);
         for (i, layer) in self.layers.iter().enumerate() {
             progress.set_complete(i as u64);
-            zip.start_file(format!("{}.png", i + 1), FileOptions::DEFAULT)?;
-            zip.write_all(layer)?;
+            zip.start_file(format!("{}.png", i + 1), FileOptions::DEFAULT)
+                .unwrap();
+            zip.write_all(layer).unwrap();
         }
 
         drop(zip);
         ser.write_bytes(&bytes);
         progress.set_finished();
-        Ok(())
     }
 
     pub fn deserialize<T: Read + Seek>(reader: T) -> Result<Self> {
@@ -196,18 +226,12 @@ impl File {
             )
         })
     }
-}
 
-impl SlicedFile for File {
-    fn serialize(&self, ser: &mut DynamicSerializer, progress: &Progress) {
-        self.serialize(ser, progress).unwrap();
-    }
-
-    fn set_preview(&mut self, preview: &RgbaImage) {
+    pub fn set_preview(&mut self, preview: &RgbaImage) {
         self.preview = preview.to_owned().into();
     }
 
-    fn slice_config(&self) -> SliceConfig {
+    pub fn slice_config(&self) -> SliceConfig {
         let platform_size = Vector3::new(
             self.options.x_pixel_size * self.options.p_width as f32,
             self.options.y_pixel_size * self.options.p_height as f32,
@@ -215,7 +239,6 @@ impl SlicedFile for File {
         );
 
         SliceConfig {
-            mode: SliceMode::Raster,
             supersample: Default::default(),
             exposure_remap: Default::default(),
             platform_resolution: Vector2::new(self.options.p_width, self.options.p_height),
@@ -226,20 +249,5 @@ impl SlicedFile for File {
             first_layers: Height::Layers(0),
             transition_layers: Height::Layers(0),
         }
-    }
-
-    fn layer_count(&self) -> usize {
-        self.layers.len()
-    }
-
-    fn layers(&self, progress: &Progress) -> Vec<common::slice::Layer> {
-        progress.set_total(self.layers.len() as u64);
-        self.into_layers()
-            .inspect(|_| progress.add_complete(1))
-            .collect()
-    }
-
-    fn previews(&self) -> Vec<RgbaImage> {
-        vec![self.preview.to_rgba8()]
     }
 }

@@ -1,0 +1,15 @@
+[package]
+name = "raster_format"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+common.workspace = true
+ctb_format.workspace = true
+goo_format.workspace = true
+nanodlp_format.workspace = true
+
+anyhow.workspace = true
+image.workspace = true
+rayon.workspace = true
+serde.workspace = true

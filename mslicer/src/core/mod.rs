@@ -35,6 +35,7 @@ pub mod project;
 pub mod selected;
 pub mod slice;
 pub mod state;
+pub mod storage;
 
 pub struct App {
     // Core
@@ -181,10 +182,10 @@ impl Drop for App {
     }
 }
 
+// todo: why isnt this a method again?
 pub fn is_slicing(slice_operation: &Option<SliceOperation>) -> bool {
-    slice_operation
-        .as_ref()
-        .map(|x| !x.progress.complete())
+    (slice_operation.as_ref())
+        .map(|x| x.is_slicing())
         .unwrap_or_default()
 }
 

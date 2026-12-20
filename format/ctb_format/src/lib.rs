@@ -1,4 +1,4 @@
-//! ChituBox encrypted format v5 (`.ctb`).
+//! ChituBox `.ctb` format, unencrypted v4 and encrypted v5.
 //!
 //! ## References
 //!
@@ -9,3 +9,10 @@
 pub mod shared;
 pub mod v4;
 pub mod v5;
+
+mod file;
+mod format;
+pub use self::{
+    file::{ExportOptions, File},
+    format::{Format, LazyFormat},
+};

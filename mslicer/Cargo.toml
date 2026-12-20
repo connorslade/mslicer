@@ -8,6 +8,7 @@ asset_data.workspace = true
 common.workspace = true
 experimental = { workspace = true, optional = true }
 mesh_format.workspace = true
+raster_format.workspace = true
 remote_print.workspace = true
 slicer.workspace = true
 tools.workspace = true

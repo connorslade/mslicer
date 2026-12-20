@@ -1,12 +1,9 @@
 use std::borrow::Cow;
 
-use anyhow::Result;
 use nalgebra::{Vector2, Vector3};
 
 use crate::{
     misc::lerp,
-    serde::{Deserializer, SerdeExt, Serializer},
-    slice::format::SliceMode,
     units::{
         CentimetersPerSecond, CubicMilimeters, Milimeter, Milimeters, Minutes, Seconds,
         SquareMilimeters,
@@ -17,13 +14,12 @@ use crate::{
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct SliceConfig {
-    pub mode: SliceMode,
-    pub supersample: Supersample,
-    pub exposure_remap: ExposureRemap,
-
     pub platform_resolution: Vector2<u32>,
     pub platform_size: Vector3<Milimeters>,
+
     pub slice_height: Milimeters,
+    pub supersample: Supersample,
+    pub exposure_remap: ExposureRemap,
 
     pub exposure_config: ExposureConfig,
     pub first_exposure_config: ExposureConfig,
@@ -168,21 +164,6 @@ impl ExposureRemap {
         }
         out
     }
-
-    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
-        ser.write_f32_be(self.start);
-        ser.write_f32_be(self.end);
-        self.control[0].serialize(ser);
-        self.control[1].serialize(ser);
-    }
-
-    pub fn deserialize<T: Deserializer>(des: &mut T) -> Result<Self> {
-        Ok(Self {
-            start: des.read_f32_be(),
-            end: des.read_f32_be(),
-            control: [Vector2::deserialize(des), Vector2::deserialize(des)],
-        })
-    }
 }
 
 impl Height {
@@ -213,101 +194,9 @@ impl Height {
             Height::Distance(length) => Height::Layers((*length / slice_height).round() as u32),
         }
     }
-
-    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
-        match self {
-            Height::Layers(layers) => {
-                ser.write_u8(0);
-                ser.write_u32_be(*layers);
-            }
-            Height::Distance(length) => {
-                ser.write_u8(1);
-                ser.write_f32_be(length.get::<Milimeter>());
-            }
-        }
-    }
-
-    pub fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Self {
-        if version < 15 {
-            return Self::Layers(des.read_u32_be());
-        }
-
-        let tag = des.read_u8();
-        match tag {
-            0 => Self::Layers(des.read_u32_be()),
-            1 => Self::Distance(Milimeters::new(des.read_f32_be())),
-            _ => Self::Layers(0), // unreachable
-        }
-    }
-}
-
-impl SliceConfig {
-    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
-        self.mode.serialize(ser);
-        self.supersample.serialize(ser);
-        self.exposure_remap.serialize(ser);
-        self.platform_resolution.serialize(ser);
-        self.platform_size.map(|x| x.raw()).serialize(ser);
-        ser.write_f32_be(self.slice_height.raw());
-        self.exposure_config.serialize(ser);
-        self.first_exposure_config.serialize(ser);
-        self.first_layers.serialize(ser);
-        self.transition_layers.serialize(ser);
-    }
-
-    pub fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Result<Self> {
-        Ok(Self {
-            mode: if version < 6 {
-                [SliceMode::Raster, SliceMode::Vector][(des.read_u8() == 2) as usize]
-            } else {
-                SliceMode::deserialize(des)?
-            },
-            supersample: match version {
-                ..5 => Default::default(),
-                5..14 => Supersample::splat(des.read_u8()),
-                _ => Supersample::deserialize(des),
-            },
-            exposure_remap: if version < 8 {
-                Default::default()
-            } else {
-                ExposureRemap::deserialize(des)?
-            },
-            platform_resolution: Vector2::deserialize(des),
-            platform_size: Vector3::deserialize(des).map(Milimeters::new),
-            slice_height: Milimeters::new(des.read_f32_be()),
-            exposure_config: ExposureConfig::deserialize(des, version),
-            first_exposure_config: ExposureConfig::deserialize(des, version),
-            first_layers: Height::deserialize(des, version),
-            transition_layers: Height::deserialize(des, version),
-        })
-    }
 }
 
 impl ExposureConfig {
-    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
-        ser.write_f32_be(self.exposure_time.raw());
-        ser.write_f32_be(self.exposure_delay.raw());
-        ser.write_u8(self.pwm);
-        ser.write_f32_be(self.lift_distance.raw());
-        ser.write_f32_be(self.lift_speed.raw());
-        ser.write_f32_be(self.retract_speed.raw());
-    }
-
-    pub fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Self {
-        Self {
-            exposure_time: Seconds::new(des.read_f32_be()),
-            exposure_delay: Seconds::new(if version < 7 { 0.0 } else { des.read_f32_be() }),
-            pwm: if version < 3 { 255 } else { des.read_u8() },
-
-            lift_distance: Milimeters::new(des.read_f32_be()),
-            lift_speed: CentimetersPerSecond::new(des.read_f32_be()),
-            retract_speed: {
-                (version < 13).then(|| des.advance_by(4));
-                CentimetersPerSecond::new(des.read_f32_be())
-            },
-        }
-    }
-
     pub fn lerp(&self, other: &Self, t: f32) -> Self {
         Self {
             exposure_time: lerp(self.exposure_time, other.exposure_time, t),
@@ -339,24 +228,11 @@ impl Supersample {
     pub fn is_anisotropic(&self) -> bool {
         self.xy != self.z
     }
-
-    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
-        ser.write_u8(self.xy);
-        ser.write_u8(self.z);
-    }
-
-    pub fn deserialize<T: Deserializer>(des: &mut T) -> Self {
-        Self {
-            xy: des.read_u8(),
-            z: des.read_u8(),
-        }
-    }
 }
 
 impl Default for SliceConfig {
     fn default() -> Self {
         Self {
-            mode: SliceMode::Raster,
             supersample: Default::default(),
             exposure_remap: Default::default(),
 

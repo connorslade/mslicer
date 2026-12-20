@@ -1,11 +1,10 @@
 use common::{
     container::Run,
-    slice::{EncodableLayer, ExposureConfig, SliceConfig},
+    slice::{ExposureConfig, SliceConfig},
     units::Milimeters,
 };
-use nalgebra::Vector2;
 
-use crate::{Layer, layer::calculate_checksum};
+use crate::{Layer, layer::checksum};
 
 /// Encodes a series of runs into the internal layer format.
 pub struct LayerEncoder {
@@ -103,34 +102,14 @@ impl LayerEncoder {
         self.last_value = value;
     }
 
-    pub fn checksum(&self) -> u8 {
-        calculate_checksum(&self.data)
-    }
-
-    pub fn into_inner(self) -> Vec<u8> {
-        self.data
-    }
-}
-
-impl EncodableLayer for LayerEncoder {
-    type Output = Layer;
-
-    fn new(_platform: Vector2<u32>) -> Self {
-        Self::default()
-    }
-
-    fn add_run(&mut self, length: u64, value: u8) {
-        self.add_run(length, value);
-    }
-
-    fn finish(
+    pub fn finish(
         self,
         slice_config: &SliceConfig,
         exposure: &ExposureConfig,
         height: Milimeters,
-    ) -> Self::Output {
+    ) -> Layer {
         Layer {
-            checksum: self.checksum(),
+            checksum: checksum(&self.data),
             data: self.data,
             layer_position_z: height,
 
@@ -157,7 +136,7 @@ impl<'a> LayerDecoder<'a> {
     }
 
     pub fn checksum(&self) -> u8 {
-        calculate_checksum(self.data)
+        checksum(self.data)
     }
 }
 

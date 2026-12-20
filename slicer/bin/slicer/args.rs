@@ -3,7 +3,7 @@ use std::{any::Any, path::PathBuf, str::FromStr};
 use anyhow::{Context, Ok, Result};
 use clap::{ArgMatches, Parser};
 use common::{
-    slice::{ExposureConfig, Height, SliceConfig, SliceMode, Supersample},
+    slice::{ExposureConfig, Height, SliceConfig, Supersample},
     units::{Milimeters, MilimetersPerMinute, Seconds},
 };
 use nalgebra::{ArrayStorage, Const, Matrix, Scalar, U1, Vector2, Vector3};
@@ -123,7 +123,6 @@ pub struct Model {
 impl Args {
     pub fn slice_config(&self) -> Result<SliceConfig> {
         Ok(SliceConfig {
-            mode: SliceMode::Raster,
             supersample: Supersample::splat(cbrt(self.supersample) as u8),
             exposure_remap: Default::default(), // todo
             platform_resolution: self.platform_resolution,

@@ -9,7 +9,7 @@ use std::{
 
 use chrono::{DateTime, Utc};
 use clone_macro::clone;
-use common::{misc::human_duration, slice::format::RasterFormat, units::Miliseconds};
+use common::{misc::human_duration, units::Miliseconds};
 use const_format::concatcp;
 use egui::{
     Align, CollapsingHeader, ComboBox, Context, DragValue, FontSelection, Label, Layout,
@@ -40,7 +40,6 @@ const PRINTER_READY_TIP: &str = "Upload a file here or send directly from the sl
 const PORTS_DESCRIPTION: &str = "The default service ports can be changed while remote print is disabled. Zero means a random port will be picked.";
 const WEBHOOK_DESCRIPTION: &str =
     "Once a print is finished, a webhook (HTTP POST) can be sent to a service of your choice.";
-const INVALID_FORMAT_MESSAGE: &str = "Unrecognized file format. Only .goo and .ctb are supported.";
 
 enum Action {
     Remove,
@@ -431,29 +430,14 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
 
 // TODO:
 // - make this async oml
-// - uploading other file types might be fine; testing needed
 fn upload_file(app: &mut App, mainboard_id: String) {
-    if let Some(file) = FileDialog::new()
-        .add_filter("Sliced Model", &["goo", "ctb"])
-        .pick_file()
-    {
-        let Some(format) = file
-            .extension()
-            .and_then(|x| x.to_str())
-            .and_then(RasterFormat::from_extension)
-        else {
-            Popup::simple("Invalid File", PopupIcon::Error, INVALID_FORMAT_MESSAGE)
-                .open(&mut app.popup);
-            return;
-        };
-
+    if let Some(file) = FileDialog::new().pick_file() {
         info!("Uploading local file {file:?} to printer `{mainboard_id}`");
         let data = Arc::new(fs::read(&file).unwrap());
 
         let file_name = file.file_name().unwrap().to_string_lossy();
-        let file_name = file_name.rsplit_once('.').map(|x| x.0).unwrap_or_default();
         app.remote_print
-            .upload(&mainboard_id, data, file_name.to_owned(), format)
+            .upload(&mainboard_id, data, file_name.into_owned())
             .unwrap();
     }
 }

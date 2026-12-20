@@ -14,13 +14,13 @@ use image::{ImageReader, RgbaImage};
 use common::{
     progress::Progress,
     serde::{DynamicSerializer, ReaderDeserializer},
-    slice::{SliceConfig, format::RasterFormat},
+    slice::SliceConfig,
     units::Milimeter,
 };
+use raster_format::{FileExport, LazyFormat, NanoDlpExportOptions, SlicedFile};
 use slicer::{
     geometry::{bounds::Bounds3D, mesh::Mesh},
     slicer::{Slicer, SlicerModel},
-    util::export_raster,
 };
 
 mod args;
@@ -36,7 +36,7 @@ fn main() -> Result<()> {
     let extension = (args.output.extension())
         .context("Output file has no extension")?
         .to_string_lossy();
-    let format = RasterFormat::from_extension(&extension).context("Unknown output format")?;
+    let format = LazyFormat::from_extension(&extension).context("Unknown output format")?;
 
     let slice_config = args.slice_config()?;
     let mm_to_px = args.mm_to_px();
@@ -92,10 +92,18 @@ fn main() -> Result<()> {
 
     let handle = thread::spawn(clone!([{ encoding_progress } as p], move || {
         let layers = slicer.slice_raster();
-        let voxels = (layers.iter())
-            .flat_map(|x| x.data.iter().filter(|x| x.value != 0).map(|x| x.length))
-            .sum::<u64>();
-        export_raster(&p, &slicer.slice_config, layers, voxels, format)
+        let format = match format {
+            LazyFormat::Goo => FileExport::Goo(Default::default()),
+            LazyFormat::Ctb(..) => FileExport::Ctb(Default::default()),
+            LazyFormat::NanoDlp => {
+                let voxels = (layers.iter())
+                    .flat_map(|x| x.data.iter().filter(|x| x.value != 0).map(|x| x.length))
+                    .sum::<u64>();
+                FileExport::NanoDlp(NanoDlpExportOptions { voxels })
+            }
+        };
+
+        SlicedFile::from_layers(&p, &slicer.slice_config, layers, format)
     }));
 
     if !args.quiet {

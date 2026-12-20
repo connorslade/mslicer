@@ -76,7 +76,7 @@ impl Layer {
         ser.write_u32_be(self.data.len() as u32 + 2);
         ser.write_bytes(&[0x55]);
         ser.write_bytes(&self.data);
-        ser.write_u8(calculate_checksum(&self.data));
+        ser.write_u8(checksum(&self.data));
         ser.write_bytes(DELIMITER);
     }
 
@@ -128,7 +128,7 @@ impl Layer {
     }
 }
 
-pub fn calculate_checksum(data: &[u8]) -> u8 {
+pub fn checksum(data: &[u8]) -> u8 {
     let mut out = 0u8;
     for &byte in data {
         out = out.wrapping_add(byte);

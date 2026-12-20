@@ -4,7 +4,6 @@ use bitflags::bitflags;
 use common::{
     color::{LinearRgb, START_COLOR},
     id_type,
-    serde::{Deserializer, Serializer},
     units::{CubicMilimeters, Milimeters},
 };
 use nalgebra::Vector3;
@@ -267,42 +266,6 @@ impl MeshUnit {
             Self::Meters => 1000.0,
             Self::Inches => 2.54,
             Self::Custom(x) => *x,
-        }
-    }
-
-    pub fn ordinal(&self) -> u8 {
-        match self {
-            Self::Custom(_) => 0,
-            Self::Millimeters => 1,
-            Self::Centimeters => 2,
-            Self::Meters => 3,
-            Self::Inches => 4,
-        }
-    }
-
-    pub fn from_ordinal(ordinal: u8) -> Option<Self> {
-        Some(match ordinal {
-            1 => Self::Millimeters,
-            2 => Self::Centimeters,
-            3 => Self::Meters,
-            4 => Self::Inches,
-            _ => return None,
-        })
-    }
-
-    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
-        ser.write_u8(self.ordinal());
-        if let MeshUnit::Custom(factor) = self {
-            ser.write_f32_be(*factor);
-        }
-    }
-
-    pub fn deserialize<T: Deserializer>(des: &mut T) -> Self {
-        let ordinal = des.read_u8();
-        if ordinal == 0 {
-            Self::Custom(des.read_f32_be())
-        } else {
-            Self::from_ordinal(ordinal).unwrap_or(Self::Millimeters)
         }
     }
 }

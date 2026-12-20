@@ -3,8 +3,8 @@ use std::time::Instant;
 use common::units::Milimeter;
 use const_format::concatcp;
 use egui::{
-    Align, CollapsingHeader, Color32, ComboBox, Context, DragValue, Grid, Layout, Response, Theme,
-    Ui, Widget,
+    Align, CollapsingHeader, Color32, ComboBox, Context, DragValue, Layout, Response, Theme, Ui,
+    Widget,
 };
 use egui_phosphor::regular::{
     ARROW_COUNTER_CLOCKWISE, ARROWS_CLOCKWISE, FOLDER, INFO, SELECTION_ALL,
@@ -20,7 +20,7 @@ use crate::{
             render::{AntiAliasMode, DebugRender, Projection, RenderStyle},
             ui::{B_PER_MIB, UpdateCheckFrequency},
         },
-        state::PreviewMode,
+        slice::result::PreviewMode,
     },
     interface::components::{
         BeingEditedExt,
@@ -94,13 +94,12 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
 
             if edited
                 && let Some(operation) = &mut app.slice_operation
-                && let Some(interactive) = &operation.interactive_previews
+                && let Some(result) = &mut *operation.result()
+                && let Some(state) = &mut result.preview_image
             {
-                app.state.preview_mode = PreviewMode::Interactive;
-                app.state.last_preview_interact = Some(Instant::now());
-
-                let mut camera = interactive.camera.lock();
-                camera.fov = preview.fov.to_radians();
+                state.mode = PreviewMode::Interactive;
+                state.last_preview_interact = Some(Instant::now());
+                state.camera.fov = preview.fov.to_radians();
             }
         });
     });
@@ -411,33 +410,30 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
             }
 
             ui.add_space(8.0);
-            Grid::new("spacenav")
-                .striped(true)
-                .num_columns(2)
-                .show(ui, |ui| {
-                    let dragger = |val: &mut f32, ui: &mut Ui| {
-                        DragValue::new(val)
-                            .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
-                            .ui(ui)
-                    };
+            grid("spacenav").show(ui, |ui| {
+                let dragger = |val: &mut f32, ui: &mut Ui| {
+                    DragValue::new(val)
+                        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                        .ui(ui)
+                };
 
-                    let config = &mut app.config.spacenav;
+                let config = &mut app.config.spacenav;
 
-                    ui.label("Overall Sensitivity");
-                    dragger(&mut config.gain, ui);
-                    ui.end_row();
+                ui.label("Overall Sensitivity");
+                dragger(&mut config.gain, ui);
+                ui.end_row();
 
-                    ui.label("Rotation Sensitivity");
-                    dragger(&mut config.rotation_gain, ui);
-                    ui.end_row();
+                ui.label("Rotation Sensitivity");
+                dragger(&mut config.rotation_gain, ui);
+                ui.end_row();
 
-                    ui.label("Position Sensitivity");
-                    ui.horizontal(|ui| {
-                        dragger(&mut config.position_gain, ui);
-                        ui.take_available_width();
-                    });
-                    ui.end_row();
+                ui.label("Position Sensitivity");
+                ui.horizontal(|ui| {
+                    dragger(&mut config.position_gain, ui);
+                    ui.take_available_width();
                 });
+                ui.end_row();
+            });
         })
         .header_response
         .on_hover_text("Only supported on Linux systems at the moment.");

@@ -1,9 +1,8 @@
 use common::{
     container::Run,
-    slice::{EncodableLayer, ExposureConfig, SliceConfig},
+    slice::ExposureConfig,
     units::{Milimeters, MilimetersPerMinute, Seconds},
 };
-use nalgebra::Vector2;
 
 use crate::{v4::Layer as LayerV4, v5::layer::Layer as LayerV5};
 
@@ -99,75 +98,7 @@ impl LayerEncoder {
         }
     }
 
-    pub fn into_inner(self) -> Vec<u8> {
-        self.data
-    }
-}
-
-#[derive(Default)]
-pub struct LayerEncoderV5 {
-    encoder: LayerEncoder,
-}
-
-#[derive(Default)]
-pub struct LayerEncoderV4 {
-    encoder: LayerEncoder,
-}
-
-impl EncodableLayer for LayerEncoderV5 {
-    type Output = LayerV5;
-
-    fn new(_platform: Vector2<u32>) -> Self {
-        Self::default()
-    }
-
-    fn add_run(&mut self, length: u64, value: u8) {
-        self.encoder.add_run(length, value);
-    }
-
-    fn finish(
-        self,
-        _config: &SliceConfig,
-        exposure: &ExposureConfig,
-        height: Milimeters,
-    ) -> Self::Output {
-        LayerV5 {
-            position_z: height,
-            exposure_time: exposure.exposure_time,
-            light_off_delay: Seconds::new(0.0),
-            lift_height: exposure.lift_distance,
-            lift_speed: exposure.lift_speed.convert(),
-            lift_height_2: Milimeters::new(0.0),
-            lift_speed_2: MilimetersPerMinute::new(0.0),
-            retract_speed: exposure.retract_speed.convert(),
-            retract_height_2: Milimeters::new(0.0),
-            retract_speed_2: MilimetersPerMinute::new(0.0),
-            rest_time_before_lift: Seconds::new(0.0),
-            rest_time_after_lift: Seconds::new(0.0),
-            rest_time_after_retract: exposure.exposure_delay,
-            light_pwm: exposure.pwm as f32,
-            data: self.encoder.data,
-        }
-    }
-}
-
-impl EncodableLayer for LayerEncoderV4 {
-    type Output = LayerV4;
-
-    fn new(_platform: Vector2<u32>) -> Self {
-        Self::default()
-    }
-
-    fn add_run(&mut self, length: u64, value: u8) {
-        self.encoder.add_run(length, value);
-    }
-
-    fn finish(
-        self,
-        _config: &SliceConfig,
-        exposure: &ExposureConfig,
-        height: Milimeters,
-    ) -> Self::Output {
+    pub fn finish_v4(self, exposure: &ExposureConfig, height: Milimeters) -> LayerV4 {
         LayerV4 {
             position_z: height,
             exposure_time: exposure.exposure_time,
@@ -183,7 +114,27 @@ impl EncodableLayer for LayerEncoderV4 {
             rest_time_after_lift: Seconds::new(0.0),
             rest_time_after_retract: exposure.exposure_delay,
             light_pwm: exposure.pwm as f32,
-            data: self.encoder.data,
+            data: self.data,
+        }
+    }
+
+    pub fn finish_v5(self, exposure: &ExposureConfig, height: Milimeters) -> LayerV5 {
+        LayerV5 {
+            position_z: height,
+            exposure_time: exposure.exposure_time,
+            light_off_delay: Seconds::new(0.0),
+            lift_height: exposure.lift_distance,
+            lift_speed: exposure.lift_speed.convert(),
+            lift_height_2: Milimeters::new(0.0),
+            lift_speed_2: MilimetersPerMinute::new(0.0),
+            retract_speed: exposure.retract_speed.convert(),
+            retract_height_2: Milimeters::new(0.0),
+            retract_speed_2: MilimetersPerMinute::new(0.0),
+            rest_time_before_lift: Seconds::new(0.0),
+            rest_time_after_lift: Seconds::new(0.0),
+            rest_time_after_retract: exposure.exposure_delay,
+            light_pwm: exposure.pwm as f32,
+            data: self.data,
         }
     }
 }

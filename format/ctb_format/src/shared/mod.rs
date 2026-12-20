@@ -8,7 +8,7 @@ mod preview;
 
 pub(crate) use {encoding::xor_cypher, preview::scale_preview};
 pub use {
-    encoding::{LayerDecoder, LayerEncoder, LayerEncoderV4, LayerEncoderV5},
+    encoding::{LayerDecoder, LayerEncoder},
     preview::PreviewImage,
 };
 

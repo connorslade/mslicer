@@ -3,7 +3,6 @@ use std::{mem, sync::Arc, time::Instant};
 use common::{
     container::{Image, rle},
     progress::Progress,
-    serde::{Deserializer, Serializer},
     slice::{Layer, SliceConfig},
     units::Milimeter,
 };
@@ -90,22 +89,6 @@ impl Default for ElephantFootFixer {
             enabled: false,
             inset_distance: 0.5,
             intensity_multiplier: 30.0,
-        }
-    }
-}
-
-impl ElephantFootFixer {
-    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
-        ser.write_bool(self.enabled);
-        ser.write_f32_be(self.inset_distance);
-        ser.write_f32_be(self.intensity_multiplier);
-    }
-
-    pub fn deserialize<T: Deserializer>(des: &mut T) -> Self {
-        Self {
-            enabled: des.read_bool(),
-            inset_distance: des.read_f32_be(),
-            intensity_multiplier: des.read_f32_be(),
         }
     }
 }

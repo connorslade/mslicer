@@ -6,7 +6,10 @@ use crate::{
             Config,
             printers::{PrinterRef, ResolvedPrinterRef},
         },
-        project::model::{Model, ModelId},
+        project::{
+            export::ExportConfig,
+            model::{Model, ModelId},
+        },
     },
     task::{FileDialog, ProjectLoad, ProjectSave, Task, TaskApp},
 };
@@ -21,8 +24,8 @@ use slicer::post_process::{
 };
 use tools::supports::{auto::PlacementConfig, mesh::SupportPreset};
 
+pub mod export;
 pub mod model;
-pub mod storage;
 pub mod supports;
 
 #[derive(Default, Clone)]
@@ -30,10 +33,11 @@ pub struct Project {
     pub path: Option<PathBuf>,
     pub notes: String,
 
-    pub slice_config: SliceConfig,
     pub printer: PrinterRef,
-    pub support_config: SupportConfig,
+    pub export: ExportConfig,
+    pub slice_config: SliceConfig,
     pub post_processing: PostProcessing,
+    pub support_config: SupportConfig,
 
     pub models: Vec<Model>,
     pub collections: Vec<Collection>,
@@ -106,7 +110,7 @@ impl Project {
 
     pub fn set_printer(&mut self, printer: ResolvedPrinterRef) {
         self.printer = printer.as_ref();
-        if let ResolvedPrinterRef::Preset(printer) = printer {
+        if let ResolvedPrinterRef::Preset(_, printer) = printer {
             self.slice_config.platform_resolution = printer.resolution;
             self.slice_config.platform_size = printer.volume;
         }

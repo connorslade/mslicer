@@ -11,7 +11,6 @@ use common::{
     serde::{DynamicSerializer, SliceDeserializer},
 };
 use goo_format::{File, LayerDecoder};
-use nalgebra::Vector2;
 
 #[derive(Parser)]
 struct Args {
@@ -83,11 +82,9 @@ fn main() -> Result<()> {
                 "Checksum mismatch for layer {i}"
             );
 
-            let resolution =
-                Vector2::new(goo.header.x_resolution, goo.header.y_resolution).map(|x| x as u32);
-
             let mut ser = DynamicSerializer::new();
-            let mut encoder = PngEncoder::new(&mut ser, ColorType::Grayscale, resolution);
+            let mut encoder =
+                PngEncoder::new(&mut ser, ColorType::Grayscale, goo.header.resolution.cast());
             encoder.write_image_data(decoder.filter(|x| x.length > 0).collect());
             encoder.write_end();
 

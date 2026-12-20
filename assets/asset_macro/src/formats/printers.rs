@@ -38,7 +38,7 @@ struct Brand {
 
 #[derive(Debug, Deserialize)]
 struct PrinterPreset {
-    id: u32,
+    id: u64,
     name: String,
     resolution: [u32; 2],
     volume: [f32; 3],

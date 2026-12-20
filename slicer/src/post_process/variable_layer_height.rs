@@ -1,9 +1,8 @@
 use common::{
     container::rle::difference,
     progress::Progress,
-    serde::{Deserializer, Serializer},
     slice::{Height, Layer, SliceConfig},
-    units::{Milimeter, Second, Seconds},
+    units::{Milimeter, Seconds},
 };
 use tracing::info;
 
@@ -85,24 +84,6 @@ impl Default for VariableLayerHeight {
             threshold: 0.5,
             max_layers: 2,
             exposure: Seconds::new(0.5),
-        }
-    }
-}
-
-impl VariableLayerHeight {
-    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
-        ser.write_bool(self.enabled);
-        ser.write_f32_be(self.threshold);
-        ser.write_u8(self.max_layers);
-        ser.write_f32_be(self.exposure.get::<Second>());
-    }
-
-    pub fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Self {
-        Self {
-            enabled: des.read_bool(),
-            threshold: if version < 11 { 0.5 } else { des.read_f32_be() },
-            max_layers: des.read_u8(),
-            exposure: Seconds::new(des.read_f32_be()),
         }
     }
 }

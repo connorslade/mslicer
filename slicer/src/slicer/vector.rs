@@ -1,23 +1,20 @@
 use std::{collections::HashSet, sync::Arc};
 
-use common::{
-    progress::Progress,
-    serde::{DynamicSerializer, Serializer},
-    slice::{SliceConfig, SliceMode, SlicedFile, VectorLayer},
-    units::Milimeter,
-};
+use common::{serde::Serializer, units::Milimeter};
 use nalgebra::Vector2;
 use ordered_float::OrderedFloat;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
-use svg::{
-    Document,
-    node::element::{Polygon, Rectangle},
-};
+use svg::{Document, node::element};
 
 use crate::{
     geometry::partitioning::Segments1D,
     slicer::{SEGMENT_LAYERS, Slicer},
 };
+
+/// Loop of points (endpoints are the same)
+pub type Polygon = Vec<Vector2<f32>>;
+/// Collection of polygons
+pub type VectorLayer = Vec<Polygon>;
 
 pub struct SvgFile {
     layers: Arc<Vec<VectorLayer>>,
@@ -54,6 +51,8 @@ impl Slicer {
 // this can be made more efficient with some kinda spacial partitioning system
 // (it's currently like n²), but it's like whatever. its fast enough for what
 // i'm doing.
+//
+// actually i think matching points should be bit exact, so no need for any of this
 fn join_segments(segments_raw: &[Vector2<f32>]) -> Vec<Vec<Vector2<f32>>> {
     const DISTANCE_CUTOFF: f32 = 0.5;
 
@@ -108,7 +107,7 @@ impl SvgFile {
             let offset = Vector2::new(x as f32 * width, y as f32 * height);
 
             svg = svg.add(
-                Rectangle::new()
+                element::Rectangle::new()
                     .set("x", offset.x)
                     .set("y", offset.y)
                     .set("width", width)
@@ -124,7 +123,7 @@ impl SvgFile {
                     .map(|x| x + offset)
                     .map(|x| (x.x, x.y))
                     .collect::<Vec<_>>();
-                let poly = Polygon::new()
+                let poly = element::Polygon::new()
                     .set("points", points)
                     .set("fill", "none")
                     .set("stroke", "black")
@@ -135,33 +134,8 @@ impl SvgFile {
 
         ser.write_bytes(svg.to_string().as_bytes());
     }
-}
 
-impl SlicedFile for SvgFile {
-    fn serialize(&self, ser: &mut DynamicSerializer, progress: &Progress) {
-        self.serialize(ser);
-        progress.set_total(1);
-        progress.set_finished();
-    }
-
-    fn set_preview(&mut self, _preview: &image::RgbaImage) {}
-
-    fn slice_config(&self) -> common::slice::SliceConfig {
-        SliceConfig {
-            mode: SliceMode::Vector,
-            ..SliceConfig::default()
-        }
-    }
-
-    fn layer_count(&self) -> usize {
+    pub fn layer_count(&self) -> usize {
         self.layers.len()
-    }
-
-    fn layers(&self, _progress: &Progress) -> Vec<common::slice::Layer> {
-        vec![]
-    }
-
-    fn previews(&self) -> Vec<image::RgbaImage> {
-        vec![]
     }
 }

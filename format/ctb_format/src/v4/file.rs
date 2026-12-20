@@ -1,21 +1,25 @@
 use std::{
+    borrow::Borrow,
     fmt::{self, Debug},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use anyhow::{Ok, Result, ensure};
 use common::{
+    container::rle::downsample::RunFlattenExt,
     progress::Progress,
-    serde::{Deserializer, DynamicSerializer, Serializer, SliceDeserializer},
-    slice::{self, ExposureConfig, Height, SliceConfig, SliceMode, SlicedFile},
+    serde::{Deserializer, Serializer, SliceDeserializer},
+    slice::{ExposureConfig, Height, SliceConfig},
     units::{Milimeter, Milimeters, MilimetersPerMinute, Milliliters, Second, Seconds},
 };
 use image::RgbaImage;
 use nalgebra::{Vector2, Vector3};
+use rayon::iter::{IntoParallelIterator, IntoParallelRefIterator, ParallelIterator};
 
 use crate::{
     shared::{
-        DEFAULT_XOR_KEY, DISCLAIMER, PAGE_SIZE, PreviewImage, Section, scale_preview, xor_cypher,
+        DEFAULT_XOR_KEY, DISCLAIMER, LayerDecoder, LayerEncoder, PAGE_SIZE, PreviewImage, Section,
+        scale_preview, xor_cypher,
     },
     v4::{
         Layer,
@@ -184,10 +188,32 @@ impl File {
 }
 
 impl File {
-    pub fn from_layers(config: &SliceConfig, layers: Vec<Layer>) -> Self {
+    pub fn encode<Layers, Layer>(
+        progress: &Progress,
+        config: &SliceConfig,
+        layers: Layers,
+        per_layer_settings: bool,
+    ) -> Self
+    where
+        Layers: IntoParallelIterator<Item = Layer>,
+        Layer: Borrow<common::slice::Layer>,
+    {
+        let layers = (layers.into_par_iter())
+            .map(|layer| {
+                let layer = layer.borrow();
+                let mut encoder = LayerEncoder::default();
+                (layer.data.iter().copied())
+                    .run_flatten()
+                    .for_each(|run| encoder.add_run(run.length, run.value));
+                encoder.finish_v4(&layer.exposure, layer.height)
+            })
+            .inspect(|_| progress.add_complete(1))
+            .collect::<Vec<_>>();
+
+        let layer_count = layers.len();
+        let total_height = layers.last().map(|x| x.position_z).unwrap_or_default();
+        let last_layer_idx = layer_count.saturating_sub(1) as u32;
         let (bottom_layer_count, transition_layers) = config.layer_counts();
-        let last_layer_idx = layers.len().saturating_sub(1) as u32;
-        let total_height = (layers.last()).map(|x| x.position_z).unwrap_or_default();
 
         let epoch = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -201,7 +227,7 @@ impl File {
             large_preview: PreviewImage::default(),
             small_preview: PreviewImage::default(),
             total_height,
-            print_time: Seconds::new(0.0),
+            print_time: config.print_time(layer_count as u32),
             layer_height: config.slice_height,
             exposure_time: config.exposure_config.exposure_time,
             bottom_exposure_time: config.first_exposure_config.exposure_time,
@@ -226,7 +252,7 @@ impl File {
             },
             slicer_parameters: SlicerParameters {
                 bottom_lift_height_2: Milimeters::new(0.0), // make a setting
-                bottom_lift_speed_2: MilimetersPerMinute::new(320.0), // make a setting
+                bottom_lift_speed_2: MilimetersPerMinute::new(0.0), // make a setting
                 lift_height_2: Milimeters::new(0.0),
                 lift_speed_2: MilimetersPerMinute::new(0.0),
                 retract_height_2: Milimeters::new(0.0),
@@ -234,7 +260,7 @@ impl File {
                 rest_time_after_lift: Seconds::new(0.0),
                 machine_name: "Unknown".into(),
                 anti_alias_flag: 7,
-                per_layer_settings: 0x40,
+                per_layer_settings: 0x40 * per_layer_settings as u8,
                 timestamp: (epoch / 60) as u32,
                 anti_alias_level: 1,
                 software_version: 0x01090000,
@@ -254,24 +280,15 @@ impl File {
             },
         }
     }
-}
 
-impl SlicedFile for File {
-    fn serialize(&self, ser: &mut DynamicSerializer, progress: &Progress) {
-        progress.set_total(1);
-        self.serialize(ser);
-        progress.set_finished();
-    }
-
-    fn set_preview(&mut self, preview: &RgbaImage) {
+    pub fn set_preview(&mut self, preview: &RgbaImage) {
         let (large, small) = scale_preview(preview);
         self.large_preview = large;
         self.small_preview = small;
     }
 
-    fn slice_config(&self) -> SliceConfig {
+    pub fn slice_config(&self) -> SliceConfig {
         SliceConfig {
-            mode: SliceMode::Raster,
             supersample: Default::default(),
             exposure_remap: Default::default(),
             platform_resolution: self.resolution,
@@ -300,22 +317,23 @@ impl SlicedFile for File {
         }
     }
 
-    fn layer_count(&self) -> usize {
-        self.layers.len()
-    }
+    pub fn into_layers(&self) -> impl ParallelIterator<Item = common::slice::Layer> {
+        self.layers.par_iter().map(|layer| {
+            let data = LayerDecoder::new(&layer.data).collect();
 
-    fn layers(&self, progress: &Progress) -> Vec<slice::Layer> {
-        progress.set_total(self.layers.len() as u64);
-        (self.layers.iter())
-            .map(|l| l.into_layer())
-            .inspect(|_| progress.add_complete(1))
-            .collect()
-    }
-
-    fn previews(&self) -> Vec<RgbaImage> {
-        [&self.large_preview, &self.small_preview]
-            .map(|x| x.into_image())
-            .to_vec()
+            common::slice::Layer::new(
+                data,
+                layer.position_z,
+                ExposureConfig {
+                    exposure_time: layer.exposure_time,
+                    exposure_delay: layer.rest_time_after_lift,
+                    pwm: layer.light_pwm as u8,
+                    lift_distance: layer.lift_height,
+                    lift_speed: layer.lift_speed.convert(),
+                    retract_speed: layer.retract_speed.convert(),
+                },
+            )
+        })
     }
 }
 
