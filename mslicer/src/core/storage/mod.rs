@@ -1,8 +1,10 @@
+use anyhow::Result;
 use common::serde::{Deserializer, Serializer};
 
 mod config;
 mod export;
 mod model;
+mod post_process;
 mod project;
 
 /// Project format version. Value should be incremented whenever the save format
@@ -40,7 +42,10 @@ const VERSION: u16 = 18;
 // the version as a *little endian* *u32*.
 
 // not to be confused with `SerdeExt` :)
-trait SerdeExt {
+trait Serde
+where
+    Self: Sized,
+{
     fn serialize<T: Serializer>(&self, ser: &mut T);
-    fn deserialize<T: Deserializer>(des: &mut T, version: u32) -> Self;
+    fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Result<Self>;
 }

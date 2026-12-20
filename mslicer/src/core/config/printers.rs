@@ -2,7 +2,6 @@ use std::borrow::Cow;
 
 use asset_data::{DEFAULT_PRINTERS, PrinterPreset as PrinterPresetData};
 use common::{
-    serde::{Deserializer, Serializer},
     slice::SliceConfig,
     units::{Milimeter, Milimeters},
 };
@@ -43,6 +42,14 @@ impl PresetGuid {
     pub fn new_user() -> Self {
         let inner = rand::random::<u32>() | (1 << 31);
         Self { inner }
+    }
+
+    pub fn from_raw(inner: u32) -> Self {
+        Self { inner }
+    }
+
+    pub fn into_inner(self) -> u32 {
+        self.inner
     }
 
     pub fn is_builtin(&self) -> bool {
@@ -99,27 +106,6 @@ impl PrinterRef {
                 Some((brand, preset)) => ResolvedPrinterRef::Preset(brand, preset),
                 None => ResolvedPrinterRef::Custom,
             },
-        }
-    }
-
-    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
-        match self {
-            PrinterRef::Unset => ser.write_u8(0),
-            PrinterRef::Custom => ser.write_u8(1),
-            PrinterRef::Preset(guid) => {
-                ser.write_u8(2);
-                ser.write_u32_be(guid.inner);
-            }
-        }
-    }
-
-    pub fn deserialize<T: Deserializer>(des: &mut T) -> Self {
-        match des.read_u8() {
-            1 => PrinterRef::Custom,
-            2 => PrinterRef::Preset(PresetGuid {
-                inner: des.read_u32_be(),
-            }),
-            _ => PrinterRef::Unset,
         }
     }
 }

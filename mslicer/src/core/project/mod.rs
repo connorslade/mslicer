@@ -26,7 +26,6 @@ use tools::supports::{auto::PlacementConfig, mesh::SupportPreset};
 
 pub mod export;
 pub mod model;
-pub mod storage;
 pub mod supports;
 
 #[derive(Default, Clone)]

@@ -87,6 +87,17 @@ where
 }
 
 #[macro_export]
+macro_rules! reminder {
+    ($message:literal) => {
+        const _: () = {
+            #[deprecated(note = $message)]
+            const REMINDER: () = ();
+            REMINDER
+        };
+    };
+}
+
+#[macro_export]
 macro_rules! id_type {
     ($name:ident, $inner:ty) => {
         #[derive(Default, Debug, Copy, Clone, Eq, PartialEq, Hash)]

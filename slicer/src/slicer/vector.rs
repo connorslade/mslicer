@@ -1,18 +1,20 @@
 use std::{collections::HashSet, sync::Arc};
 
-use common::{serde::Serializer, slice::VectorLayer, units::Milimeter};
+use common::{serde::Serializer, units::Milimeter};
 use nalgebra::Vector2;
 use ordered_float::OrderedFloat;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
-use svg::{
-    Document,
-    node::element::{Polygon, Rectangle},
-};
+use svg::{Document, node::element};
 
 use crate::{
     geometry::partitioning::Segments1D,
     slicer::{SEGMENT_LAYERS, Slicer},
 };
+
+/// Loop of points (endpoints are the same)
+pub type Polygon = Vec<Vector2<f32>>;
+/// Collection of polygons
+pub type VectorLayer = Vec<Polygon>;
 
 pub struct SvgFile {
     layers: Arc<Vec<VectorLayer>>,
@@ -105,7 +107,7 @@ impl SvgFile {
             let offset = Vector2::new(x as f32 * width, y as f32 * height);
 
             svg = svg.add(
-                Rectangle::new()
+                element::Rectangle::new()
                     .set("x", offset.x)
                     .set("y", offset.y)
                     .set("width", width)
@@ -121,7 +123,7 @@ impl SvgFile {
                     .map(|x| x + offset)
                     .map(|x| (x.x, x.y))
                     .collect::<Vec<_>>();
-                let poly = Polygon::new()
+                let poly = element::Polygon::new()
                     .set("points", points)
                     .set("fill", "none")
                     .set("stroke", "black")

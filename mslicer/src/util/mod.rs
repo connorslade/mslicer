@@ -15,17 +15,6 @@ macro_rules! include_dist {
     };
 }
 
-#[macro_export]
-macro_rules! reminder {
-    ($message:literal) => {
-        const _: () = {
-            #[deprecated(note = $message)]
-            const REMINDER: () = ();
-            REMINDER
-        };
-    };
-}
-
 /// Generates a 'ref' type given an app field and it's type. This allows for
 /// safely calling methods requiring an App reference on values stored in App.
 #[macro_export]

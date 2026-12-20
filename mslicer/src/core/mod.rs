@@ -35,6 +35,7 @@ pub mod project;
 pub mod selected;
 pub mod slice;
 pub mod state;
+pub mod storage;
 
 pub struct App {
     // Core

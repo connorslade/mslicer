@@ -12,13 +12,12 @@ use const_format::concatcp;
 use nalgebra::Vector3;
 use slicer::geometry::mesh::MeshInner;
 
+use crate::core::storage::Serde;
+use crate::core::storage::VERSION;
+use crate::core::storage::model::ModelInfo;
 use crate::core::{
     config::printers::{PrinterRef, find_global_preset},
-    project::{
-        Collection, CollectionId, PostProcessing, Project,
-        export::ExportConfig,
-        storage::{VERSION, model::ModelInfo},
-    },
+    project::{Collection, CollectionId, PostProcessing, Project, export::ExportConfig},
 };
 
 const DESCRIPTION: &str = concatcp!(
@@ -92,22 +91,28 @@ impl Project {
 
         // my bad... how important is it to support a format version that was
         // never even released? idk, but its like fine ig...
-        let printer = (version == 17).then(|| PrinterRef::deserialize(des));
+        let marker = des.pos();
+        (version == 17).then(|| des.advance_by(1));
 
         let slice_config = SliceConfig::deserialize(des, version)?;
-        let post_processing = PostProcessing::deserialize(des, version);
+        let post_processing = PostProcessing::deserialize(des, version)?;
 
-        // If file doesn't contain printer ref, attempt to resolve from global
-        // preset list
-        let printer = ((version >= 18).then(|| PrinterRef::deserialize(des)))
-            .or(printer)
-            .or_else(|| find_global_preset(&slice_config).map(PrinterRef::Preset))
-            .unwrap_or(PrinterRef::Custom);
+        // If file doesn't contain printer ref, attempt to resolve preset
+        let printer = if version >= 18 {
+            PrinterRef::deserialize(des, version)?
+        } else if version == 17 {
+            des.execute_at(marker, |des| PrinterRef::deserialize(des, 17))?
+        } else {
+            find_global_preset(&slice_config)
+                .map(PrinterRef::Preset)
+                .unwrap_or(PrinterRef::Custom)
+        };
+
         let export = ExportConfig::deserialize(des, version);
 
         let models = (0..des.read_u32_be())
             .map(|_| ModelInfo::deserialize(des, version))
-            .collect::<Vec<_>>();
+            .collect::<Result<Vec<_>>>()?;
 
         progress.set_total((des.size() - des.pos()) as u64);
         let meshes = (0..des.read_u32_be())
@@ -116,8 +121,8 @@ impl Project {
         let models = models.into_iter().map(|x| x.into_model(&meshes)).collect();
 
         let collections = (0..des.read_u32_be())
-            .map(|_| Collection::deserialize(des))
-            .collect::<Vec<_>>();
+            .map(|_| Collection::deserialize(des, version))
+            .collect::<Result<Vec<_>>>()?;
 
         // kinda jank but it's whatever
         // todo: this

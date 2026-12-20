@@ -1,13 +1,17 @@
 use std::sync::Arc;
 
-use nalgebra::Vector3;
-
-use crate::core::project::{
-    Collection, CollectionId, RenameState,
-    model::{MeshUnit, Model},
-};
+use anyhow::{Result, bail};
 use common::serde::{Deserializer, SerdeExt, Serializer};
+use nalgebra::Vector3;
 use slicer::geometry::mesh::{Mesh, MeshInner};
+
+use crate::core::{
+    project::{
+        Collection, CollectionId, RenameState,
+        model::{MeshUnit, Model},
+    },
+    storage::Serde,
+};
 
 pub struct ModelInfo {
     mesh: u32,
@@ -55,8 +59,10 @@ impl ModelInfo {
             .with_collection(self.collection)
             .with_unit(self.unit)
     }
+}
 
-    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
+impl Serde for ModelInfo {
+    fn serialize<T: Serializer>(&self, ser: &mut T) {
         // Mesh reference
         ser.write_u32_be(self.mesh);
 
@@ -81,8 +87,8 @@ impl ModelInfo {
         self.rotation.serialize(ser);
     }
 
-    pub fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Self {
-        Self {
+    fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Result<Self> {
+        Ok(Self {
             mesh: des.read_u32_be(),
             collection: if version < 9 {
                 None
@@ -98,7 +104,7 @@ impl ModelInfo {
             unit: if version < 12 {
                 MeshUnit::Millimeters
             } else {
-                MeshUnit::deserialize(des)
+                MeshUnit::deserialize(des, version)?
             },
             color: Vector3::<f32>::deserialize(des),
             exposure: if version < 4 { 255 } else { des.read_u8() },
@@ -106,20 +112,46 @@ impl ModelInfo {
             position: Vector3::<f32>::deserialize(des),
             scale: Vector3::<f32>::deserialize(des),
             rotation: Vector3::<f32>::deserialize(des),
-        }
+        })
     }
 }
 
-impl Collection {
-    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
+impl Serde for MeshUnit {
+    fn serialize<T: Serializer>(&self, ser: &mut T) {
+        match self {
+            Self::Custom(factor) => {
+                ser.write_u8(0);
+                ser.write_f32_be(*factor);
+            }
+            Self::Millimeters => ser.write_u8(1),
+            Self::Centimeters => ser.write_u8(2),
+            Self::Meters => ser.write_u8(3),
+            Self::Inches => ser.write_u8(4),
+        };
+    }
+
+    fn deserialize<T: Deserializer>(des: &mut T, _version: u16) -> Result<Self> {
+        Ok(match des.read_u8() {
+            0 => Self::Custom(des.read_f32_be()),
+            1 => Self::Millimeters,
+            2 => Self::Centimeters,
+            3 => Self::Meters,
+            4 => Self::Inches,
+            x => bail!("Unknown MeshUnit type {x}"),
+        })
+    }
+}
+
+impl Serde for Collection {
+    fn serialize<T: Serializer>(&self, ser: &mut T) {
         ser.write_u32_be(self.id.raw());
         ser.write_u32_be(self.name.len() as u32);
         ser.write_bytes(self.name.as_bytes());
         ser.write_bool(self.collapsed);
     }
 
-    pub fn deserialize<T: Deserializer>(des: &mut T) -> Self {
-        Self {
+    fn deserialize<T: Deserializer>(des: &mut T, _version: u16) -> Result<Self> {
+        Ok(Self {
             id: CollectionId::from_raw(des.read_u32_be()),
             name: {
                 let len = des.read_u32_be();
@@ -128,6 +160,6 @@ impl Collection {
             },
             collapsed: des.read_bool(),
             rename: RenameState::None,
-        }
+        })
     }
 }
