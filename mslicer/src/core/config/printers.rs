@@ -35,25 +35,25 @@ pub enum ResolvedPrinterRef {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PresetGuid {
-    inner: u32,
+    inner: u64,
 }
 
 impl PresetGuid {
     pub fn new_user() -> Self {
-        let inner = rand::random::<u32>() | (1 << 31);
+        let inner = rand::random::<u64>() | (1 << 63);
         Self { inner }
     }
 
-    pub fn from_raw(inner: u32) -> Self {
+    pub fn from_raw(inner: u64) -> Self {
         Self { inner }
     }
 
-    pub fn into_inner(self) -> u32 {
+    pub fn into_inner(self) -> u64 {
         self.inner
     }
 
     pub fn is_builtin(&self) -> bool {
-        self.inner & (1 << 31) == 0
+        self.inner & (1 << 63) == 0
     }
 
     pub fn resolve(self, user: &[PrinterPreset]) -> Option<(Option<&'static str>, PrinterPreset)> {
@@ -125,8 +125,7 @@ pub fn find_global_preset(slice_config: &SliceConfig) -> Option<PresetGuid> {
 
     let raw_resolution = [resolution.x, resolution.y];
     let raw_volume = [volume.x, volume.y, volume.z].map(|x| x.get::<Milimeter>());
-    DEFAULT_PRINTERS
-        .iter()
+    (DEFAULT_PRINTERS.iter())
         .flat_map(|(_, presets)| presets.iter())
         .find(|x| x.resolution == raw_resolution && x.volume == raw_volume)
         .map(|x| PresetGuid { inner: x.guid })

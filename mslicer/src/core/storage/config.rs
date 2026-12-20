@@ -144,16 +144,27 @@ impl Serde for PrinterRef {
             PrinterRef::Custom => ser.write_u8(1),
             PrinterRef::Preset(guid) => {
                 ser.write_u8(2);
-                ser.write_u32_be(guid.into_inner());
+                ser.write_u64_be(guid.into_inner());
             }
         }
     }
 
-    fn deserialize<T: Deserializer>(des: &mut T, _version: u16) -> Result<Self> {
+    fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Result<Self> {
         Ok(match des.read_u8() {
+            0 => PrinterRef::Unset,
             1 => PrinterRef::Custom,
-            2 => PrinterRef::Preset(PresetGuid::from_raw(des.read_u32_be())),
-            _ => PrinterRef::Unset,
+            2 => {
+                let guid = if version == 17 {
+                    // Keep the MSB's value the same
+                    let guid = des.read_u32_be() as u64;
+                    guid & 0x7FFFFFFF | (guid >> 31) << 63
+                } else {
+                    des.read_u64_be()
+                };
+
+                PrinterRef::Preset(PresetGuid::from_raw(guid))
+            }
+            x => bail!("Unknown selected printer type ({x})"),
         })
     }
 }

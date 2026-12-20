@@ -6,7 +6,7 @@ pub const TEAPOT: Stl;
 
 pub struct PrinterPreset {
     pub name: &'static str,
-    pub guid: u32,
+    pub guid: u64,
     pub validated: bool,
 
     pub resolution: [u32; 2],
