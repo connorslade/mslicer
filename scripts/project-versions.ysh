@@ -1,0 +1,95 @@
+#!/usr/bin/ysh
+
+# not quite sure why i keep spending so much time writing these random scripts
+# that i end up using only once :sob:
+
+source $LIB_YSH/args.ysh
+
+parser (&spec) {
+    flag -l --locate (help='Uses the `locate` command instead of a glob.')
+    flag -h --help (help='Prints command usage.')
+    rest path
+}
+
+const MAX_SHORT = 65_536
+func max(a, b) { return (a if a > b else b) }
+func min(a, b) { return (a if a < b else b) }
+
+func read_version(n, file) {
+    return ($(od --address-radix=n --endian=big --read-bytes=$n -tu$n $project 2> /dev/null).trim())
+}
+
+func draw_bar(char, n) {
+    for _ in (0..=n) { printf $char }
+}
+
+func get_paths(locate, path) {
+    if (locate) {
+        return ($(locate "$path**/*.mslicer").split(u'\n'))
+    } else {
+        return (io.glob(path ++ "/*.mslicer"))
+    }
+}
+
+var args = parseArgs(spec, ARGV)
+if (args.help) {
+    echo mslicer project file format version statistics.
+    echo "Usage: ./$(basename $0) [FLAG]* [PATH]"
+    echo
+
+    echo Arguments:
+    echo "  PATH: The base path to look for project files on. When using the locate flag, project files in all subfolders are also considered." | fold -w 80 -s  | sed '2,$s/^/      ↪ /'
+    echo
+
+    echo Flags:
+    for flag in (spec.flags) {
+        var names = flag.short ++ " " ++ flag.long
+        printf u'  %-13s%s\n' $names $[flag.help]
+    }
+
+    exit
+}
+
+if (len(args.path) < 1) {
+    error u'No path supplied. See `--help`.'
+}
+
+var paths = get_paths(args.locate, args.path);
+
+var versions = {}
+var legacy = {}
+
+var latest = 0
+var oldest = MAX_SHORT
+var count = 0
+
+for project in (paths) {
+    try {
+        var version = read_version(2, project)
+
+        # Versions 0-2 used a 32 bit le version number
+        if (version > 255) {
+            setvar version = read_version(1, project)
+            call legacy->inc(version, 1)
+        } else {
+            call versions->inc(version, 1)
+        }
+
+        setvar latest = max(latest, version)
+        setvar oldest = min(oldest, version)
+        setvar count = count + 1
+    }
+}
+
+echo Found $count mslicer projects from v$oldest-v$latest.
+echo b'Files marked `-` denote legacy (bincode) versions.'
+echo
+
+for i in (0..=latest) {
+    var key = str(i)
+    printf "%02d |" $i
+
+    if (key in versions) { call draw_bar("+", versions[key]) }
+    if (key in legacy) { call draw_bar("-", legacy[key]) }
+    printf u'\n'
+}
