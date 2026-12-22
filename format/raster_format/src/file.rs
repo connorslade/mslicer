@@ -15,7 +15,7 @@ use image::RgbaImage;
 use nanodlp_format as nanodlp;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
-use crate::{FileExport, LazyFormat};
+use crate::format::{FileExport, LazyFormat};
 
 pub enum SlicedFile {
     Ctb(ctb::File),

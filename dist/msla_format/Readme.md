@@ -5,20 +5,19 @@ This crate is a collection of format implementation extracted from my [mslicer](
 
 ## Supported Formats
 
-- [ChituBox v5 (`.ctb`)](ctb)
-- [Elegoo v3.0 (`.goo`)](goo)
+- [Chitu (`.ctb`)](ctb)
+- [Elegoo (`.goo`)](goo)
 - [NanoDLP (`.nanodlp`)](nanodlp)
 
 ## Run Length Encoding
 
 Because resin printers often have very high resolution displays/masks it would be impractical to store layer data uncompressed, for this reason all the supported formats make use of some form of run length encoding (RLE).
-This is why the interface for all the layer encoders lets you add runs of values.
 
 It is important to note that you *must* define a value for every pixel (although there is no check for this).
 This is because (on my printer at least) the buffer that each layer is decoded into is initially uninitialized.
 So if the last run doesn’t fill the buffer, the printer will just print whatever was in the buffer before which just makes a huge mess (theoretically of course).
 
-## Examples
+<!--## Examples
 
 For some real world examples, check out the following links to my mslicer project source code:
 
@@ -82,4 +81,4 @@ let file = goo::File::from_slice_result(SliceResult {
 
 let mut ser = WriterSerializer::new(File::create("out.goo").unwrap());
 file.serialize(&mut ser);
-```
+```-->

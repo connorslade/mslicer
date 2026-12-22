@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use ctb_format as ctb;
 pub use ctb_format::ExportOptions as CtbExportOptions;
 pub use goo_format::ExportOptions as GooExportOptions;
@@ -45,6 +47,11 @@ impl Format {
 }
 
 impl LazyFormat {
+    pub fn from_path(path: &Path) -> Option<Self> {
+        let extension = path.extension()?.to_str()?;
+        Self::from_extension(extension)
+    }
+
     pub fn from_extension(extension: &str) -> Option<Self> {
         Some(match extension.to_lowercase().as_str() {
             "ctb" => Self::Ctb(ctb::LazyFormat::Unknown),
