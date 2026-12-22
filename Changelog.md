@@ -46,6 +46,7 @@
 - Set print time field in Chitu formats
 - Optimize reading of projects, meshes, and sliced files (I measured up to 3.3x faster)
 - Fix lots of decimal points causing sliced sidebar layout shifts
+- Auto set export options for known printers
 
 ## v0.10.1 &mdash; November 2nd, 2026
 

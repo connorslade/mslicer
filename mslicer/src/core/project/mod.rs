@@ -113,6 +113,7 @@ impl Project {
         if let ResolvedPrinterRef::Preset(_, printer) = printer {
             self.slice_config.platform_resolution = printer.resolution;
             self.slice_config.platform_size = printer.volume;
+            printer.export.overwrite(&mut self.export);
         }
         self.refresh_bounds();
     }

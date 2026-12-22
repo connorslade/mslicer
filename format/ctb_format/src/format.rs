@@ -1,6 +1,7 @@
 use common::serde::{Deserializer, SliceDeserializer};
+use serde::{Deserialize, Serialize};
 
-#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Format {
     #[default]
     V5,

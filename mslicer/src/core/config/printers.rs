@@ -6,16 +6,27 @@ use common::{
     units::{Milimeter, Milimeters},
 };
 use nalgebra::{Vector2, Vector3};
+use raster_format::ctb;
 use serde::{Deserialize, Serialize};
+
+use crate::core::project::export::ExportConfig;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct PrinterPreset {
     pub name: Cow<'static, str>,
     pub guid: PresetGuid,
     pub validated: bool,
+    pub export: ExportOverrides,
 
     pub resolution: Vector2<u32>,
     pub volume: Vector3<Milimeters>,
+}
+
+#[derive(Default, Clone, Serialize, Deserialize)]
+pub struct ExportOverrides {
+    pub ctb_version: Option<ctb::Format>,
+    pub ctb_per_layer: Option<bool>,
+    pub goo_per_layer: Option<bool>,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,6 +131,22 @@ impl ResolvedPrinterRef {
     }
 }
 
+impl ExportOverrides {
+    pub fn overwrite(&self, export: &mut ExportConfig) {
+        if let Some(format) = self.ctb_version {
+            export.ctb.format = format;
+        }
+
+        if let Some(per_layer) = self.ctb_per_layer {
+            export.ctb.per_layer_settings = per_layer;
+        }
+
+        if let Some(per_layer) = self.goo_per_layer {
+            export.goo.per_layer_settings = per_layer;
+        }
+    }
+}
+
 pub fn find_global_preset(slice_config: &SliceConfig) -> Option<PresetGuid> {
     let (resolution, volume) = (slice_config.platform_resolution, slice_config.platform_size);
 
@@ -137,6 +164,15 @@ impl From<&PrinterPresetData> for PrinterPreset {
             name: Cow::Borrowed(value.name),
             guid: PresetGuid { inner: value.guid },
             validated: value.validated,
+            export: ExportOverrides {
+                ctb_version: match value.export.ctb_version {
+                    Some(4) => Some(ctb::Format::V4),
+                    Some(5) => Some(ctb::Format::V5),
+                    _ => None,
+                },
+                ctb_per_layer: None,
+                goo_per_layer: value.export.goo_per_layer,
+            },
 
             resolution: value.resolution.into(),
             volume: Vector3::from(value.volume).map(Milimeters::new),

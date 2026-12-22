@@ -1413,6 +1413,7 @@ dependencies = [
  "image",
  "nalgebra 0.34.1",
  "rayon",
+ "serde",
  "sha2",
 ]
 

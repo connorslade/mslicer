@@ -305,6 +305,7 @@ fn edit_presets(app: &mut PopupApp, ui: &mut Ui) -> bool {
                 name: Cow::Owned("New Printer".into()),
                 guid: PresetGuid::new_user(),
                 validated: false,
+                export: Default::default(),
 
                 // why these values?
                 resolution: Vector2::new(10_000, 5_000),

@@ -42,8 +42,16 @@ struct PrinterPreset {
     name: String,
     resolution: [u32; 2],
     volume: [f32; 3],
+
     #[serde(default)]
     validated: bool,
+
+    #[serde(default)]
+    preferred: u8,
+    #[serde(default)]
+    ctb_version: Option<u8>,
+    #[serde(default)]
+    goo_per_layer: Option<bool>,
 }
 
 impl ToTokens for PrinterPreset {
@@ -54,18 +62,37 @@ impl ToTokens for PrinterPreset {
             resolution: [res_x, res_y],
             volume: [vol_x, vol_y, vol_z],
             validated,
+
+            preferred,
+            ctb_version,
+            goo_per_layer,
         } = self;
+
+        let ctb_version = option_to_tokens(ctb_version);
+        let goo_per_layer = option_to_tokens(goo_per_layer);
 
         tokens.extend(quote! {
             PrinterPreset {
                 name: #name,
                 guid: #id,
                 validated: #validated,
+                export: ExportOverrides {
+                    preferred: #preferred,
+                    ctb_version: #ctb_version,
+                    goo_per_layer: #goo_per_layer,
+                },
 
                 resolution: [#res_x, #res_y],
                 volume: [#vol_x, #vol_y, #vol_z],
             }
         });
+    }
+}
+
+fn option_to_tokens<T: ToTokens>(val: &Option<T>) -> TokenStream {
+    match val {
+        Some(val) => quote! { Some(#val) },
+        None => quote! { None },
     }
 }
 
