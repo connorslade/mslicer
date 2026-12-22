@@ -16,7 +16,16 @@ pub use common::{container::Run, progress::Progress, serde, slice::Layer, units}
 
 /// Tools for working with run length encoded (RLE) data.
 pub mod rle {
-    pub use crate::common::container::{Image, ImageRuns, rle::*};
+    pub use crate::common::container::rle::{
+        bits, decode_into, decode_vec, difference, downsample, intersperse_runs, png,
+    };
+}
+
+/// Container types.
+pub mod container {
+    pub use crate::common::container::{
+        ArrayCluster, BitVec, Clusters, Image, ImageRuns, OwnedBitVec, RingBuffer,
+    };
 }
 
 /// Simplified configuration for slicing a model.

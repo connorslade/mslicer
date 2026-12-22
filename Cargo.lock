@@ -3367,7 +3367,6 @@ dependencies = [
  "crc32fast",
  "image",
  "nalgebra 0.34.1",
- "rand 0.10.2",
  "rayon",
  "serde",
  "serde_json",

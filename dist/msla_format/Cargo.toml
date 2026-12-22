@@ -20,9 +20,6 @@ nalgebra.workspace = true
 serde.workspace = true
 rayon.workspace = true
 
-# ↓ REMOVE
-rand.workspace = true
-
 # CTB
 aes = { workspace = true, optional = true }
 cbc = { workspace = true, optional = true }

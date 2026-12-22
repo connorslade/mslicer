@@ -4,6 +4,14 @@ var this = $(dirname $(realpath $0))
 var src = $(realpath $[this ++ "/src"])
 var root = $(realpath $[this ++ "/../.."])
 
+var patches = {}
+for file in (io.glob(this ++ "/patch/*")) {
+    var name = file.trimStart(this ++ "/patch/");
+    var path = name.replace('-', '/').replace('+', './')
+    var content = $(cat $file)
+    setvar patches[path] = content
+}
+
 for path in $src/* {
     if (path !~~ '*/lib.rs') { rm -r $path }
 }
@@ -16,10 +24,23 @@ func copy_crate(origin, name) {
             var dest = "$src/$name/$file"
             if (file === './lib.rs') { setvar dest = "$src/$name/mod.rs" }
 
-            if (name === "common") {
-                sed -e "s/crate::/crate::$name::/g" $file > $dest
+            var key = "$name$file"
+            if (key in patches) {
+                write -n -- $[patches[key]] > $dest
+            } elif (name === "common") {
+                if (file ~ "./color/*" or file === "./geometry.rs") { continue }
+                sed -E \
+                    -e "s/crate::/crate::$name::/g" \
+                    -e "s/pub mod color;//g" \
+                    -e "s/pub mod geometry;//g" \
+                    -e "/^#\\[derive/N; /(^|\\n)(impl|pub struct).*CombinedProgress/,/^}/d" \
+                    $file > $dest
             } else {
-                sed -e "s/crate::/crate::$name::/g" -e "s/common::/crate::common::/g" $file > $dest
+                sed -e "s/crate::/crate::$name::/g" \
+                    -e "s/common::/crate::common::/g" \
+                    -e "s/mslicer/msla_format/g" \
+                    -e "s/0.10.1/0.3.0/g" \
+                    $file > $dest
             }
         }
     }
@@ -30,7 +51,6 @@ cd $root/format/raster_format/src {
     for file in @(find . -type f -name '*.rs') {
         var dest = "$src/$file"
         if (file === './lib.rs') { continue }
-
 
         sed -e "s/common::/crate::common::/g" \
             -e "s/ctb_format/crate::ctb/g" \
@@ -45,8 +65,4 @@ call copy_crate("$root/format/ctb_format", "ctb")
 call copy_crate("$root/format/goo_format", "goo")
 call copy_crate("$root/format/nanodlp_format", "nanodlp")
 
-# grep -RIl '' src/common src/ctb src/goo src/nanodlp | xargs sed -i \
-#     -e 's/use common/use crate/g' \
-#     -e 's/ignore,msla_format/rust/g' \
-#     -e 's/mslicer/msla_format/g' \
-#     -e 's/0.10.1/0.1.0/g'
+cargo fix --allow-dirty
