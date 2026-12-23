@@ -35,7 +35,6 @@ num-integer.workspace = true
 ordered-float.workspace = true
 rayon.workspace = true
 serde.workspace = true
-svg.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]

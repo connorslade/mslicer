@@ -203,6 +203,7 @@ pub fn ui(app: &mut App, ctx: &Context) {
                         .clicked()
                         .then(|| collect_instances(app));
                     tool!(app, ui, sliced_diff);
+                    tool!(app, ui, vector_slicer);
 
                     ui.add_enabled_ui(cfg!(feature = "experimental"), |ui| {
                         #[allow(unused)]

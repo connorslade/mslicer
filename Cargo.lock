@@ -5212,7 +5212,6 @@ dependencies = [
  "raster_format",
  "rayon",
  "serde",
- "svg",
  "tracing",
 ]
 
@@ -5669,6 +5668,7 @@ name = "tools"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "clone-macro",
  "common",
  "gerber_parser",
  "hound",

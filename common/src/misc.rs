@@ -15,7 +15,7 @@ pub const IMAGE_FORMATS: [&str; 23] = [
 pub fn human_duration(duration: Miliseconds) -> String {
     let ms = duration.raw();
     if ms < 1000.0 {
-        format!("{ms}ms")
+        format!("{ms:.2}ms")
     } else if ms < 60_000.0 {
         format!("{:.2}s", ms / 1000.0)
     } else if ms < 3_600_000.0 {

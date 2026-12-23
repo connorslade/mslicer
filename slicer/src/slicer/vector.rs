@@ -1,10 +1,9 @@
-use std::{collections::HashSet, sync::Arc};
+use std::collections::HashSet;
 
-use common::{serde::Serializer, units::Milimeter};
+use common::units::Milimeter;
 use nalgebra::Vector2;
 use ordered_float::OrderedFloat;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
-use svg::{Document, node::element};
 
 use crate::{
     geometry::partitioning::Segments1D,
@@ -15,11 +14,6 @@ use crate::{
 pub type Polygon = Vec<Vector2<f32>>;
 /// Collection of polygons
 pub type VectorLayer = Vec<Polygon>;
-
-pub struct SvgFile {
-    layers: Arc<Vec<VectorLayer>>,
-    area: Vector2<u32>,
-}
 
 impl Slicer {
     pub fn slice_vector(&self) -> Vec<VectorLayer> {
@@ -85,57 +79,4 @@ fn join_segments(segments_raw: &[Vector2<f32>]) -> Vec<Vec<Vector2<f32>>> {
     }
 
     polygons
-}
-
-impl SvgFile {
-    pub fn new(area: Vector2<u32>, layers: Arc<Vec<VectorLayer>>) -> Self {
-        Self { layers, area }
-    }
-
-    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
-        let sides = self.layers.len().isqrt() + 1;
-        let (width, height) = (self.area.x as f32, self.area.y as f32);
-        let size = (width * sides as f32, height * sides as f32);
-
-        let mut svg = Document::new()
-            .set("viewBox", (0, 0, size.0, size.1))
-            .set("width", format!("{}mm", size.0))
-            .set("height", format!("{}mm", size.1));
-
-        for (idx, layer) in self.layers.iter().enumerate() {
-            let (x, y) = (idx % sides, idx / sides);
-            let offset = Vector2::new(x as f32 * width, y as f32 * height);
-
-            svg = svg.add(
-                element::Rectangle::new()
-                    .set("x", offset.x)
-                    .set("y", offset.y)
-                    .set("width", width)
-                    .set("height", height)
-                    .set("fill", "none")
-                    .set("stroke", "gray")
-                    .set("stroke-width", "0.1"),
-            );
-
-            for polygon in layer.iter() {
-                let points = polygon
-                    .iter()
-                    .map(|x| x + offset)
-                    .map(|x| (x.x, x.y))
-                    .collect::<Vec<_>>();
-                let poly = element::Polygon::new()
-                    .set("points", points)
-                    .set("fill", "none")
-                    .set("stroke", "black")
-                    .set("stroke-width", "0.1");
-                svg = svg.add(poly);
-            }
-        }
-
-        ser.write_bytes(svg.to_string().as_bytes());
-    }
-
-    pub fn layer_count(&self) -> usize {
-        self.layers.len()
-    }
 }

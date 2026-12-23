@@ -23,6 +23,7 @@
 - Vector Slicing
   - Fix the slice crashing on preview
   - Don't show island detection button
+  - Remove slice mode (raster is default), move vector slicing to a tool
 - Sidebar
   - Show variable layer height range in sidebar
   - Move estimated print time to sidebar
@@ -37,7 +38,6 @@
 - Fix remote print alerts and webhooks never firing, was broken in v0.9.0 ([#50](https://github.com/connorslade/mslicer/pull/50))
 - Added Machine section to slice config panel
 - Don't limit remote print upload filetypes
-- Removed half-baked 'Vector' slice mode
 - Export format specific options
   - Choose between per layer (default) or per file exposure settings
 - Merge Chitu v5 and v4 legacy formats

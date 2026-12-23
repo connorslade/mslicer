@@ -2,7 +2,7 @@ use tools::{
     auto_layout::AutoLayoutAnnealing, exposure_test::ExposureTest, graphics_3d::Graphics3D,
     height_map::HeightMap, image::Image, internal_exposure_test::InternalExposureTest,
     phonograph_record::PhonographRecord, printed_circuit_board::PrintedCircuitBoard,
-    sliced_diff::SlicedDiff, test_pattern::TestPattern,
+    sliced_diff::SlicedDiff, test_pattern::TestPattern, vector::VectorSlicer,
 };
 
 pub mod auto_layout;
@@ -19,6 +19,7 @@ pub mod printed_circuit_board;
 pub mod sdf_slicer;
 pub mod sliced_diff;
 pub mod test_pattern;
+pub mod vector_slicer;
 
 #[derive(Default)]
 pub struct Tools {
@@ -32,6 +33,7 @@ pub struct Tools {
     sliced_diff: SlicedDiff,
     height_map: HeightMap,
     image: Image,
+    vector: VectorSlicer,
 
     #[cfg(feature = "experimental")]
     sdf_slicer: experimental::sdf::SdfSlicer,
