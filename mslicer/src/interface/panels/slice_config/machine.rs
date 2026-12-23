@@ -61,46 +61,12 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     });
 
     ui.add_space(8.0);
-    let slice_config = &mut app.project.slice_config;
     ui.collapsing("Specifications", |ui| {
-        // todo: do better than just disabling the whole ui block
-        app.project.printer.is_builtin().then(|| ui.disable());
         grid("custom_printer").show(ui, |ui| {
-            let platform = &mut slice_config.platform_size;
-            let old_platform = *platform;
-
-            ui.label("Resolution");
-            let old_resolution = slice_config.platform_resolution;
-            let editing = dragger::vec2(ui, slice_config.platform_resolution.as_mut(), |x| x);
-            history_tracked_value(
-                (editing, ui, &mut app.history),
-                ("platform_resolution", || {
-                    SliceConfigChange::PlatformResolution(old_resolution).into()
-                }),
-            );
-            ui.end_row();
-
-            ui.label("Volume");
-            let mut editing = false;
-            ui.horizontal(|ui| {
-                (DragValue::new(platform.x.raw_mut()).ui(ui)).being_edited(&mut editing);
-                ui.label("×");
-                (DragValue::new(platform.y.raw_mut()).ui(ui)).being_edited(&mut editing);
-                ui.label("×");
-                (DragValue::new(platform.z.raw_mut()).ui(ui)).being_edited(&mut editing);
-                ui.take_available_width();
-            });
-            history_tracked_value(
-                (editing, ui, &mut app.history),
-                ("platform_size", || {
-                    SliceConfigChange::PlatformSize(old_platform).into()
-                }),
-            );
-            ui.end_row();
-
-            if *platform != old_platform {
-                (app.project.models.iter_mut())
-                    .for_each(|model| model.update_oob(&slice_config.platform_size));
+            if app.project.printer.is_custom() {
+                specifications_edit(ui, app);
+            } else {
+                specifications_view(ui, app);
             }
         });
     });
@@ -146,6 +112,62 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
             ui.label("Please reach out if there are NanoDLP settings you want exposed.");
         });
     });
+}
+
+fn specifications_edit(ui: &mut Ui, app: &mut App) {
+    let slice_config = &mut app.project.slice_config;
+    let platform = &mut slice_config.platform_size;
+    let old_platform = *platform;
+
+    ui.label("Resolution");
+    let old_resolution = slice_config.platform_resolution;
+    let editing = dragger::vec2(ui, slice_config.platform_resolution.as_mut(), |x| x);
+    history_tracked_value(
+        (editing, ui, &mut app.history),
+        ("platform_resolution", || {
+            SliceConfigChange::PlatformResolution(old_resolution).into()
+        }),
+    );
+    ui.end_row();
+
+    ui.label("Volume");
+    let mut editing = false;
+    ui.horizontal(|ui| {
+        (DragValue::new(platform.x.raw_mut()).ui(ui)).being_edited(&mut editing);
+        ui.label("×");
+        (DragValue::new(platform.y.raw_mut()).ui(ui)).being_edited(&mut editing);
+        ui.label("×");
+        (DragValue::new(platform.z.raw_mut()).ui(ui)).being_edited(&mut editing);
+        ui.take_available_width();
+    });
+    history_tracked_value(
+        (editing, ui, &mut app.history),
+        ("platform_size", || {
+            SliceConfigChange::PlatformSize(old_platform).into()
+        }),
+    );
+    ui.end_row();
+
+    if *platform != old_platform {
+        (app.project.models.iter_mut())
+            .for_each(|model| model.update_oob(&slice_config.platform_size));
+    }
+}
+
+fn specifications_view(ui: &mut Ui, app: &mut App) {
+    let slice_config = &mut app.project.slice_config;
+    ui.label("Resolution");
+    let resolution = slice_config.platform_resolution;
+    ui.horizontal(|ui| {
+        ui.label(format!("{}×{}", resolution.x, resolution.y));
+        ui.take_available_width();
+    });
+    ui.end_row();
+
+    ui.label("Volume");
+    let volume = slice_config.platform_size.map(|x| x.get::<Milimeter>());
+    ui.label(format!("{}×{}×{}", volume.x, volume.y, volume.z));
+    ui.end_row();
 }
 
 fn per_layer_settings_dropdown(ui: &mut Ui, value: &mut bool) {
