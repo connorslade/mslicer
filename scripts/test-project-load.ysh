@@ -1,0 +1,66 @@
+#!/usr/bin/ysh
+
+source $LIB_YSH/args.ysh
+
+const RED   = b'\y1b[31m'
+const GREEN = b'\y1b[32m'
+const GREY  = b'\y1b[90m'
+const RESET = b'\y1b[0m'
+
+func epoch() { return (float($(date +%s.%N))) }
+func round(n, f) { return (float(int(f / n)) * n) }
+
+# copied from project-version.ysh…
+func get_paths(locate, path) {
+    if (locate) {
+        return ($(locate "$path**/*.mslicer").split(u'\n'))
+    } else {
+        return (io.glob(path ++ "/*.mslicer"))
+    }
+}
+
+parser (&spec) {
+    flag -d --include-deprecated
+    flag -l --locate
+    arg path
+}
+var args = parseArgs(spec, ARGV)
+
+cd $_this_dir {
+    setvar test = $(cargo test --release --no-run --message-format short --color never 2>&1 | rg '\.rs \((.*)\)' -or '$1')
+}
+
+var counts = { pass: 0, fail: 0, skip: 0 }
+var start = epoch()
+for file in (get_paths(args.locate, args.path)) {
+    if not test -f $file { continue }
+
+    var path = $(realpath $file)
+    var name = $(basename $file)
+
+    var version = int($(od -An --endian=big -N2 -tu2 $path))
+    if (version < 2 or version > 255) {
+        setvar version = int($(od -An -N4 -tu4 $path))
+        if (not args['include-deprecated']) {
+            call counts->inc('skip', 1)
+            printf u'%sSKIP%s %02d %s\n' $GREY $RESET $version $name
+            continue
+        }
+    }
+
+    printf '∙∙∙∙ %02d %s' $version $name
+    try {
+        PROJECT_PATH=$path $test -- core::storage::test::project_load > /dev/null
+    }
+
+    if (_error.code === 0) {
+        call counts->inc('pass', 1)
+        printf u'\r%sPASS%s\n' $GREEN $RESET
+    } else {
+        call counts->inc('fail', 1)
+        printf u'\r%sFAIL%s\n' $RED $RESET
+    }
+}
+
+echo
+echo $[counts.pass] passed, $[counts.fail] failed, $[counts.skip] "skipped;" finished in $[round(0.01, epoch() - start)]s

@@ -54,7 +54,7 @@ if (len(args.path) < 1) {
     error u'No path supplied. See `--help`.'
 }
 
-var paths = get_paths(args.locate, args.path);
+var paths = get_paths(args.locate, args.path[0]);
 
 var versions = {}
 var legacy = {}

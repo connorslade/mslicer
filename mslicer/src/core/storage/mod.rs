@@ -49,3 +49,23 @@ where
     fn serialize<T: Serializer>(&self, ser: &mut T);
     fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Result<Self>;
 }
+
+#[cfg(test)]
+mod test {
+    use std::{env, fs::File, io::BufReader};
+
+    use common::{progress::Progress, serde::ReaderDeserializer};
+
+    use crate::core::project::Project;
+
+    #[test]
+    pub fn project_load() {
+        let Ok(path) = env::var("PROJECT_PATH") else {
+            return;
+        };
+
+        let file = File::open(path).unwrap();
+        let mut des = ReaderDeserializer::new(BufReader::new(file));
+        Project::deserialize(&mut des, Progress::new()).unwrap();
+    }
+}

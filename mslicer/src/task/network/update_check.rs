@@ -150,7 +150,7 @@ mod test {
     use super::semver_cmp;
 
     #[test]
-    fn test() {
+    fn semver_compare() {
         assert_eq!(semver_cmp("1.2.3", "2.0.0"), Some(Ordering::Less));
         assert_eq!(semver_cmp("1.12", "1.2"), Some(Ordering::Greater));
         assert_eq!(semver_cmp("1.1.0", "1.1.0"), Some(Ordering::Equal));

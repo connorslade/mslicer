@@ -1,7 +1,6 @@
 #![windows_subsystem = "windows"]
 
 use std::{
-    env,
     fs::{self, File},
     panic,
     sync::Arc,
