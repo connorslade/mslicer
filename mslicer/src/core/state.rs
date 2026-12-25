@@ -26,7 +26,6 @@ use crate::{
 #[derive(Default)]
 pub struct UiState {
     pub close_requested: bool,
-    pub queue_reset_ui: bool,
     pub line_support_debug: Vec<[Vector3<f32>; 2]>,
     pub tool: Tool,
 

@@ -223,7 +223,7 @@ pub fn ui(app: &mut App, ctx: &Context) {
                     ui.set_width(150.0);
 
                     labeled_separator(ui, "Actions");
-                    app.state.queue_reset_ui |= ui.button("Reset Interface").clicked();
+                    (ui.button("Reset Interface").clicked()).then(|| app.panels.reset_ui());
 
                     labeled_separator(ui, "Windows");
                     for tab in Tab::ALL {
