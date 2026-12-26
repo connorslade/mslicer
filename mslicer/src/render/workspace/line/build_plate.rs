@@ -29,7 +29,7 @@ impl BuildPlateDispatch {
 
 impl LineGenerator for BuildPlateDispatch {
     fn generate_lines(&mut self, app: &mut App) {
-        let volume = app.project.printer.volume;
+        let volume = app.project.printer.volume();
         let grid_size = app.config.render.grid_size;
         let theme = app.config.ui.theme;
 

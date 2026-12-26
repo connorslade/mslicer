@@ -7,18 +7,102 @@ use common::{
 use nalgebra::{Vector2, Vector3};
 
 use crate::core::{
-    config::printers::{PresetGuid, Printer, PrinterRef},
+    config::printers::{CustomPrinter, PresetGuid, PresetPrinter, Printer, find_global_preset},
     project::config::{PostProcessing, SliceParameters},
     storage::Serde,
 };
 
+impl Printer {
+    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
+        match self {
+            Printer::Unset => ser.write_u8(0),
+            Printer::Custom(custom) => {
+                ser.write_u8(1);
+                custom.serialize(ser);
+            }
+            Printer::Preset(preset) => {
+                ser.write_u8(2);
+                ser.write_u64_be(preset.guid().into_inner());
+                CustomPrinter::from_printer(self).serialize(ser);
+            }
+        }
+    }
+
+    pub fn deserialize<T: Deserializer>(
+        des: &mut T,
+        version: u16,
+        marker: usize,
+        printer: Option<CustomPrinter>,
+    ) -> Result<Self> {
+        if version >= 19 {
+            return Ok(match des.read_u8() {
+                0 => Printer::Unset,
+                1 => CustomPrinter::deserialize(des).into(),
+                2 => {
+                    let guid = PresetGuid::from_raw(des.read_u64_be());
+                    let fallback = CustomPrinter::deserialize(des);
+                    PresetPrinter::lazy(guid).with_fallback(fallback).into()
+                }
+                x => bail!("Unknown selected printer type ({x})"),
+            });
+        }
+
+        let printer = printer.unwrap();
+        if version == 18 {
+            printer_ref(des, 18, printer)
+        } else if version == 17 {
+            des.execute_at(marker, |des| printer_ref(des, 17, printer))
+        } else {
+            Ok(match find_global_preset(&printer) {
+                Some(guid) => PresetPrinter::lazy(guid).into(),
+                None => Self::Custom(printer),
+            })
+        }
+    }
+}
+
+fn printer_ref<T: Deserializer>(
+    des: &mut T,
+    version: u16,
+    printer: CustomPrinter,
+) -> Result<Printer> {
+    Ok(match des.read_u8() {
+        0 => Printer::Unset,
+        1 => Printer::Custom(printer),
+        2 => {
+            let guid = if version == 17 {
+                // Keep the MSB's value the same
+                let guid = des.read_u32_be() as u64;
+                guid & 0x7FFFFFFF | (guid >> 31) << 63
+            } else {
+                des.read_u64_be()
+            };
+
+            Printer::Preset(PresetPrinter::lazy(PresetGuid::from_raw(guid)))
+        }
+        x => bail!("Unknown selected printer type ({x})"),
+    })
+}
+
+impl CustomPrinter {
+    fn serialize<T: Serializer>(&self, ser: &mut T) {
+        self.resolution.serialize(ser);
+        self.volume.map(|x| x.raw()).serialize(ser);
+    }
+
+    fn deserialize<T: Deserializer>(des: &mut T) -> Self {
+        Self {
+            resolution: Vector2::deserialize(des),
+            volume: Vector3::deserialize(des).map(Milimeters::new),
+        }
+    }
+}
+
 impl SliceParameters {
     // todo : use trait again
-    pub fn serialize<T: Serializer>(&self, ser: &mut T, printer: &Printer) {
+    pub fn serialize<T: Serializer>(&self, ser: &mut T) {
         self.supersample.serialize(ser);
         self.exposure_remap.serialize(ser);
-        printer.resolution.serialize(ser);
-        printer.volume.map(|x| x.raw()).serialize(ser);
         ser.write_f32_be(self.layer_height.raw());
         self.exposure.serialize(ser);
         self.bottom_exposure.serialize(ser);
@@ -30,7 +114,7 @@ impl SliceParameters {
     pub fn deserialize<T: Deserializer>(
         des: &mut T,
         version: u16,
-    ) -> Result<(Self, (Vector2<u32>, Vector3<Milimeters>))> {
+    ) -> Result<(Self, Option<CustomPrinter>)> {
         // old slice mode setting: raster or vector (removed).
         // version <  6: {2 -> Vector, 0, 1, 3 -> Raster}
         // version >= 6: {1 -> Vector, 0 -> Raster}
@@ -48,9 +132,7 @@ impl SliceParameters {
             ExposureRemap::deserialize(des, version)?
         };
 
-        let resolution = Vector2::deserialize(des);
-        let volume = Vector3::deserialize(des).map(Milimeters::new);
-
+        let printer = (version < 19).then(|| CustomPrinter::deserialize(des));
         let this = Self {
             supersample,
             anisotropic_supersample: supersample.xy != supersample.z,
@@ -63,7 +145,7 @@ impl SliceParameters {
             post_processing: PostProcessing::deserialize(des, version)?,
         };
 
-        Ok((this, (resolution, volume)))
+        Ok((this, printer))
     }
 }
 
@@ -148,38 +230,6 @@ impl Serde for Supersample {
         Ok(Self {
             xy: des.read_u8(),
             z: des.read_u8(),
-        })
-    }
-}
-
-impl Serde for PrinterRef {
-    fn serialize<T: Serializer>(&self, ser: &mut T) {
-        match self {
-            PrinterRef::Unset => ser.write_u8(0),
-            PrinterRef::Custom => ser.write_u8(1),
-            PrinterRef::Preset(guid) => {
-                ser.write_u8(2);
-                ser.write_u64_be(guid.into_inner());
-            }
-        }
-    }
-
-    fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Result<Self> {
-        Ok(match des.read_u8() {
-            0 => PrinterRef::Unset,
-            1 => PrinterRef::Custom,
-            2 => {
-                let guid = if version == 17 {
-                    // Keep the MSB's value the same
-                    let guid = des.read_u32_be() as u64;
-                    guid & 0x7FFFFFFF | (guid >> 31) << 63
-                } else {
-                    des.read_u64_be()
-                };
-
-                PrinterRef::Preset(PresetGuid::from_raw(guid))
-            }
-            x => bail!("Unknown selected printer type ({x})"),
         })
     }
 }

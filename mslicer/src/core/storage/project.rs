@@ -13,13 +13,10 @@ use slicer::geometry::mesh::MeshInner;
 
 use crate::core::config::printers::Printer;
 use crate::core::project::config::SliceParameters;
+use crate::core::project::{Collection, CollectionId, Project, export::ExportConfig};
 use crate::core::storage::Serde;
 use crate::core::storage::VERSION;
 use crate::core::storage::model::ModelInfo;
-use crate::core::{
-    config::printers::{PrinterRef, find_global_preset},
-    project::{Collection, CollectionId, Project, export::ExportConfig},
-};
 
 const DESCRIPTION: &str = concatcp!(
     "Saved by mslicer v",
@@ -37,8 +34,8 @@ impl Project {
         ser.write_u32_be(self.notes.len() as u32);
         ser.write_bytes(self.notes.as_bytes());
 
-        self.slice.serialize(ser, &self.printer);
-        self.printer.preset.serialize(ser);
+        self.slice.serialize(ser);
+        self.printer.serialize(ser);
         self.export.serialize(ser);
 
         let mut total = 0;
@@ -95,18 +92,7 @@ impl Project {
         (version == 17).then(|| des.advance_by(1));
 
         let (slice, printer) = SliceParameters::deserialize(des, version)?;
-
-        // If file doesn't contain printer ref, attempt to resolve preset
-        let printer_ref = if version >= 18 {
-            PrinterRef::deserialize(des, version)?
-        } else if version == 17 {
-            des.execute_at(marker, |des| PrinterRef::deserialize(des, 17))?
-        } else {
-            find_global_preset(&printer)
-                .map(PrinterRef::Preset)
-                .unwrap_or(PrinterRef::Custom)
-        };
-
+        let printer = Printer::deserialize(des, version, marker, printer)?;
         let export = ExportConfig::deserialize(des, version);
 
         let models = (0..des.read_u32_be())
@@ -135,11 +121,7 @@ impl Project {
             path: None,
             notes,
 
-            printer: Printer {
-                resolution: printer.0,
-                volume: printer.1,
-                preset: printer_ref,
-            },
+            printer,
             slice,
             support: Default::default(),
             export,

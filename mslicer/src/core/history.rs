@@ -21,7 +21,7 @@ use crate::{
     app_ref_type,
     core::{
         App,
-        config::{printers::PrinterRef, ui::B_PER_MIB},
+        config::{printers::Printer, ui::B_PER_MIB},
         project::{
             Collection, CollectionId,
             model::{Model, ModelId},
@@ -52,7 +52,7 @@ pub enum Change {
         id: ModelId,
         action: ModelChange,
     },
-    Printer(PrinterRef),
+    Printer(Printer),
     SliceConfig(SliceConfigChange),
     ModelAdded {
         id: ModelId,
@@ -225,21 +225,10 @@ impl Change {
             Self::Model { id, action } => action
                 .undo(app, id)
                 .map(|action| Self::Model { id, action }),
-            Self::Printer(printer) => {
-                //                 let slice_config = &mut app.project.slice;
-                //                 let resolve = printer.resolve(&app.config.printers);
-                //                 if let ResolvedPrinterRef::Preset(_, preset) = resolve {
-                //                     slice_config.platform_resolution = preset.resolution;
-                //                     slice_config.platform_size = preset.volume;
-                //                     // todo: update bounds
-                //                 }
-                //
-                //                 Some(Self::Printer(mem::replace(
-                //                     &mut app.project.printer,
-                //                     printer,
-                //                 )))
-                None
-            }
+            Self::Printer(printer) => Some(Self::Printer(mem::replace(
+                &mut app.project.printer,
+                printer,
+            ))),
             Self::ModelAdded { id } => {
                 let index = app.project.models.iter().position(|x| x.id == id)?;
                 let model = Box::new(app.project.models.remove(index));
@@ -289,17 +278,18 @@ impl SliceConfigChange {
 
         Some(match self {
             Self::PlatformResolution(resolution) => {
-                // app.project.printer = PrinterRef::Custom;
-                // Self::PlatformResolution(mem::replace(
-                //     &mut slice_config.platform_resolution,
-                //     resolution,
-                // ))
-                return None;
+                if let Printer::Custom(printer) = &mut app.project.printer {
+                    Self::PlatformResolution(mem::replace(&mut printer.resolution, resolution))
+                } else {
+                    return None;
+                }
             }
             Self::PlatformSize(size) => {
-                // app.project.printer = PrinterRef::Custom;
-                // Self::PlatformSize(mem::replace(&mut slice_config.platform_size, size))
-                return None;
+                if let Printer::Custom(printer) = &mut app.project.printer {
+                    Self::PlatformSize(mem::replace(&mut printer.volume, size))
+                } else {
+                    return None;
+                }
             }
             Self::SliceHeight(height) => {
                 Self::SliceHeight(mem::replace(&mut slice.layer_height, height))

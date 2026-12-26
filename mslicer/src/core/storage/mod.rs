@@ -11,6 +11,7 @@ mod project;
 /// changes, even in development so anyone using the dev/prerelease versions
 /// don't ruin their projects.
 ///
+/// - v19 (???????) — Separated slice and printer parameters
 /// - v18 (???????) — Removed slice mode, re-ordered printer ref, made printer
 ///   GUIDs 64 bit, and added format specific export options.
 /// - v17 (???????) — Added selected printer.

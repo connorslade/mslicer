@@ -12,11 +12,8 @@ use raster_format::ctb;
 use crate::{
     core::{
         App,
-        config::{
-            Config,
-            printers::{PresetGuid, PrinterPreset, PrinterRef, ResolvedPrinterRef},
-        },
-        history::{Change, SliceConfigChange},
+        config::printers::{CustomPrinter, PresetGuid, PresetPrinter, Printer, PrinterPreset},
+        history::SliceConfigChange,
     },
     interface::{
         components::{BeingEditedExt, dragger, grid, history_tracked_value},
@@ -26,38 +23,17 @@ use crate::{
 
 const VALIDATED_TIP: &str = "This printer has been tested and verified to work with with mslicer.";
 
-// TODO: clean this garbage up
 pub fn ui(ui: &mut Ui, app: &mut App) {
-    let user_presets = &app.config.printers;
-    let printer_ref = app.project.printer.preset;
-    let preset = printer_ref.resolve(user_presets);
     ui.horizontal(|ui| {
         ui.heading("Machine");
-
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ComboBox::from_id_salt("printer")
-                .selected_text(match preset.clone() {
-                    ResolvedPrinterRef::Unset => Cow::Borrowed("Unset"),
-                    ResolvedPrinterRef::Custom => Cow::Borrowed("Custom"),
-                    ResolvedPrinterRef::Preset(None, printer) => printer.name,
-                    ResolvedPrinterRef::Preset(Some(brand), printer) => {
-                        Cow::Owned(format!("{brand} {}", printer.name))
-                    }
+                .selected_text(match &app.project.printer {
+                    Printer::Unset => "Unset",
+                    Printer::Custom(..) => "Custom",
+                    Printer::Preset(preset) => preset.name(),
                 })
-                .show_ui(ui, |ui| {
-                    match printer_presets(ui, &app.config, &printer_ref) {
-                        PresetMenuResponse::None => {}
-                        PresetMenuResponse::Selected(preset) => {
-                            app.history.track(Change::Printer(printer_ref));
-                            app.project.set_printer(preset.resolve(user_presets));
-                        }
-                        PresetMenuResponse::OpenPresetEdit => {
-                            Popup::new_seeded("Your Printer Presets", edit_presets)
-                                .close_button(true)
-                                .open(&mut app.popup);
-                        }
-                    }
-                });
+                .show_ui(ui, |ui| printer_presets(ui, app));
             ui.take_available_width();
         });
     });
@@ -65,11 +41,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     ui.add_space(8.0);
     ui.collapsing("Specifications", |ui| {
         grid("custom_printer").show(ui, |ui| {
-            if app.project.printer.preset.is_custom() {
-                specifications_edit(ui, app);
-            } else {
-                specifications_view(ui, app);
-            }
+            specifications(ui, app);
         });
     });
 
@@ -116,58 +88,58 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     });
 }
 
-fn specifications_edit(ui: &mut Ui, app: &mut App) {
-    let printer = &mut app.project.printer;
-    let old_volume = printer.volume;
+fn specifications(ui: &mut Ui, app: &mut App) {
+    match &mut app.project.printer {
+        Printer::Custom(printer) => {
+            ui.label("Resolution");
+            let old_resolution = printer.resolution;
+            let editing = dragger::vec2(ui, printer.resolution.as_mut(), |x| x);
+            history_tracked_value(
+                (editing, ui, &mut app.history),
+                ("platform_resolution", || {
+                    SliceConfigChange::PlatformResolution(old_resolution).into()
+                }),
+            );
+            ui.end_row();
 
-    ui.label("Resolution");
-    let old_resolution = printer.resolution;
-    let editing = dragger::vec2(ui, printer.resolution.as_mut(), |x| x);
-    history_tracked_value(
-        (editing, ui, &mut app.history),
-        ("platform_resolution", || {
-            SliceConfigChange::PlatformResolution(old_resolution).into()
-        }),
-    );
-    ui.end_row();
+            ui.label("Volume");
+            let mut editing = false;
+            let old_volume = printer.volume;
+            ui.horizontal(|ui| {
+                (DragValue::new(printer.volume.x.raw_mut()).ui(ui)).being_edited(&mut editing);
+                ui.label("×");
+                (DragValue::new(printer.volume.y.raw_mut()).ui(ui)).being_edited(&mut editing);
+                ui.label("×");
+                (DragValue::new(printer.volume.z.raw_mut()).ui(ui)).being_edited(&mut editing);
+                ui.take_available_width();
+            });
+            history_tracked_value(
+                (editing, ui, &mut app.history),
+                ("platform_size", || {
+                    SliceConfigChange::PlatformSize(old_volume).into()
+                }),
+            );
+            ui.end_row();
 
-    ui.label("Volume");
-    let mut editing = false;
-    ui.horizontal(|ui| {
-        (DragValue::new(printer.volume.x.raw_mut()).ui(ui)).being_edited(&mut editing);
-        ui.label("×");
-        (DragValue::new(printer.volume.y.raw_mut()).ui(ui)).being_edited(&mut editing);
-        ui.label("×");
-        (DragValue::new(printer.volume.z.raw_mut()).ui(ui)).being_edited(&mut editing);
-        ui.take_available_width();
-    });
-    history_tracked_value(
-        (editing, ui, &mut app.history),
-        ("platform_size", || {
-            SliceConfigChange::PlatformSize(old_volume).into()
-        }),
-    );
-    ui.end_row();
+            if printer.volume != old_volume {
+                app.project.refresh_bounds();
+            }
+        }
+        printer => {
+            ui.label("Resolution");
+            let resolution = printer.resolution();
+            ui.horizontal(|ui| {
+                ui.label(format!("{}×{}", resolution.x, resolution.y));
+                ui.take_available_width();
+            });
+            ui.end_row();
 
-    if printer.volume != old_volume {
-        app.project.refresh_bounds();
+            ui.label("Volume");
+            let volume = printer.volume().map(|x| x.get::<Milimeter>());
+            ui.label(format!("{}×{}×{}", volume.x, volume.y, volume.z));
+            ui.end_row();
+        }
     }
-}
-
-fn specifications_view(ui: &mut Ui, app: &mut App) {
-    let printer = &mut app.project.printer;
-    ui.label("Resolution");
-    let resolution = printer.resolution;
-    ui.horizontal(|ui| {
-        ui.label(format!("{}×{}", resolution.x, resolution.y));
-        ui.take_available_width();
-    });
-    ui.end_row();
-
-    ui.label("Volume");
-    let volume = printer.volume.map(|x| x.get::<Milimeter>());
-    ui.label(format!("{}×{}×{}", volume.x, volume.y, volume.z));
-    ui.end_row();
 }
 
 fn per_layer_settings_dropdown(ui: &mut Ui, value: &mut bool) {
@@ -180,17 +152,12 @@ fn per_layer_settings_dropdown(ui: &mut Ui, value: &mut bool) {
         });
 }
 
-enum PresetMenuResponse {
-    None,
-    Selected(PrinterRef),
-    OpenPresetEdit,
-}
-
-fn printer_presets(ui: &mut Ui, config: &Config, printer: &PrinterRef) -> PresetMenuResponse {
-    let mut response = PresetMenuResponse::None;
+fn printer_presets(ui: &mut Ui, app: &mut App) {
+    let printer = &mut app.project.printer;
+    let config = &app.config;
 
     if ui.selectable_label(printer.is_custom(), "Custom").clicked() {
-        response = PresetMenuResponse::Selected(PrinterRef::Custom);
+        *printer = CustomPrinter::from_printer(printer).into();
     }
 
     ui.menu_button("Your Presets", |ui| {
@@ -199,7 +166,9 @@ fn printer_presets(ui: &mut Ui, config: &Config, printer: &PrinterRef) -> Preset
             .selectable_label(false, concatcp!(PENCIL, " Edit"))
             .clicked()
         {
-            response = PresetMenuResponse::OpenPresetEdit;
+            Popup::new_seeded("Your Printer Presets", edit_presets)
+                .close_button(true)
+                .open(&mut app.popup);
         }
 
         if !config.printers.is_empty() {
@@ -212,7 +181,8 @@ fn printer_presets(ui: &mut Ui, config: &Config, printer: &PrinterRef) -> Preset
                 .on_hover_ui(|ui| preset_hover(ui, preset))
                 .clicked()
             {
-                response = PresetMenuResponse::Selected(PrinterRef::Preset(preset.guid));
+                preset.export.overwrite(&mut app.project.export);
+                *printer = PresetPrinter::new(preset.clone(), None).into();
             }
         }
     });
@@ -228,13 +198,12 @@ fn printer_presets(ui: &mut Ui, config: &Config, printer: &PrinterRef) -> Preset
                     .on_hover_ui(|ui| preset_hover(ui, &preset))
                     .clicked()
                 {
-                    response = PresetMenuResponse::Selected(PrinterRef::Preset(preset.guid));
+                    preset.export.overwrite(&mut app.project.export);
+                    *printer = PresetPrinter::new(preset, Some(brand)).into();
                 }
             }
         });
     }
-
-    response
 }
 
 fn preset_hover(ui: &mut Ui, preset: &PrinterPreset) {
@@ -318,6 +287,9 @@ fn edit_presets(app: &mut PopupApp, ui: &mut Ui) -> bool {
                     app.config.printers.remove(delete);
                 }
             });
+
+        // todo: can be optimized
+        app.project.printer.update_cache(&app.config.printers);
     }
 
     ui.add_space(8.0);

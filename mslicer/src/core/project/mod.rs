@@ -1,11 +1,8 @@
-use std::path::PathBuf;
+use std::{mem, path::PathBuf};
 
 use crate::{
     core::{
-        config::{
-            Config,
-            printers::{Printer, ResolvedPrinterRef},
-        },
+        config::{Config, printers::Printer},
         project::{
             config::{SliceParameters, SupportParameters},
             export::ExportConfig,
@@ -65,10 +62,8 @@ impl Project {
     pub fn reset(&mut self, config: &Config) {
         self.path = None;
         self.notes.clear();
-        // self.slice = config.default_slice_config.clone(); // TODO
-        self.slice = SliceParameters::default();
-        // self.printer = config.default_printer;
-        self.printer = Printer::default();
+        self.slice = config.default_slice();
+        self.printer = config.default_printer();
         self.models.clear();
         self.collections.clear();
     }
@@ -82,25 +77,23 @@ impl Project {
     }
 
     pub fn update(&mut self) {
-        let res = self.support.mesh_resolution;
-        (self.models.iter_mut()).for_each(|x| x.supports.set_resolution(res));
-    }
+        let resolution = self.support.mesh_resolution;
+        let volume = self.printer.volume();
 
-    pub fn set_printer(&mut self, printer: ResolvedPrinterRef) {
-        // TODO
-        // self.printer = printer.as_ref();
-        // if let ResolvedPrinterRef::Preset(_, printer) = printer {
-        //     printer.export.overwrite(&mut self.export);
-        // }
-        // self.refresh_bounds();
+        for model in self.models.iter_mut() {
+            model.supports.set_resolution(resolution);
+            if mem::take(&mut model.oob_dirty) {
+                model.update_oob(&volume);
+            }
+        }
     }
 
     pub fn slice_config(&self) -> SliceConfig {
         let printer = &self.printer;
         let slice = &self.slice;
         SliceConfig {
-            platform_resolution: printer.resolution,
-            platform_size: printer.volume,
+            platform_resolution: printer.resolution(),
+            platform_size: printer.volume(),
 
             slice_height: slice.layer_height,
             supersample: slice.supersample,
@@ -113,9 +106,9 @@ impl Project {
     }
 
     pub fn refresh_bounds(&mut self) {
+        let volume = self.printer.volume();
         for model in self.models.iter_mut() {
-            // TODO
-            // model.update_oob(&self.printer.volume);
+            model.update_oob(&volume);
         }
     }
 }

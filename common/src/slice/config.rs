@@ -229,6 +229,29 @@ impl Supersample {
     }
 }
 
+impl Default for SliceConfig {
+    fn default() -> Self {
+        Self {
+            supersample: Default::default(),
+            exposure_remap: Default::default(),
+
+            platform_resolution: Vector2::new(11_520, 5_120),
+            platform_size: Vector3::new(218.88, 122.904, 260.0).map(Milimeters::new),
+            slice_height: Milimeters::new(0.05),
+            exposure_config: ExposureConfig {
+                exposure_time: Seconds::new(3.0),
+                ..Default::default()
+            },
+            first_exposure_config: ExposureConfig {
+                exposure_time: Seconds::new(30.0),
+                ..Default::default()
+            },
+            first_layers: Height::Distance(Milimeters::new(0.5)),
+            transition_layers: Height::Distance(Milimeters::new(0.2)),
+        }
+    }
+}
+
 impl Default for Supersample {
     fn default() -> Self {
         Self { xy: 1, z: 1 }

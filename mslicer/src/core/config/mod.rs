@@ -1,18 +1,20 @@
 use std::{fs, path::Path};
 
 use anyhow::Result;
-use common::slice::SliceConfig;
 
 use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 
 use crate::{
-    core::config::{
-        peripherals::{RemotePrintConfig, SpacenavConfig},
-        printers::{PrinterPreset, PrinterRef},
-        render::RenderConfig,
-        sliced::SlicedConfig,
-        ui::UiConfig,
+    core::{
+        config::{
+            peripherals::{RemotePrintConfig, SpacenavConfig},
+            printers::{Printer, PrinterPreset},
+            render::RenderConfig,
+            sliced::SlicedConfig,
+            ui::UiConfig,
+        },
+        project::config::SliceParameters,
     },
     interface::keybinds::Keybinds,
 };
@@ -33,7 +35,9 @@ pub struct Config {
     pub remote_print: RemotePrintConfig,
     pub keybinds: Keybinds,
 
-    // pub configs: Vec<SliceConfig>,
+    pub default_printer: Printer,
+    pub default_slice: SliceParameters,
+
     pub printers: Vec<PrinterPreset>,
     #[cfg(windows)]
     pub portable: bool,
@@ -75,6 +79,16 @@ impl Config {
     }
 }
 
+impl Config {
+    pub fn default_slice(&self) -> SliceParameters {
+        self.default_slice.clone()
+    }
+
+    pub fn default_printer(&self) -> Printer {
+        todo!()
+    }
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -84,6 +98,9 @@ impl Default for Config {
             spacenav: Default::default(),
             remote_print: Default::default(),
             keybinds: Default::default(),
+
+            default_printer: Default::default(),
+            default_slice: Default::default(),
 
             printers: Vec::new(),
             #[cfg(windows)]

@@ -4,9 +4,10 @@ use common::{
     slice::{Height, Layer, SliceConfig},
     units::{Milimeter, Seconds},
 };
+use serde::{Deserialize, Serialize};
 use tracing::info;
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct VariableLayerHeight {
     pub enabled: bool,
 

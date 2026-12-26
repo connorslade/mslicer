@@ -183,7 +183,7 @@ fn generate_support(app: &mut App, model: usize) {
 
     let placement = app.project.support.auto_placement.clone();
     let support = app.project.support.preset.clone();
-    let volume = app.project.printer.volume.map(|x| x.convert());
+    let volume = app.project.printer.volume();
 
     if let Some(task) = GenerateSupports::new(volume, placement, support, model) {
         app.tasks.add(task);

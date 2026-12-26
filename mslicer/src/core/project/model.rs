@@ -199,7 +199,7 @@ impl Model {
         self.mesh.set_position(pos);
     }
 
-    fn update_oob(&mut self, platform: &Vector3<Milimeters>) {
+    pub fn update_oob(&mut self, volume: &Vector3<Milimeters>) {
         self.supports.set_transform(
             self.mesh.position(),
             self.mesh.scale(),
@@ -207,11 +207,11 @@ impl Model {
         );
 
         let bounds @ Bounds3D { min, max } = Bounds3D::from_mesh(&self.mesh);
-        let half = platform.map(|x| x.raw()) / 2.0;
+        let half = volume.map(|x| x.raw()) / 2.0;
         self.bounds = bounds;
 
         let oob = (min.x < -half.x || min.y < -half.y || min.z < 0.0)
-            || (max.x > half.x || max.y > half.y || max.z > platform.z.raw());
+            || (max.x > half.x || max.y > half.y || max.z > volume.z.raw());
         self.warnings.set(MeshWarnings::OutOfBounds, oob);
     }
 

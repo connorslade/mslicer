@@ -347,7 +347,7 @@ impl BaseResources {
         view_projection: Matrix4<f32>,
     ) {
         let render_style = app.config.render.style as u32;
-        let build_volume = app.project.printer.volume.map(|x| x.get::<Milimeter>());
+        let build_volume = app.project.printer.volume().map(|x| x.get::<Milimeter>());
 
         let (show_overhang, overhang_angle) = app.config.render.overhangs;
         let overhang_angle = show_overhang.then_some(overhang_angle);

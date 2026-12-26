@@ -3,12 +3,13 @@ use common::{
     slice::{ExposureConfig, ExposureRemap, Height, Layer, SliceConfig, Supersample},
     units::{Milimeters, Seconds},
 };
+use serde::{Deserialize, Serialize};
 use slicer::post_process::{
     elephant_foot_fixer::ElephantFootFixer, variable_layer_height::VariableLayerHeight,
 };
 use tools::supports::{auto::PlacementConfig, mesh::SupportPreset};
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct SliceParameters {
     pub layer_height: Milimeters,
     pub supersample: Supersample,
@@ -24,7 +25,7 @@ pub struct SliceParameters {
     pub post_processing: PostProcessing,
 }
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, Serialize, Deserialize)]
 pub struct PostProcessing {
     pub variable_layer_height: VariableLayerHeight,
     pub elephant_foot_fixer: ElephantFootFixer,

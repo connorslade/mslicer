@@ -138,7 +138,7 @@ pub fn interface(app: &mut PopupApp, ui: &mut Ui) -> bool {
                 .ui(ui);
 
             if button.clicked() {
-                let platform = (app.project.printer.volume.xy()).map(|x| x.get::<Milimeter>());
+                let platform = (app.project.printer.volume().xy()).map(|x| x.get::<Milimeter>());
                 let (cache, models) = layout_cache(tool.config.padding, &app.project.models);
 
                 tool.config.platform_size = platform;

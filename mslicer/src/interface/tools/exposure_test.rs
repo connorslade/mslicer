@@ -17,7 +17,7 @@ pub fn interface(app: &mut PopupApp, ui: &mut Ui) -> bool {
         ui.label("Size (mm)");
 
         let size = tool.size.as_mut();
-        let volume = app.project.printer.volume.map(|x| x.get::<Milimeter>());
+        let volume = app.project.printer.volume().map(|x| x.get::<Milimeter>());
 
         ui.horizontal(|ui| {
             DragValue::new(&mut size[0])

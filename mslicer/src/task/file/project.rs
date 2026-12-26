@@ -87,10 +87,10 @@ impl ProjectSave {
 
 impl Task for ProjectLoad {
     fn poll(&mut self, app: &mut TaskApp) -> PollResult {
-        (self.handle.poll(app, "Failed to Load Project")).into_poll_result(|project| {
-            app.config.ui.recents.add_recent(self.path.to_path_buf());
-            *app.project = project;
+        (self.handle.poll(app, "Failed to Load Project")).into_poll_result(|mut project| {
             app.history.clear();
+            app.config.ui.recents.add_recent(self.path.to_path_buf());
+            project.printer.update_cache(&app.config.printers);
 
             let mut result = PollResult::complete();
             let count = app.project.models.len();
@@ -109,6 +109,7 @@ impl Task for ProjectLoad {
                 );
             }
 
+            *app.project = project;
             result
         })
     }

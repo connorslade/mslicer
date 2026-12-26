@@ -148,8 +148,9 @@ fn quick_layout(app: &mut App, _ctx: &Context) {
     }
 
     let project = &app.project;
+    let volume = project.printer.volume();
     let spacing = app.config.ui.quick_layout_spacing;
-    let task = AutoLayout::new(project.printer.volume, &project.models, spacing, 10.0);
+    let task = AutoLayout::new(volume, &project.models, spacing, 10.0);
     app.tasks.add(task);
 }
 
