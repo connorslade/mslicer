@@ -1,5 +1,9 @@
 use clone_macro::clone;
-use common::{progress::Progress, slice::SliceConfig, units::Milimeter};
+use common::{
+    progress::Progress,
+    units::{Milimeter, Milimeters},
+};
+use nalgebra::Vector3;
 use tools::auto_layout::{self, Placement};
 
 use crate::{
@@ -15,11 +19,14 @@ pub struct AutoLayout {
 
 impl AutoLayout {
     pub fn new(
-        slice_config: &SliceConfig,
+        volume: Vector3<Milimeters>,
         models: &[Model],
-        (padding, segment_steps): (f32, f32),
+        padding: Milimeters,
+        segment_steps: f32,
     ) -> Self {
-        let platform = (slice_config.platform_size.xy()).map(|x| x.get::<Milimeter>());
+        let platform = volume.xy().map(|x| x.get::<Milimeter>());
+        let padding = padding.get::<Milimeter>();
+
         let (mut cache, models) = layout_cache(padding, models);
 
         let progress = Progress::new();
@@ -38,10 +45,11 @@ impl Task for AutoLayout {
     fn poll(&mut self, app: &mut TaskApp) -> PollResult {
         self.handle
             .poll(app, "Failed to Layout Models")
-            .into_poll_result(|x| {
-                let platform = &app.project.slice_config.platform_size;
-                x.iter()
-                    .for_each(|x| apply_placement(&mut app.project.models, platform, x));
+            .into_poll_result(|placements| {
+                for placement in placements.into_iter() {
+                    apply_placement(&mut app.project.models, &placement)
+                }
+
                 PollResult::complete()
             })
     }

@@ -48,13 +48,12 @@ impl Task for MeshRepair {
         self.handle
             .poll(app, "Failed to Repair Mesh")
             .into_poll_result(|result| {
-                let platform = app.project.slice_config.platform_size;
                 let Some(model) = app.project.model(self.model) else {
                     return PollResult::complete();
                 };
 
                 let has_defects = result.any_defects();
-                has_defects.then(|| model.replace_mesh(result.mesh, None, &platform));
+                has_defects.then(|| model.replace_mesh(result.mesh, None));
                 Popup::new("Repair Report", move |_app, ui| {
                     let mut close = false;
                     if has_defects {

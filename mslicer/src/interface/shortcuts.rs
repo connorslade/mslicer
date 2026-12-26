@@ -1,7 +1,6 @@
 use std::mem;
 
 use asset_data::TEAPOT;
-use common::units::Milimeter;
 use egui::{Context, ViewportCommand};
 use nalgebra::Vector3;
 use slicer::geometry::mesh::Mesh;
@@ -148,12 +147,10 @@ fn quick_layout(app: &mut App, _ctx: &Context) {
         return;
     }
 
-    let padding = app.config.ui.quick_layout_spacing.get::<Milimeter>();
-    app.tasks.add(AutoLayout::new(
-        &app.project.slice_config,
-        &app.project.models,
-        (padding, 10.0),
-    ));
+    let project = &app.project;
+    let spacing = app.config.ui.quick_layout_spacing;
+    let task = AutoLayout::new(project.printer.volume, &project.models, spacing, 10.0);
+    app.tasks.add(task);
 }
 
 fn select_all(app: &mut App, _ctx: &Context) {

@@ -23,13 +23,13 @@ pub struct GenerateSupports {
 
 impl GenerateSupports {
     pub fn new(
-        platform: Vector3<Milimeters>,
+        volume: Vector3<Milimeters>,
         placement: PlacementConfig,
         support: SupportPreset,
         model: &Model,
     ) -> Option<Self> {
         let progress = Progress::new();
-        let generator = AutoPlacement::new(placement, support.clone(), platform);
+        let generator = AutoPlacement::new(placement, support.clone(), volume);
 
         if let Some(half_ege) = model.half_edge.clone()
             && let Some(bvh) = model.bvh.clone()

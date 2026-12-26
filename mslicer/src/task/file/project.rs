@@ -91,14 +91,11 @@ impl Task for ProjectLoad {
             app.config.ui.recents.add_recent(self.path.to_path_buf());
             *app.project = project;
             app.history.clear();
-            app.state.anisotropic_aa = app.project.slice_config.supersample.is_anisotropic();
 
             let mut result = PollResult::complete();
             let count = app.project.models.len();
             let mut seen_meshes = HashSet::new();
             for (i, model) in app.project.models.iter_mut().enumerate() {
-                model.update_oob(&app.project.slice_config.platform_size);
-
                 // Only spawn these tasks one per mesh, not per instance
                 if seen_meshes.insert(model.mesh.mesh_id()) {
                     result = result.with_task(MeshAnalysis::new(model));

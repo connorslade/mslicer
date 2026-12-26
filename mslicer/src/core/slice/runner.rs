@@ -33,7 +33,7 @@ const NO_MODELS_ERROR: &str = concatcp!(
 
 impl App {
     pub fn slice(&mut self) {
-        if self.project.printer.is_unset() {
+        if self.project.printer.preset.is_unset() {
             Popup::simple("No Printer Selected", PopupIcon::Error, NO_PRINTER_ERROR)
                 .open(&mut self.popup);
             return;
@@ -56,8 +56,8 @@ impl App {
         }
 
         info!("Starting slicing operation");
-        let slice_config = self.project.slice_config.clone();
-        let post_processing = self.project.post_processing.clone();
+        let slice_config = self.project.slice_config();
+        let post_processing = self.project.slice.post_processing.clone();
 
         let slice_height = slice_config.slice_height.get::<Milimeter>();
         let platform_size = (slice_config.platform_size.xy()).map(|x| x.get::<Milimeter>());

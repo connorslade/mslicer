@@ -8,7 +8,7 @@ use crate::{
 };
 
 pub struct BuildPlateDispatch {
-    last_bed_size: Vector3<Milimeters>,
+    last_volume: Vector3<Milimeters>,
     last_grid_size: f32,
     last_theme: Theme,
 
@@ -18,7 +18,7 @@ pub struct BuildPlateDispatch {
 impl BuildPlateDispatch {
     pub fn new() -> Self {
         Self {
-            last_bed_size: Vector3::repeat(Milimeters::default()),
+            last_volume: Vector3::repeat(Milimeters::default()),
             last_grid_size: 0.0,
             last_theme: Theme::Dark,
 
@@ -29,18 +29,18 @@ impl BuildPlateDispatch {
 
 impl LineGenerator for BuildPlateDispatch {
     fn generate_lines(&mut self, app: &mut App) {
-        let platform_size = app.project.slice_config.platform_size;
+        let volume = app.project.printer.volume;
         let grid_size = app.config.render.grid_size;
         let theme = app.config.ui.theme;
 
-        if platform_size != self.last_bed_size
+        if volume != self.last_volume
             || grid_size != self.last_grid_size
             || theme != self.last_theme
         {
-            self.last_bed_size = platform_size;
+            self.last_volume = volume;
             self.last_grid_size = grid_size;
             self.last_theme = theme;
-            self.cached_lines = generate_mesh(platform_size, grid_size, theme);
+            self.cached_lines = generate_mesh(volume, grid_size, theme);
         }
     }
 
@@ -49,8 +49,8 @@ impl LineGenerator for BuildPlateDispatch {
     }
 }
 
-fn generate_mesh(bed_size: Vector3<Milimeters>, grid_size: f32, theme: Theme) -> Vec<Line> {
-    let bed_size = bed_size.map(|x| x.raw());
+fn generate_mesh(volume: Vector3<Milimeters>, grid_size: f32, theme: Theme) -> Vec<Line> {
+    let bed_size = volume.map(|x| x.raw());
     let (a, b) = (bed_size / 2.0, -bed_size / 2.0);
     let z = bed_size.z;
 

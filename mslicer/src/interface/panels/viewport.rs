@@ -98,15 +98,14 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
                 }
             }
             Tool::Orient => {
-                let platform = app.project.slice_config.platform_size;
                 if let Some(hover) = app.state.hovered_geometry
                     && let Some(model) = app.project.model(hover.model)
                 {
                     let rotation = hover_rotation(model, hover.face as usize);
 
                     let center = model.bounds.center();
-                    model.set_rotation(&platform, rotation);
-                    model.set_bounds_center(&platform, center);
+                    model.set_rotation(rotation);
+                    model.set_bounds_center(center);
                     model.align_to_bed();
                 }
             }

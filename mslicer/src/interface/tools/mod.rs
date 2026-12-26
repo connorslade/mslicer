@@ -54,7 +54,7 @@ macro_rules! generator_tool {
             interface::panels::Tab,
         };
 
-        let mut config = $app.project.slice_config.clone();
+        let mut config = $app.project.slice_config();
         let operation = SliceOperation::new(Progress::new(), CombinedProgress::new(), None);
         operation.add_preview(RgbaImage::new(512, 512)); // blank preview image
         let tool = $tool.clone();

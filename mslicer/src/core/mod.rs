@@ -85,8 +85,9 @@ impl App {
             event_collector,
             history: History::default(),
             project: Project {
-                slice_config: config.default_slice_config.clone(),
-                printer: config.default_printer,
+                // TODO
+                // slice: config.default_slice_config.clone(),
+                // printer: config.default_printer,
                 ..Default::default()
             },
             config,

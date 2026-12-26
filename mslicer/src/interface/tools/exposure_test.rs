@@ -17,22 +17,22 @@ pub fn interface(app: &mut PopupApp, ui: &mut Ui) -> bool {
         ui.label("Size (mm)");
 
         let size = tool.size.as_mut();
-        let platform = (app.project.slice_config.platform_size).map(|x| x.get::<Milimeter>());
+        let volume = app.project.printer.volume.map(|x| x.get::<Milimeter>());
 
         ui.horizontal(|ui| {
             DragValue::new(&mut size[0])
                 .max_decimals(2)
-                .range(0.0..=platform.x)
+                .range(0.0..=volume.x)
                 .ui(ui);
             ui.label("×");
             DragValue::new(&mut size[1])
                 .max_decimals(2)
-                .range(0.0..=platform.y)
+                .range(0.0..=volume.y)
                 .ui(ui);
             ui.label("×");
             DragValue::new(&mut size[2])
                 .max_decimals(2)
-                .range(0.0..=platform.z)
+                .range(0.0..=volume.z)
                 .ui(ui);
         });
         ui.end_row();

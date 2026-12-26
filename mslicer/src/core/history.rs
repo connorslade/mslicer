@@ -21,10 +21,7 @@ use crate::{
     app_ref_type,
     core::{
         App,
-        config::{
-            printers::{PrinterRef, ResolvedPrinterRef},
-            ui::B_PER_MIB,
-        },
+        config::{printers::PrinterRef, ui::B_PER_MIB},
         project::{
             Collection, CollectionId,
             model::{Model, ModelId},
@@ -229,18 +226,19 @@ impl Change {
                 .undo(app, id)
                 .map(|action| Self::Model { id, action }),
             Self::Printer(printer) => {
-                let slice_config = &mut app.project.slice_config;
-                let resolve = printer.resolve(&app.config.printers);
-                if let ResolvedPrinterRef::Preset(_, preset) = resolve {
-                    slice_config.platform_resolution = preset.resolution;
-                    slice_config.platform_size = preset.volume;
-                    // todo: update bounds
-                }
-
-                Some(Self::Printer(mem::replace(
-                    &mut app.project.printer,
-                    printer,
-                )))
+                //                 let slice_config = &mut app.project.slice;
+                //                 let resolve = printer.resolve(&app.config.printers);
+                //                 if let ResolvedPrinterRef::Preset(_, preset) = resolve {
+                //                     slice_config.platform_resolution = preset.resolution;
+                //                     slice_config.platform_size = preset.volume;
+                //                     // todo: update bounds
+                //                 }
+                //
+                //                 Some(Self::Printer(mem::replace(
+                //                     &mut app.project.printer,
+                //                     printer,
+                //                 )))
+                None
             }
             Self::ModelAdded { id } => {
                 let index = app.project.models.iter().position(|x| x.id == id)?;
@@ -287,49 +285,49 @@ impl SliceConfigChange {
     }
 
     pub fn undo(self, app: &mut App) -> Option<SliceConfigChange> {
-        let slice_config = &mut app.project.slice_config;
-        let post_processing = &mut app.project.post_processing;
+        let slice = &mut app.project.slice;
 
         Some(match self {
             Self::PlatformResolution(resolution) => {
-                app.project.printer = PrinterRef::Custom;
-                Self::PlatformResolution(mem::replace(
-                    &mut slice_config.platform_resolution,
-                    resolution,
-                ))
+                // app.project.printer = PrinterRef::Custom;
+                // Self::PlatformResolution(mem::replace(
+                //     &mut slice_config.platform_resolution,
+                //     resolution,
+                // ))
+                return None;
             }
             Self::PlatformSize(size) => {
-                app.project.printer = PrinterRef::Custom;
-                Self::PlatformSize(mem::replace(&mut slice_config.platform_size, size))
+                // app.project.printer = PrinterRef::Custom;
+                // Self::PlatformSize(mem::replace(&mut slice_config.platform_size, size))
+                return None;
             }
             Self::SliceHeight(height) => {
-                Self::SliceHeight(mem::replace(&mut slice_config.slice_height, height))
+                Self::SliceHeight(mem::replace(&mut slice.layer_height, height))
             }
             Self::Supersample(supersample) => {
-                Self::Supersample(mem::replace(&mut slice_config.supersample, supersample))
+                Self::Supersample(mem::replace(&mut slice.supersample, supersample))
             }
             Self::FirstLayers(layers) => {
-                Self::FirstLayers(mem::replace(&mut slice_config.first_layers, layers))
+                Self::FirstLayers(mem::replace(&mut slice.bottom_height, layers))
             }
             Self::TransitionLayers(layers) => {
-                Self::TransitionLayers(mem::replace(&mut slice_config.transition_layers, layers))
+                Self::TransitionLayers(mem::replace(&mut slice.transition_height, layers))
             }
             Self::NormalExposure(config) => {
-                Self::NormalExposure(mem::replace(&mut slice_config.exposure_config, config))
+                Self::NormalExposure(mem::replace(&mut slice.exposure, config))
             }
-            Self::FirstExposure(config) => Self::FirstExposure(mem::replace(
-                &mut slice_config.first_exposure_config,
-                config,
-            )),
+            Self::FirstExposure(config) => {
+                Self::FirstExposure(mem::replace(&mut slice.bottom_exposure, config))
+            }
             Self::ExposureRemap(remap) => {
-                Self::ExposureRemap(mem::replace(&mut slice_config.exposure_remap, remap))
+                Self::ExposureRemap(mem::replace(&mut slice.exposure_remap, remap))
             }
             Self::VariableLayerHeight(value) => Self::VariableLayerHeight(mem::replace(
-                &mut post_processing.variable_layer_height,
+                &mut slice.post_processing.variable_layer_height,
                 value,
             )),
             Self::ElephantFootFixer(value) => Self::ElephantFootFixer(mem::replace(
-                &mut post_processing.elephant_foot_fixer,
+                &mut slice.post_processing.elephant_foot_fixer,
                 value,
             )),
         })
@@ -357,7 +355,6 @@ impl ModelChange {
     /// revert the undo (redo) if the model was found.
     pub fn undo(self, app: &mut App, model_id: ModelId) -> Option<ModelChange> {
         let model = app.project.models.iter_mut().find(|x| x.id == model_id)?;
-        let platform_size = &app.project.slice_config.platform_size;
 
         Some(match self {
             Self::Name(name) => Self::Name(mem::replace(&mut model.name, name)),
@@ -365,17 +362,17 @@ impl ModelChange {
             Self::Hidden(hide) => Self::Hidden(mem::replace(&mut model.hidden, hide)),
             Self::Position(matrix) => {
                 let old = model.mesh.position();
-                model.set_position(platform_size, matrix);
+                model.set_position(matrix);
                 Self::Position(old)
             }
             Self::Scale(matrix) => {
                 let old = model.mesh.scale();
-                model.set_scale(platform_size, matrix);
+                model.set_scale(matrix);
                 Self::Scale(old)
             }
             Self::Rotation(matrix) => {
                 let old = model.mesh.rotation();
-                model.set_rotation(platform_size, matrix);
+                model.set_rotation(matrix);
                 Self::Rotation(old)
             }
             Self::RelativeExposure(exposure) => {

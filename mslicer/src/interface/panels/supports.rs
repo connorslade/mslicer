@@ -83,17 +83,17 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
                 .selected_text("todo")
                 .show_ui(ui, |ui| {
                     ui.selectable_value(
-                        &mut app.project.support_config.preset,
+                        &mut app.project.support.preset,
                         SupportPreset::LIGHT,
                         "Light",
                     );
                     ui.selectable_value(
-                        &mut app.project.support_config.preset,
+                        &mut app.project.support.preset,
                         SupportPreset::MDEIUM,
                         "Medium",
                     );
                     ui.selectable_value(
-                        &mut app.project.support_config.preset,
+                        &mut app.project.support.preset,
                         SupportPreset::HEAVY,
                         "Heavy",
                     );
@@ -103,11 +103,11 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
         ui.end_row();
     });
 
-    let config = &mut app.project.support_config.auto_placement;
+    let config = &mut app.project.support.auto_placement;
     ui.collapsing("Auto Placement", |ui| {
         grid("auto_placement").show(ui, |ui| {
             ui.label("Default Lift");
-            (app.project.support_config.default_lift)
+            (app.project.support.default_lift)
                 .with::<Milimeter, _>(|x| DragValue::new(x).suffix(" mm").ui(ui));
             ui.end_row();
 
@@ -142,14 +142,14 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
     ui.collapsing("Mesh", |ui| {
         grid("mesh").show(ui, |ui| {
             ui.label("Resolution");
-            DragValue::new(&mut app.project.support_config.mesh_resolution).ui(ui);
+            DragValue::new(&mut app.project.support.mesh_resolution).ui(ui);
             ui.end_row();
         });
     });
 
     ui.collapsing("Raft", |ui| {
         grid("raft").show(ui, |ui| {
-            let config = &mut app.project.support_config;
+            let config = &mut app.project.support;
 
             ui.label("Height");
             config.raft_height.with::<Milimeter, _>(|x| {
@@ -175,20 +175,17 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
 }
 
 fn generate_support(app: &mut App, model: usize) {
-    let default_lift = app.project.support_config.default_lift.get::<Milimeter>();
+    let default_lift = app.project.support.default_lift.get::<Milimeter>();
 
     let model = &mut app.project.models[model];
     let pos = model.mesh.position();
-    model.set_position(
-        &app.project.slice_config.platform_size,
-        pos.xy().push(pos.z.max(default_lift)),
-    );
+    model.set_position(pos.xy().push(pos.z.max(default_lift)));
 
-    let placement = app.project.support_config.auto_placement.clone();
-    let support = app.project.support_config.preset.clone();
-    let platform = app.project.slice_config.platform_size.map(|x| x.convert());
+    let placement = app.project.support.auto_placement.clone();
+    let support = app.project.support.preset.clone();
+    let volume = app.project.printer.volume.map(|x| x.convert());
 
-    if let Some(task) = GenerateSupports::new(platform, placement, support, model) {
+    if let Some(task) = GenerateSupports::new(volume, placement, support, model) {
         app.tasks.add(task);
     }
 }
@@ -213,7 +210,7 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
             continue;
         };
 
-        let config = &app.project.support_config.preset;
+        let config = &app.project.support.preset;
         let tip_r = config.tip_radius.get::<Milimeter>();
 
         let normal = (model.mesh).transform_normal(&model.mesh.normal(intersection.face));

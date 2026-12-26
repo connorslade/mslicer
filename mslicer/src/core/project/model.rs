@@ -40,6 +40,7 @@ pub struct Model {
 
     // Not serialized
     pub warnings: MeshWarnings,
+    pub oob_dirty: bool,
     buffers: Option<MeshBuffers>,
     pub file: Option<PathBuf>,
 }
@@ -88,6 +89,7 @@ impl Model {
             ui: ModelUi::default(),
 
             warnings: MeshWarnings::empty(),
+            oob_dirty: true,
             buffers: None,
             file: None,
         }
@@ -158,12 +160,7 @@ impl Model {
         self.buffers.as_ref().unwrap()
     }
 
-    pub fn replace_mesh(
-        &mut self,
-        mesh: Mesh,
-        file: Option<PathBuf>,
-        platform: &Vector3<Milimeters>,
-    ) {
+    pub fn replace_mesh(&mut self, mesh: Mesh, file: Option<PathBuf>) {
         let (position, scale, rotation) = (
             self.mesh.position(),
             self.mesh.scale(),
@@ -180,7 +177,7 @@ impl Model {
         self.bvh = None;
         self.half_edge = None;
         self.buffers = None;
-        self.update_oob(platform);
+        self.oob_dirty = true;
     }
 
     pub fn set_base_volume(&mut self, volume: CubicMilimeters) {
@@ -202,7 +199,7 @@ impl Model {
         self.mesh.set_position(pos);
     }
 
-    pub fn update_oob(&mut self, platform: &Vector3<Milimeters>) {
+    fn update_oob(&mut self, platform: &Vector3<Milimeters>) {
         self.supports.set_transform(
             self.mesh.position(),
             self.mesh.scale(),
@@ -218,24 +215,24 @@ impl Model {
         self.warnings.set(MeshWarnings::OutOfBounds, oob);
     }
 
-    pub fn set_bounds_center(&mut self, platform: &Vector3<Milimeters>, center: Vector3<f32>) {
+    pub fn set_bounds_center(&mut self, center: Vector3<f32>) {
         let current = self.bounds.center();
-        self.set_position(platform, self.mesh.position() + center - current);
+        self.set_position(self.mesh.position() + center - current);
     }
 
-    pub fn set_position(&mut self, platform: &Vector3<Milimeters>, pos: Vector3<f32>) {
+    pub fn set_position(&mut self, pos: Vector3<f32>) {
         self.mesh.set_position(pos);
-        self.update_oob(platform);
+        self.oob_dirty = true;
     }
 
-    pub fn set_scale(&mut self, platform: &Vector3<Milimeters>, scale: Vector3<f32>) {
+    pub fn set_scale(&mut self, scale: Vector3<f32>) {
         self.mesh.set_scale(scale);
-        self.update_oob(platform);
+        self.oob_dirty = true;
     }
 
-    pub fn set_rotation(&mut self, platform: &Vector3<Milimeters>, rotation: Vector3<f32>) {
+    pub fn set_rotation(&mut self, rotation: Vector3<f32>) {
         self.mesh.set_rotation(rotation);
-        self.update_oob(platform);
+        self.oob_dirty = true;
     }
 }
 
@@ -292,6 +289,7 @@ impl Clone for Model {
             exposure: self.exposure,
 
             warnings: self.warnings,
+            oob_dirty: self.oob_dirty,
             buffers: None,
             file: None,
         }

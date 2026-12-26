@@ -11,6 +11,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::core::project::export::ExportConfig;
 
+// TODO: cleanup; res/vol should be immutable if using a preset, but should
+// still be cached as they will be requested often
+#[derive(Clone)]
+pub struct Printer {
+    pub resolution: Vector2<u32>,
+    pub volume: Vector3<Milimeters>,
+
+    pub preset: PrinterRef,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct PrinterPreset {
     pub name: Cow<'static, str>,
@@ -147,9 +157,9 @@ impl ExportOverrides {
     }
 }
 
-pub fn find_global_preset(slice_config: &SliceConfig) -> Option<PresetGuid> {
-    let (resolution, volume) = (slice_config.platform_resolution, slice_config.platform_size);
-
+pub fn find_global_preset(
+    (resolution, volume): &(Vector2<u32>, Vector3<Milimeters>),
+) -> Option<PresetGuid> {
     let raw_resolution = [resolution.x, resolution.y];
     let raw_volume = [volume.x, volume.y, volume.z].map(|x| x.get::<Milimeter>());
     (DEFAULT_PRINTERS.iter())
@@ -176,6 +186,17 @@ impl From<&PrinterPresetData> for PrinterPreset {
 
             resolution: value.resolution.into(),
             volume: Vector3::from(value.volume).map(Milimeters::new),
+        }
+    }
+}
+
+impl Default for Printer {
+    fn default() -> Self {
+        Self {
+            resolution: Vector2::new(11_520, 5_120),
+            volume: Vector3::new(218.88, 122.904, 260.0).map(Milimeters::new),
+
+            preset: PrinterRef::Unset,
         }
     }
 }

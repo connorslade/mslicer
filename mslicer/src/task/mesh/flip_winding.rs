@@ -45,12 +45,11 @@ impl Task for FlipWinding {
         self.handle
             .poll(app, "Failed to Flip Winding Order")
             .into_poll_result(|mesh| {
-                let platform = app.project.slice_config.platform_size;
                 let Some(model) = app.project.model(self.model) else {
                     return PollResult::complete();
                 };
 
-                model.replace_mesh(mesh, None, &platform);
+                model.replace_mesh(mesh, None);
                 PollResult::complete()
             })
     }

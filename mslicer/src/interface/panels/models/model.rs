@@ -146,8 +146,6 @@ pub fn model_properties(
 ) {
     let kb = &app.config.keybinds;
     let model = &mut app.project.models[i];
-
-    let platform = &app.project.slice_config.platform_size;
     let id = model.id;
 
     ui.horizontal_wrapped(|ui| {
@@ -191,7 +189,6 @@ pub fn model_properties(
             app.history.track_model(id, ModelChange::Position(old_pos));
 
             model.align_to_bed();
-            model.update_oob(platform);
         }
 
         if ui.button(concatcp!(SWAP, " Replace")).clicked() {
@@ -267,7 +264,7 @@ pub fn model_properties(
                         (id, || ModelChange::Position(model.mesh.position())),
                     );
                     (editing && model.mesh.position() != position)
-                        .then(|| model.set_position(platform, position));
+                        .then(|| model.set_position(position));
                     ui.take_available_width();
                 });
                 ui.end_row();
@@ -293,8 +290,7 @@ pub fn model_properties(
                     );
 
                     scale *= factor;
-                    (editing && model.mesh.scale() != scale)
-                        .then(|| model.set_scale(platform, scale));
+                    (editing && model.mesh.scale() != scale).then(|| model.set_scale(scale));
 
                     model.ui.locked_scale ^= ui
                         .button([LINK_BREAK, LINK_SIMPLE][model.ui.locked_scale as usize])
@@ -312,7 +308,7 @@ pub fn model_properties(
 
                 if editing {
                     let rad = deg_to_rad(rotation);
-                    (model.mesh.rotation() != rad).then(|| model.set_rotation(platform, rad));
+                    (model.mesh.rotation() != rad).then(|| model.set_rotation(rad));
                 }
 
                 ui.end_row();
@@ -362,7 +358,7 @@ pub fn model_properties(
                 let factor = model.unit.conversion();
                 if factor != last_factor {
                     let scale = model.mesh.scale() * factor / last_factor;
-                    model.set_scale(&app.project.slice_config.platform_size, scale);
+                    model.set_scale(scale);
                 }
             });
 

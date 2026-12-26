@@ -31,11 +31,9 @@ pub struct Config {
     pub sliced: SlicedConfig,
     pub spacenav: SpacenavConfig,
     pub remote_print: RemotePrintConfig,
-    // todo: extract defaults into a preset system
-    pub default_slice_config: SliceConfig,
-    pub default_printer: PrinterRef,
     pub keybinds: Keybinds,
 
+    // pub configs: Vec<SliceConfig>,
     pub printers: Vec<PrinterPreset>,
     #[cfg(windows)]
     pub portable: bool,
@@ -85,8 +83,6 @@ impl Default for Config {
             sliced: Default::default(),
             spacenav: Default::default(),
             remote_print: Default::default(),
-            default_slice_config: Default::default(),
-            default_printer: PrinterRef::Unset,
             keybinds: Default::default(),
 
             printers: Vec::new(),

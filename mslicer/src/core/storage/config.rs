@@ -1,54 +1,69 @@
 use anyhow::{Ok, Result, bail};
 use common::{
     serde::{Deserializer, SerdeExt, Serializer},
-    slice::{ExposureConfig, ExposureRemap, Height, SliceConfig, Supersample},
+    slice::{ExposureConfig, ExposureRemap, Height, Supersample},
     units::{CentimetersPerSecond, Milimeter, Milimeters, Seconds},
 };
 use nalgebra::{Vector2, Vector3};
 
 use crate::core::{
-    config::printers::{PresetGuid, PrinterRef},
+    config::printers::{PresetGuid, Printer, PrinterRef},
+    project::config::{PostProcessing, SliceParameters},
     storage::Serde,
 };
 
-impl Serde for SliceConfig {
-    fn serialize<T: Serializer>(&self, ser: &mut T) {
+impl SliceParameters {
+    // todo : use trait again
+    pub fn serialize<T: Serializer>(&self, ser: &mut T, printer: &Printer) {
         self.supersample.serialize(ser);
         self.exposure_remap.serialize(ser);
-        self.platform_resolution.serialize(ser);
-        self.platform_size.map(|x| x.raw()).serialize(ser);
-        ser.write_f32_be(self.slice_height.raw());
-        self.exposure_config.serialize(ser);
-        self.first_exposure_config.serialize(ser);
-        self.first_layers.serialize(ser);
-        self.transition_layers.serialize(ser);
+        printer.resolution.serialize(ser);
+        printer.volume.map(|x| x.raw()).serialize(ser);
+        ser.write_f32_be(self.layer_height.raw());
+        self.exposure.serialize(ser);
+        self.bottom_exposure.serialize(ser);
+        self.bottom_height.serialize(ser);
+        self.transition_height.serialize(ser);
+        self.post_processing.serialize(ser);
     }
 
-    fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Result<Self> {
+    pub fn deserialize<T: Deserializer>(
+        des: &mut T,
+        version: u16,
+    ) -> Result<(Self, (Vector2<u32>, Vector3<Milimeters>))> {
         // old slice mode setting: raster or vector (removed).
         // version <  6: {2 -> Vector, 0, 1, 3 -> Raster}
         // version >= 6: {1 -> Vector, 0 -> Raster}
         (version < 18).then(|| des.advance_by(1));
 
-        Ok(Self {
-            supersample: match version {
-                ..5 => Default::default(),
-                5..14 => Supersample::splat(des.read_u8()),
-                _ => Supersample::deserialize(des, version)?,
-            },
-            exposure_remap: if version < 8 {
-                Default::default()
-            } else {
-                ExposureRemap::deserialize(des, version)?
-            },
-            platform_resolution: Vector2::deserialize(des),
-            platform_size: Vector3::deserialize(des).map(Milimeters::new),
-            slice_height: Milimeters::new(des.read_f32_be()),
-            exposure_config: ExposureConfig::deserialize(des, version)?,
-            first_exposure_config: ExposureConfig::deserialize(des, version)?,
-            first_layers: Height::deserialize(des, version)?,
-            transition_layers: Height::deserialize(des, version)?,
-        })
+        let supersample = match version {
+            ..5 => Default::default(),
+            5..14 => Supersample::splat(des.read_u8()),
+            _ => Supersample::deserialize(des, version)?,
+        };
+
+        let exposure_remap = if version < 8 {
+            Default::default()
+        } else {
+            ExposureRemap::deserialize(des, version)?
+        };
+
+        let resolution = Vector2::deserialize(des);
+        let volume = Vector3::deserialize(des).map(Milimeters::new);
+
+        let this = Self {
+            supersample,
+            anisotropic_supersample: supersample.xy != supersample.z,
+            exposure_remap,
+            layer_height: Milimeters::new(des.read_f32_be()),
+            exposure: ExposureConfig::deserialize(des, version)?,
+            bottom_exposure: ExposureConfig::deserialize(des, version)?,
+            bottom_height: Height::deserialize(des, version)?,
+            transition_height: Height::deserialize(des, version)?,
+            post_processing: PostProcessing::deserialize(des, version)?,
+        };
+
+        Ok((this, (resolution, volume)))
     }
 }
 

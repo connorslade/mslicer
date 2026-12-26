@@ -46,6 +46,7 @@ pub fn interface(app: &mut PopupApp, ui: &mut Ui) -> bool {
             let no_models = !app.project.models.iter().any(|m| !m.hidden);
             no_models.then(|| ui.label("No models to slice."));
             if full_button(ui, "Slice", !no_models).clicked() {
+                let config = app.project.slice_config();
                 let models = (app.project.models.iter())
                     .filter(|m| !m.hidden)
                     .map(|m| SlicerModel {
@@ -54,7 +55,7 @@ pub fn interface(app: &mut PopupApp, ui: &mut Ui) -> bool {
                         exposure: 255,
                     })
                     .collect();
-                tool.slice(app.project.slice_config.clone(), models);
+                tool.slice(config, models);
             }
         }
         State::Slicing(progress) => {

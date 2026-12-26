@@ -35,7 +35,7 @@ mod project;
 /// - v3 (v0.6.0) — Added the PWM value to SliceConfig -> ExposureConfig.
 /// - v2 (v0.5.0) — A complete rewrite using a custom serilizer/deserilizer
 ///   because of the bincode drama...
-const VERSION: u16 = 18;
+const VERSION: u16 = 19;
 
 // ↑ turns out that there was a point in time where the bincode serializer was
 // using version `2`. its probably fine... note that the bincode versions wrote

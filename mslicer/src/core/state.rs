@@ -48,8 +48,6 @@ pub struct UiState {
 
     pub reconstruct_subsample: DefaultNum<20, u8>,
 
-    pub anisotropic_aa: bool,
-
     pub tools: Tools,
     pub move_timeout: u32, // todo: having this in frames is fragile!
 }

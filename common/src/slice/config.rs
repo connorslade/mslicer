@@ -12,7 +12,6 @@ use crate::{
 
 /// Configuration for slicing a model.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
 pub struct SliceConfig {
     pub platform_resolution: Vector2<u32>,
     pub platform_size: Vector3<Milimeters>,
@@ -227,29 +226,6 @@ impl Supersample {
 
     pub fn is_anisotropic(&self) -> bool {
         self.xy != self.z
-    }
-}
-
-impl Default for SliceConfig {
-    fn default() -> Self {
-        Self {
-            supersample: Default::default(),
-            exposure_remap: Default::default(),
-
-            platform_resolution: Vector2::new(11_520, 5_120),
-            platform_size: Vector3::new(218.88, 122.904, 260.0).map(Milimeters::new),
-            slice_height: Milimeters::new(0.05),
-            exposure_config: ExposureConfig {
-                exposure_time: Seconds::new(3.0),
-                ..Default::default()
-            },
-            first_exposure_config: ExposureConfig {
-                exposure_time: Seconds::new(30.0),
-                ..Default::default()
-            },
-            first_layers: Height::Distance(Milimeters::new(0.5)),
-            transition_layers: Height::Distance(Milimeters::new(0.2)),
-        }
     }
 }
 

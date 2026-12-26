@@ -26,9 +26,11 @@ use crate::{
 
 const VALIDATED_TIP: &str = "This printer has been tested and verified to work with with mslicer.";
 
+// TODO: clean this garbage up
 pub fn ui(ui: &mut Ui, app: &mut App) {
     let user_presets = &app.config.printers;
-    let preset = app.project.printer.resolve(user_presets);
+    let printer_ref = app.project.printer.preset;
+    let preset = printer_ref.resolve(user_presets);
     ui.horizontal(|ui| {
         ui.heading("Machine");
 
@@ -43,10 +45,10 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                     }
                 })
                 .show_ui(ui, |ui| {
-                    match printer_presets(ui, &app.config, &app.project.printer) {
+                    match printer_presets(ui, &app.config, &printer_ref) {
                         PresetMenuResponse::None => {}
                         PresetMenuResponse::Selected(preset) => {
-                            app.history.track(Change::Printer(app.project.printer));
+                            app.history.track(Change::Printer(printer_ref));
                             app.project.set_printer(preset.resolve(user_presets));
                         }
                         PresetMenuResponse::OpenPresetEdit => {
@@ -63,7 +65,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
     ui.add_space(8.0);
     ui.collapsing("Specifications", |ui| {
         grid("custom_printer").show(ui, |ui| {
-            if app.project.printer.is_custom() {
+            if app.project.printer.preset.is_custom() {
                 specifications_edit(ui, app);
             } else {
                 specifications_view(ui, app);
@@ -115,13 +117,12 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
 }
 
 fn specifications_edit(ui: &mut Ui, app: &mut App) {
-    let slice_config = &mut app.project.slice_config;
-    let platform = &mut slice_config.platform_size;
-    let old_platform = *platform;
+    let printer = &mut app.project.printer;
+    let old_volume = printer.volume;
 
     ui.label("Resolution");
-    let old_resolution = slice_config.platform_resolution;
-    let editing = dragger::vec2(ui, slice_config.platform_resolution.as_mut(), |x| x);
+    let old_resolution = printer.resolution;
+    let editing = dragger::vec2(ui, printer.resolution.as_mut(), |x| x);
     history_tracked_value(
         (editing, ui, &mut app.history),
         ("platform_resolution", || {
@@ -133,31 +134,30 @@ fn specifications_edit(ui: &mut Ui, app: &mut App) {
     ui.label("Volume");
     let mut editing = false;
     ui.horizontal(|ui| {
-        (DragValue::new(platform.x.raw_mut()).ui(ui)).being_edited(&mut editing);
+        (DragValue::new(printer.volume.x.raw_mut()).ui(ui)).being_edited(&mut editing);
         ui.label("×");
-        (DragValue::new(platform.y.raw_mut()).ui(ui)).being_edited(&mut editing);
+        (DragValue::new(printer.volume.y.raw_mut()).ui(ui)).being_edited(&mut editing);
         ui.label("×");
-        (DragValue::new(platform.z.raw_mut()).ui(ui)).being_edited(&mut editing);
+        (DragValue::new(printer.volume.z.raw_mut()).ui(ui)).being_edited(&mut editing);
         ui.take_available_width();
     });
     history_tracked_value(
         (editing, ui, &mut app.history),
         ("platform_size", || {
-            SliceConfigChange::PlatformSize(old_platform).into()
+            SliceConfigChange::PlatformSize(old_volume).into()
         }),
     );
     ui.end_row();
 
-    if *platform != old_platform {
-        (app.project.models.iter_mut())
-            .for_each(|model| model.update_oob(&slice_config.platform_size));
+    if printer.volume != old_volume {
+        app.project.refresh_bounds();
     }
 }
 
 fn specifications_view(ui: &mut Ui, app: &mut App) {
-    let slice_config = &mut app.project.slice_config;
+    let printer = &mut app.project.printer;
     ui.label("Resolution");
-    let resolution = slice_config.platform_resolution;
+    let resolution = printer.resolution;
     ui.horizontal(|ui| {
         ui.label(format!("{}×{}", resolution.x, resolution.y));
         ui.take_available_width();
@@ -165,7 +165,7 @@ fn specifications_view(ui: &mut Ui, app: &mut App) {
     ui.end_row();
 
     ui.label("Volume");
-    let volume = slice_config.platform_size.map(|x| x.get::<Milimeter>());
+    let volume = printer.volume.map(|x| x.get::<Milimeter>());
     ui.label(format!("{}×{}×{}", volume.x, volume.y, volume.z));
     ui.end_row();
 }
