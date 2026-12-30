@@ -7,7 +7,7 @@ use common::{
 use nalgebra::{Vector2, Vector3};
 
 use crate::core::{
-    config::printers::{CustomPrinter, PresetGuid, PresetPrinter, Printer, find_global_preset},
+    config::printers::{CustomPrinter, PresetGuid, Printer, PrinterPreset, find_global_preset},
     project::config::{PostProcessing, SliceParameters},
     storage::Serde,
 };
@@ -33,6 +33,7 @@ impl Printer {
         version: u16,
         marker: usize,
         printer: Option<CustomPrinter>,
+        user: &[PrinterPreset],
     ) -> Result<Self> {
         if version >= 19 {
             return Ok(match des.read_u8() {
@@ -41,7 +42,7 @@ impl Printer {
                 2 => {
                     let guid = PresetGuid::from_raw(des.read_u64_be());
                     let fallback = CustomPrinter::deserialize(des);
-                    PresetPrinter::lazy(guid).with_fallback(fallback).into()
+                    Printer::lookup_preset(guid, Some(fallback), user)
                 }
                 x => bail!("Unknown selected printer type ({x})"),
             });
@@ -49,12 +50,12 @@ impl Printer {
 
         let printer = printer.unwrap();
         if version == 18 {
-            printer_ref(des, 18, printer)
+            printer_ref(des, 18, printer, user)
         } else if version == 17 {
-            des.execute_at(marker, |des| printer_ref(des, 17, printer))
+            des.execute_at(marker, |des| printer_ref(des, 17, printer, user))
         } else {
             Ok(match find_global_preset(&printer) {
-                Some(guid) => PresetPrinter::lazy(guid).into(),
+                Some(guid) => Printer::lookup_preset(guid, Some(printer), user),
                 None => Self::Custom(printer),
             })
         }
@@ -65,6 +66,7 @@ fn printer_ref<T: Deserializer>(
     des: &mut T,
     version: u16,
     printer: CustomPrinter,
+    user: &[PrinterPreset],
 ) -> Result<Printer> {
     Ok(match des.read_u8() {
         0 => Printer::Unset,
@@ -78,7 +80,7 @@ fn printer_ref<T: Deserializer>(
                 des.read_u64_be()
             };
 
-            Printer::Preset(PresetPrinter::lazy(PresetGuid::from_raw(guid)))
+            Printer::lookup_preset(PresetGuid::from_raw(guid), Some(printer), user)
         }
         x => bail!("Unknown selected printer type ({x})"),
     })

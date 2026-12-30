@@ -67,6 +67,6 @@ mod test {
 
         let file = File::open(path).unwrap();
         let mut des = ReaderDeserializer::new(BufReader::new(file));
-        Project::deserialize(&mut des, Progress::new()).unwrap();
+        Project::deserialize(Vec::new(), &mut des, Progress::new()).unwrap();
     }
 }

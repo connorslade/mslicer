@@ -376,8 +376,7 @@ pub fn model_properties(
                 ui.label(format!(
                     "{} ({:.2} MiB)",
                     separate_thousands(model.mesh.faces.len()),
-                    /*model.mesh.memory_size() as f32*/
-                    f32::NAN / B_PER_MIB as f32 // TODO!!!
+                    model.mesh.memory_size() as f32 / B_PER_MIB as f32
                 ));
                 ui.take_available_width();
             });

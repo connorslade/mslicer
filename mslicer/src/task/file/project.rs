@@ -13,7 +13,7 @@ use common::{
 use tracing::info;
 
 use crate::{
-    core::project::Project,
+    core::{config::printers::PrinterPreset, project::Project},
     task::{MeshAnalysis, PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
 };
 
@@ -34,14 +34,15 @@ pub struct ProjectSave {
 }
 
 impl ProjectLoad {
-    pub fn new(path: PathBuf) -> Self {
+    pub fn new(path: PathBuf, printers: Vec<PrinterPreset>) -> Self {
         let progress = Progress::new();
 
         info!("Loading project from `{}`", path.display());
         let handle = TaskThread::spawn(clone!([progress, path], move || {
             let file = File::open(&path).unwrap();
             let mut des = ReaderDeserializer::new(BufReader::new(file));
-            Project::deserialize(&mut des, progress)
+
+            Project::deserialize(printers, &mut des, progress)
                 .unwrap()
                 .with_path(path)
         }));
@@ -97,7 +98,7 @@ impl Task for ProjectLoad {
             let mut seen_meshes = HashSet::new();
             for (i, model) in app.project.models.iter_mut().enumerate() {
                 // Only spawn these tasks one per mesh, not per instance
-                if seen_meshes.insert(model.mesh_id()) {
+                if seen_meshes.insert(model.mesh.id()) {
                     result = result.with_task(MeshAnalysis::new(model));
                 }
 

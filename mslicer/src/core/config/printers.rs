@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::core::project::export::ExportConfig;
 
-#[derive(Default, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Default, Clone, PartialEq)]
 pub enum Printer {
     #[default]
     Unset,
@@ -16,20 +16,16 @@ pub enum Printer {
     Preset(PresetPrinter),
 }
 
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq)]
 pub struct CustomPrinter {
     pub resolution: Vector2<u32>,
     pub volume: Vector3<Milimeters>,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone)]
 pub struct PresetPrinter {
     preset: PresetGuid,
-
-    #[serde(skip)]
-    cache: Option<PrinterPreset>,
-    #[serde(skip)]
-    fallback: Option<CustomPrinter>,
+    inner: PrinterPreset,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -75,7 +71,7 @@ impl Printer {
         match self {
             Printer::Unset => Vector2::new(11_520, 5_120),
             Printer::Custom(custom) => custom.resolution,
-            Printer::Preset(preset) => preset.cache().resolution,
+            Printer::Preset(preset) => preset.printer().resolution,
         }
     }
 
@@ -83,7 +79,7 @@ impl Printer {
         match self {
             Printer::Unset => Vector3::new(218.88, 122.904, 260.0).map(Milimeters::new),
             Printer::Custom(custom) => custom.volume,
-            Printer::Preset(preset) => preset.cache().volume,
+            Printer::Preset(preset) => preset.printer().volume,
         }
     }
 
@@ -91,11 +87,22 @@ impl Printer {
         if let Self::Preset(preset) = self {
             *self = match PresetPrinter::lookup(preset.preset, user) {
                 Some(preset) => Self::Preset(preset),
-                None => match preset.fallback.take() {
-                    Some(fallback) => fallback.into(),
-                    None => Self::Unset,
-                },
+                None => Self::Unset,
             }
+        }
+    }
+
+    pub fn lookup_preset(
+        guid: PresetGuid,
+        fallback: Option<CustomPrinter>,
+        user: &[PrinterPreset],
+    ) -> Self {
+        match PresetPrinter::lookup(guid, user) {
+            Some(preset) => Printer::Preset(preset),
+            None => match fallback {
+                Some(custom) => Printer::Custom(custom),
+                None => Printer::Unset,
+            },
         }
     }
 }
@@ -110,21 +117,6 @@ impl CustomPrinter {
 }
 
 impl PresetPrinter {
-    pub fn lazy(guid: PresetGuid) -> Self {
-        Self {
-            preset: guid,
-            cache: None,
-            fallback: None,
-        }
-    }
-
-    pub fn with_fallback(self, fallback: CustomPrinter) -> Self {
-        Self {
-            fallback: Some(fallback),
-            ..self
-        }
-    }
-
     pub fn new(preset: PrinterPreset, brand: Option<&str>) -> Self {
         let name = match brand {
             Some(brand) => Cow::Owned(format!("{brand} {}", preset.name)),
@@ -133,26 +125,21 @@ impl PresetPrinter {
 
         Self {
             preset: preset.guid,
-            cache: Some(PrinterPreset { name, ..preset }),
-            fallback: None,
+            inner: PrinterPreset { name, ..preset },
         }
     }
 
     pub fn lookup(guid: PresetGuid, user: &[PrinterPreset]) -> Option<Self> {
         guid.resolve(user)
-            .and_then(|(brand, preset)| Some(Self::new(preset, brand)))
-    }
-
-    pub fn name(&self) -> &str {
-        &self.cache().name
+            .map(|(brand, preset)| Self::new(preset, brand))
     }
 
     pub fn guid(&self) -> PresetGuid {
         self.preset
     }
 
-    pub fn cache(&self) -> &PrinterPreset {
-        self.cache.as_ref().unwrap()
+    pub fn printer(&self) -> &PrinterPreset {
+        &self.inner
     }
 }
 

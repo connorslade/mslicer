@@ -137,9 +137,9 @@ impl From<Transform> for ModelTransform {
     }
 }
 
-impl Into<auto_layout::StaticTransformation> for &Transform {
-    fn into(self) -> auto_layout::StaticTransformation {
-        auto_layout::StaticTransformation::new(self.scale.xy(), self.rotation.xy())
+impl From<&Transform> for auto_layout::StaticTransformation {
+    fn from(value: &Transform) -> Self {
+        Self::new(value.scale.xy(), value.rotation.xy())
     }
 }
 

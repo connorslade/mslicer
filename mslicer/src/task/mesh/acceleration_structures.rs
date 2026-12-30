@@ -3,7 +3,7 @@ use std::sync::Arc;
 use clone_macro::clone;
 use common::progress::Progress;
 use slicer::geometry::{
-    mesh::{HalfEdgeMesh, MeshId, Mesh},
+    mesh::{HalfEdgeMesh, Mesh, MeshId},
     partitioning::Bvh,
 };
 
@@ -25,7 +25,7 @@ impl BuildAccelerationStructures {
         let progress = Progress::new();
         let mesh = model.mesh.clone();
         Self {
-            mesh_id: model.mesh_id(),
+            mesh_id: model.mesh.id(),
             name: Some(model.name.clone()),
             handle: TaskThread::spawn(clone!([progress], move || {
                 let bvh = Bvh::build(&mesh, progress);
@@ -59,7 +59,7 @@ impl Task for BuildAccelerationStructures {
                 .project
                 .models
                 .iter_mut()
-                .filter(|x| x.mesh_id() == self.mesh_id)
+                .filter(|x| x.mesh.id() == self.mesh_id)
             {
                 model.bvh = Some(bvh.clone());
                 model.half_edge = Some(half_edge.clone());

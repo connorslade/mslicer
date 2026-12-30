@@ -157,7 +157,7 @@ pub fn layout_cache(padding: f32, models: &[Model]) -> (LayoutCache, Vec<auto_la
 
     for model in models.iter().filter(|x| !x.hidden) {
         let layout_model = auto_layout::Model::new(
-            model.mesh_id(),
+            model.mesh.id(),
             model.transform().deref().into(),
             model.id.raw(),
         );

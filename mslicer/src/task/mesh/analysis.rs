@@ -3,7 +3,7 @@ use common::{
     progress::{CombinedProgress, Progress},
     units::CubicMilimeters,
 };
-use slicer::geometry::mesh::{MeshId, Mesh};
+use slicer::geometry::mesh::{Mesh, MeshId};
 
 use crate::{
     core::project::model::{MeshWarnings, Model},
@@ -33,7 +33,7 @@ impl MeshAnalysis {
         ));
 
         Self {
-            mesh_id: mesh.mesh_id(),
+            mesh_id: mesh.mesh.id(),
             progress,
 
             defective,
@@ -49,7 +49,7 @@ impl Task for MeshAnalysis {
             .poll(app, "Failed to Check for Mesh Defects")
             .into_poll_result(|defective| {
                 let models = app.project.models.iter_mut();
-                for model in models.filter(|x| x.mesh_id() == self.mesh_id) {
+                for model in models.filter(|x| x.mesh.id() == self.mesh_id) {
                     model.warnings.set(MeshWarnings::Defective, defective);
                 }
                 PollResult::complete()
@@ -60,7 +60,7 @@ impl Task for MeshAnalysis {
             .poll(app, "Failed to find Mesh Volume")
             .into_poll_result(|volume| {
                 let models = app.project.models.iter_mut();
-                for model in models.filter(|x| x.mesh_id() == self.mesh_id) {
+                for model in models.filter(|x| x.mesh.id() == self.mesh_id) {
                     model.set_base_volume(volume);
                 }
                 PollResult::complete()

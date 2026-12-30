@@ -1,4 +1,4 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, mem, sync::Arc};
 
 use common::progress::Progress;
 use nalgebra::Vector3;
@@ -37,6 +37,11 @@ impl Mesh {
     pub fn normal(&self, face: usize) -> Vector3<f32> {
         let [a, b, c] = self.face(face);
         (c - b).cross(&(a - b)).normalize()
+    }
+
+    pub fn memory_size(&self) -> usize {
+        self.faces.len() * mem::size_of::<[u32; 3]>()
+            + self.vertices.len() * mem::size_of::<Vector3<f32>>()
     }
 
     pub fn is_defective(&self, progress: Progress) -> bool {

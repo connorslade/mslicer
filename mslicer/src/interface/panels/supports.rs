@@ -4,7 +4,7 @@ use common::units::Milimeter;
 use const_format::concatcp;
 use egui::{Button, ComboBox, Context, DragValue, Ui, Widget};
 use egui_phosphor::regular::{LINE_SEGMENT, SELECTION_INVERSE, SPARKLE, TRASH};
-use slicer::geometry::mesh::{MeshBuilder, MeshId};
+use slicer::geometry::mesh::MeshBuilder;
 use tools::supports::{auto::route_support, mesh::SupportPreset};
 
 use crate::{
@@ -255,7 +255,7 @@ fn prepare(app: &mut App, ui: &mut Ui) {
         let mut meshes = HashMap::new();
         for model in app.project.models.iter() {
             if !model.has_acceleration_structures() {
-                meshes.entry(model.mesh_id()).or_insert(&model.mesh);
+                meshes.entry(model.mesh.id()).or_insert(&model.mesh);
             }
         }
 

@@ -130,7 +130,7 @@ impl History {
 
     pub fn track(&mut self, action: Change) {
         if let Change::ModelRemoved { model, .. } = &action
-            && (/*model.mesh.memory_size() */0 / B_PER_MIB) as u32 > self.max_mesh_size
+            && (model.mesh.memory_size() / B_PER_MIB) as u32 > self.max_mesh_size
         {
             return;
         }
@@ -148,7 +148,7 @@ impl History {
         let mut models = 0;
         for action in self.history.iter().chain(self.future.iter()) {
             if let Change::ModelRemoved { model, .. } = action
-                && !loaded_models.contains_key(&model.mesh_id())
+                && !loaded_models.contains_key(&model.mesh.id())
             {
                 models += model.mesh_memory_size();
             }

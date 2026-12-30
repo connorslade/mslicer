@@ -11,7 +11,7 @@ use wgpu::Device;
 
 use slicer::geometry::{
     bounds::Bounds3D,
-    mesh::{HalfEdgeMesh, LegacyMesh, Mesh, MeshId},
+    mesh::{HalfEdgeMesh, LegacyMesh, Mesh},
     partitioning::Bvh,
 };
 
@@ -95,10 +95,6 @@ impl Model {
 
     pub fn from_mesh(mesh: LegacyMesh) -> Self {
         Self::new(mesh.inner().clone(), Transform::from_mesh(&mesh))
-    }
-
-    pub fn mesh_id(&self) -> MeshId {
-        MeshId::for_mesh(&self.mesh)
     }
 
     pub fn transform(&self) -> &ModelTransform {
@@ -203,11 +199,9 @@ impl Model {
     }
 
     pub fn mesh_memory_size(&self) -> usize {
-        // TODO!
-        0
-        // self.mesh.memory_size()
-        //     + (self.bvh.as_ref().map(|x| x.memory_size())).unwrap_or_default()
-        //     + (self.half_edge.as_ref().map(|x| x.memory_size())).unwrap_or_default()
+        self.mesh.memory_size()
+            + (self.bvh.as_ref().map(|x| x.memory_size())).unwrap_or_default()
+            + (self.half_edge.as_ref().map(|x| x.memory_size())).unwrap_or_default()
     }
 }
 
@@ -225,7 +219,7 @@ impl Model {
         );
 
         let bounds @ Bounds3D { min, max } =
-            Bounds3D::from_verts_transformed(&self.mesh.vertices, &self.transform.matrix());
+            Bounds3D::from_verts_transformed(&self.mesh.vertices, self.transform.matrix());
         let half = volume.map(|x| x.raw()) / 2.0;
         self.bounds = bounds;
 

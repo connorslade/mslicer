@@ -31,7 +31,7 @@ pub fn ui(ui: &mut Ui, app: &mut App) {
                 .selected_text(match &app.project.printer {
                     Printer::Unset => "Unset",
                     Printer::Custom(..) => "Custom",
-                    Printer::Preset(preset) => preset.name(),
+                    Printer::Preset(preset) => &preset.printer().name,
                 })
                 .show_ui(ui, |ui| printer_presets(ui, app));
             ui.take_available_width();

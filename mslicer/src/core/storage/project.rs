@@ -11,12 +11,12 @@ use const_format::concatcp;
 use nalgebra::Vector3;
 use slicer::geometry::mesh::Mesh;
 
-use crate::core::config::printers::Printer;
-use crate::core::project::config::SliceParameters;
-use crate::core::project::{Collection, CollectionId, Project, export::ExportConfig};
-use crate::core::storage::Serde;
-use crate::core::storage::VERSION;
-use crate::core::storage::model::ModelInfo;
+use crate::core::config::printers::PrinterPreset;
+use crate::core::{
+    config::printers::Printer,
+    project::{Collection, CollectionId, Project, config::SliceParameters, export::ExportConfig},
+    storage::{Serde, VERSION, model::ModelInfo},
+};
 
 const DESCRIPTION: &str = concatcp!(
     "Saved by mslicer v",
@@ -44,7 +44,7 @@ impl Project {
 
         ser.write_u32_be(self.models.len() as u32);
         for model in self.models.iter() {
-            let id = model.mesh_id();
+            let id = model.mesh.id();
             let mesh = match map.get(&id) {
                 Some(mesh) => *mesh,
                 None => {
@@ -69,7 +69,11 @@ impl Project {
         progress.set_finished();
     }
 
-    pub fn deserialize<T: Deserializer>(des: &mut T, progress: Progress) -> Result<Self> {
+    pub fn deserialize<T: Deserializer>(
+        printer_presets: Vec<PrinterPreset>,
+        des: &mut T,
+        progress: Progress,
+    ) -> Result<Project> {
         let version = des.read_u16_be();
         ensure!(
             (2..=VERSION).contains(&version),
@@ -92,7 +96,7 @@ impl Project {
         (version == 17).then(|| des.advance_by(1));
 
         let (slice, printer) = SliceParameters::deserialize(des, version)?;
-        let printer = Printer::deserialize(des, version, marker, printer)?;
+        let printer = Printer::deserialize(des, version, marker, printer, &printer_presets)?;
         let export = ExportConfig::deserialize(des, version);
 
         let models = (0..des.read_u32_be())
@@ -117,7 +121,7 @@ impl Project {
         }
 
         progress.set_finished();
-        Ok(Self {
+        Ok(Project {
             path: None,
             notes,
 

@@ -115,8 +115,10 @@ impl Project {
 
 impl Project {
     pub fn load() -> FileDialog {
-        FileDialog::pick_file(("mslicer project", &["mslicer"]), |_app, path, tasks| {
-            tasks.push(Box::new(ProjectLoad::new(path.to_path_buf())))
+        FileDialog::pick_file(("mslicer project", &["mslicer"]), |app, path, tasks| {
+            let path = path.to_path_buf();
+            let printers = app.config.printers.clone();
+            tasks.push(Box::new(ProjectLoad::new(path, printers)))
         })
     }
 

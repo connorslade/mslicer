@@ -9,7 +9,7 @@ use crate::{
     core::{
         config::{
             peripherals::{RemotePrintConfig, SpacenavConfig},
-            printers::{Printer, PrinterPreset},
+            printers::{PresetGuid, Printer, PrinterPreset},
             render::RenderConfig,
             sliced::SlicedConfig,
             ui::UiConfig,
@@ -35,7 +35,7 @@ pub struct Config {
     pub remote_print: RemotePrintConfig,
     pub keybinds: Keybinds,
 
-    pub default_printer: Printer,
+    pub default_printer: Option<PresetGuid>,
     pub default_slice: SliceParameters,
 
     pub printers: Vec<PrinterPreset>,
@@ -85,7 +85,9 @@ impl Config {
     }
 
     pub fn default_printer(&self) -> Printer {
-        todo!()
+        self.default_printer
+            .map(|guid| Printer::lookup_preset(guid, None, &self.printers))
+            .unwrap_or_default()
     }
 }
 
