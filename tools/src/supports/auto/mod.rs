@@ -107,7 +107,9 @@ pub fn route_support(
 
     // todo: try searching through angles instead of the gradient decent
     for _ in 0..100 {
-        let closest = bvh.closest(mesh, point).unwrap();
+        let closest = bvh
+            .closest(mesh.inner(), mesh.inv_transform(&point))
+            .unwrap();
         let grad = point - mesh.transform(&closest.position);
 
         momentum = beta * momentum + (1.0 - beta) * grad;
@@ -141,7 +143,11 @@ fn intersect_cylinder(
         let offset = (u * t.cos() + v * t.sin()) * radius;
 
         if bvh
-            .intersect_segment(mesh, start + offset, end + offset)
+            .intersect_segment(
+                mesh.inner(),
+                mesh.inv_transform(&(start + offset)),
+                mesh.inv_transform(&(end + offset)),
+            )
             .is_some()
         {
             return true;

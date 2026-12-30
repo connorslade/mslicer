@@ -239,7 +239,7 @@ fn selection_properties(app: &mut App, ui: &mut Ui) {
                 .filter_map(|id| {
                     (app.project.model(id))
                         .filter(|model| !model.has_acceleration_structures())
-                        .map(|model| (model.mesh.mesh_id(), model.mesh.inner().clone()))
+                        .map(|model| (model.mesh_id(), model.mesh.clone()))
                 })
                 .collect::<HashMap<_, _>>();
 

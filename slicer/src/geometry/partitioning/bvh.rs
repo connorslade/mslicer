@@ -7,7 +7,7 @@ use ordered_float::OrderedFloat;
 use crate::geometry::{
     Hit, Primitive, Ray,
     bounds::Bounds3D,
-    mesh::{Mesh, MeshInner},
+    mesh::MeshInner,
     primitive,
     triangle::{closest_point, triangle_intersection},
 };
@@ -56,7 +56,7 @@ impl Bvh {
         self.nodes.capacity() * mem::size_of::<BvhNode>()
     }
 
-    fn intersect<Type: Primitive>(&self, mesh: &Mesh, ray: Ray) -> Option<Hit> {
+    fn intersect<Type: Primitive>(&self, mesh: &MeshInner, ray: Ray) -> Option<Hit> {
         let mut hit = Hit::default();
         if let Some(root) = self.nodes.last() {
             root.intersect::<Type>(&self.nodes, mesh, ray, &mut hit);
@@ -65,10 +65,10 @@ impl Bvh {
         (hit.face != usize::MAX).then_some(hit)
     }
 
-    pub fn closest(&self, mesh: &Mesh, point: Vector3<f32>) -> Option<Hit> {
+    pub fn closest(&self, mesh: &MeshInner, point: Vector3<f32>) -> Option<Hit> {
         self.nodes.last().map(|root| {
             let mut hit = Hit::default();
-            root.closest(&self.nodes, mesh, mesh.inv_transform(&point), &mut hit);
+            root.closest(&self.nodes, mesh, point, &mut hit);
             hit.t = hit.t.sqrt();
             hit
         })
@@ -76,20 +76,19 @@ impl Bvh {
 
     pub fn intersect_ray(
         &self,
-        mesh: &Mesh,
+        mesh: &MeshInner,
         origin: Vector3<f32>,
         direction: Vector3<f32>,
     ) -> Option<Hit> {
-        let (origin, direction) = (
-            mesh.inv_transform(&origin),
-            mesh.inv_transform_normal(&direction),
-        );
-
         self.intersect::<primitive::Ray>(mesh, Ray { origin, direction })
     }
 
-    pub fn intersect_segment(&self, mesh: &Mesh, a: Vector3<f32>, b: Vector3<f32>) -> Option<Hit> {
-        let (a, b) = (mesh.inv_transform(&a), mesh.inv_transform(&b));
+    pub fn intersect_segment(
+        &self,
+        mesh: &MeshInner,
+        a: Vector3<f32>,
+        b: Vector3<f32>,
+    ) -> Option<Hit> {
         let ray = Ray {
             origin: a,
             direction: b - a,
@@ -109,7 +108,7 @@ impl BvhNode {
     pub fn intersect<Type: Primitive>(
         &self,
         arena: &[BvhNode],
-        mesh: &Mesh,
+        mesh: &MeshInner,
         ray: Ray,
         out: &mut Hit,
     ) {
@@ -122,7 +121,7 @@ impl BvhNode {
 
         match self {
             BvhNode::Leaf { faces, .. } => faces.iter().for_each(|&face| {
-                let triangle = (mesh.face_verts_raw(face), mesh.normal(face));
+                let triangle = (mesh.face(face), mesh.normal(face));
                 if let Some(hit) = triangle_intersection::<Type>(triangle, ray)
                     && hit.0.abs() < out.t.abs()
                 {
@@ -152,14 +151,14 @@ impl BvhNode {
         }
     }
 
-    pub fn closest(&self, arena: &[BvhNode], mesh: &Mesh, point: Vector3<f32>, out: &mut Hit) {
+    pub fn closest(&self, arena: &[BvhNode], mesh: &MeshInner, point: Vector3<f32>, out: &mut Hit) {
         if self.bounds().distance(point) >= out.t {
             return;
         }
 
         match self {
             BvhNode::Leaf { faces, .. } => faces.iter().for_each(|&face| {
-                let position = closest_point(mesh.face_verts_raw(face), point);
+                let position = closest_point(mesh.face(face), point);
                 let t = (position - point).magnitude_squared();
                 if t < out.t {
                     *out = Hit { position, t, face };

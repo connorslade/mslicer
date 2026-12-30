@@ -78,7 +78,7 @@ impl App {
             preview_models.push(PreviewModel::for_model(device, &mut model));
 
             // slicing
-            let (mut mesh, exposure) = (model.mesh, model.exposure);
+            let (mut mesh, exposure) = (model.placed_mesh(), model.exposure);
             let offset = (platform / 2.0).push(-slice_height / 2.0);
 
             transform_mesh(&mut mesh, mm_to_px, offset);

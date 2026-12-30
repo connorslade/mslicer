@@ -50,7 +50,7 @@ pub fn interface(app: &mut PopupApp, ui: &mut Ui) -> bool {
                 let models = (app.project.models.iter())
                     .filter(|m| !m.hidden)
                     .map(|m| SlicerModel {
-                        mesh: m.mesh.clone(),
+                        mesh: m.placed_mesh(),
                         bounds: m.bounds.clone(),
                         exposure: 255,
                     })

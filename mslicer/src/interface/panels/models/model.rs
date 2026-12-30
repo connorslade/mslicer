@@ -12,7 +12,6 @@ use egui_phosphor::regular::{
     EYE_SLASH, FLOPPY_DISK_BACK, FOLDER_DASHED, INFO, LINE_SEGMENT, LINK_BREAK, LINK_SIMPLE,
     SUBTRACT_SQUARE, SWAP, TRASH, VECTOR_THREE, WARNING,
 };
-use nalgebra::Vector3;
 
 use crate::{
     core::{
@@ -21,7 +20,7 @@ use crate::{
         history::ModelChange,
         project::{
             Collection, RenameState,
-            model::{MeshUnit, MeshWarnings},
+            model::{MeshWarnings, transform::MeshUnit},
         },
     },
     interface::{
@@ -185,9 +184,10 @@ pub fn model_properties(
             ui.button(concatcp!(ARROW_LINE_DOWN, " Align to Bed")),
             Keybind::Align,
         ) {
-            let old_pos = model.mesh.position();
-            app.history.track_model(id, ModelChange::Position(old_pos));
-
+            // todo: integrate model with history tracking, like return model
+            // changes from mutators
+            app.history
+                .track_model(id, ModelChange::Position(model.transform().position));
             model.align_to_bed();
         }
 
@@ -237,7 +237,7 @@ pub fn model_properties(
                         .button(format!("{} ({})", format.name(), format.extension()))
                         .clicked()
                     {
-                        let mesh = model.mesh.inner().clone();
+                        let mesh = model.mesh.clone();
                         app.tasks.add(FileDialog::save_file(
                             ("Mesh", &[format.extension()]),
                             move |_app, path, tasks| {
@@ -257,41 +257,37 @@ pub fn model_properties(
             grid("model_props_grid").show(ui, |ui| {
                 ui.label("Position");
                 ui.horizontal(|ui| {
-                    let mut position = model.mesh.position();
-                    let editing = dragger::vec3(ui, position.as_mut(), |x| x);
+                    let mut transform = model.transform_mut(); // todo: any way to not duplicate this line a bunch
+                    let original = transform.position;
+                    let editing = dragger::vec3(ui, transform.position.as_mut(), |x| x);
                     history_tracked_model(
                         (editing, ui, &mut app.history),
-                        (id, || ModelChange::Position(model.mesh.position())),
+                        (id, || ModelChange::Position(original)),
                     );
-                    (editing && model.mesh.position() != position)
-                        .then(|| model.set_position(position));
                     ui.take_available_width();
                 });
                 ui.end_row();
 
                 ui.label("Scale");
-
                 ui.horizontal(|ui| {
-                    let factor = model.unit.conversion();
-                    let mut scale = model.mesh.scale() / factor;
-
-                    let editing = if model.ui.locked_scale {
-                        dragger::vec3_proportional(ui, scale.as_mut(), |x| {
+                    let locked_scale = model.ui.locked_scale;
+                    let mut transform = model.transform_mut();
+                    let original = transform.scale;
+                    let editing = if locked_scale {
+                        dragger::vec3_proportional(ui, transform.scale.as_mut(), |x| {
                             x.speed(0.01).range(0.001..=f32::MAX)
                         })
                     } else {
-                        dragger::vec3(ui, scale.as_mut(), |x| {
+                        dragger::vec3(ui, transform.scale.as_mut(), |x| {
                             x.speed(0.01).range(0.001..=f32::MAX)
                         })
                     };
                     history_tracked_model(
                         (editing, ui, &mut app.history),
-                        (id, || ModelChange::Scale(model.mesh.scale())),
+                        (id, || ModelChange::Scale(original)),
                     );
 
-                    scale *= factor;
-                    (editing && model.mesh.scale() != scale).then(|| model.set_scale(scale));
-
+                    drop(transform);
                     model.ui.locked_scale ^= ui
                         .button([LINK_BREAK, LINK_SIMPLE][model.ui.locked_scale as usize])
                         .clicked();
@@ -299,18 +295,17 @@ pub fn model_properties(
                 ui.end_row();
 
                 ui.label("Rotation");
-                let mut rotation = rad_to_deg(model.mesh.rotation());
-                let editing = dragger::vec3(ui, rotation.as_mut(), |x| x.suffix("°"));
-                history_tracked_model(
-                    (editing, ui, &mut app.history),
-                    (id, || ModelChange::Rotation(model.mesh.rotation())),
-                );
-
-                if editing {
-                    let rad = deg_to_rad(rotation);
-                    (model.mesh.rotation() != rad).then(|| model.set_rotation(rad));
+                {
+                    let mut transform = model.transform_mut();
+                    let original = transform.rotation;
+                    let editing = dragger::vec3(ui, transform.rotation.as_mut(), |x| {
+                        x.custom_formatter(|val, _| format!("{:.2}°", val.to_degrees()))
+                    });
+                    history_tracked_model(
+                        (editing, ui, &mut app.history),
+                        (id, || ModelChange::Rotation(original)),
+                    );
                 }
-
                 ui.end_row();
 
                 ui.label("Color");
@@ -341,24 +336,18 @@ pub fn model_properties(
                 ui.label(INFO).on_hover_text(UNIT_TIP);
             });
             ui.horizontal(|ui| {
-                let last_factor = model.unit.conversion();
+                let mut transform = model.transform_mut();
                 ComboBox::from_id_salt("units")
-                    .selected_text(model.unit.name())
+                    .selected_text(transform.unit.name())
                     .show_ui(ui, |ui| {
                         for unit in MeshUnit::ALL {
-                            ui.selectable_value(&mut model.unit, unit, unit.name());
+                            ui.selectable_value(&mut transform.unit, unit, unit.name());
                         }
                     });
 
-                if let MeshUnit::Custom(factor) = &mut model.unit {
+                if let MeshUnit::Custom(factor) = &mut transform.unit {
                     DragValue::new(factor).speed(0.1).ui(ui);
                     ui.label(INFO).on_hover_text(CUSTOM_UNIT_TIP);
-                }
-
-                let factor = model.unit.conversion();
-                if factor != last_factor {
-                    let scale = model.mesh.scale() * factor / last_factor;
-                    model.set_scale(scale);
                 }
             });
 
@@ -386,8 +375,9 @@ pub fn model_properties(
             ui.horizontal(|ui| {
                 ui.label(format!(
                     "{} ({:.2} MiB)",
-                    separate_thousands(model.mesh.face_count()),
-                    model.mesh.memory_size() as f32 / B_PER_MIB as f32
+                    separate_thousands(model.mesh.faces.len()),
+                    /*model.mesh.memory_size() as f32*/
+                    f32::NAN / B_PER_MIB as f32 // TODO!!!
                 ));
                 ui.take_available_width();
             });
@@ -400,12 +390,4 @@ pub fn model_properties(
             }
         });
     });
-}
-
-fn rad_to_deg(pos: Vector3<f32>) -> Vector3<f32> {
-    pos.map(|x| x.to_degrees())
-}
-
-fn deg_to_rad(pos: Vector3<f32>) -> Vector3<f32> {
-    pos.map(|x| x.to_radians())
 }

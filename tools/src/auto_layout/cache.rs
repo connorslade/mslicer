@@ -3,10 +3,7 @@ use std::{collections::HashMap, f32::consts::TAU, sync::Arc};
 use common::geometry::convex_hull;
 use itertools::Itertools;
 use nalgebra::{Rotation2, Vector2};
-use slicer::geometry::{
-    bounds::Bounds2D,
-    mesh::{Mesh, MeshId},
-};
+use slicer::geometry::{bounds::Bounds2D, mesh::MeshId};
 
 use crate::auto_layout::StaticTransformation;
 
@@ -109,14 +106,6 @@ impl CacheEntry {
         Self {
             mesh,
             transformation,
-            rotation: 0,
-        }
-    }
-
-    pub fn from_mesh(mesh: &Mesh) -> Self {
-        Self {
-            mesh: mesh.mesh_id(),
-            transformation: StaticTransformation::from_mesh(mesh),
             rotation: 0,
         }
     }

@@ -97,7 +97,7 @@ impl Task for ProjectLoad {
             let mut seen_meshes = HashSet::new();
             for (i, model) in app.project.models.iter_mut().enumerate() {
                 // Only spawn these tasks one per mesh, not per instance
-                if seen_meshes.insert(model.mesh.mesh_id()) {
+                if seen_meshes.insert(model.mesh_id()) {
                     result = result.with_task(MeshAnalysis::new(model));
                 }
 
@@ -105,7 +105,7 @@ impl Task for ProjectLoad {
                     " {} Loaded model `{}` with {} faces",
                     if i + 1 < count { "│" } else { "└" },
                     model.name,
-                    model.mesh.face_count()
+                    model.mesh.faces.len()
                 );
             }
 

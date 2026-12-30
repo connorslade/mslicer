@@ -116,7 +116,7 @@ impl SupportPipeline {
             return;
         };
 
-        let (vertices, indices) = gpu_mesh(mesh);
+        let (vertices, indices) = gpu_mesh(mesh.inner());
         self.vertex_buffer
             .write_slice(gcx, bytemuck::cast_slice::<_, u8>(vertices));
         self.index_buffer.write_slice(gcx, indices);

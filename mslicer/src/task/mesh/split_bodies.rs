@@ -29,9 +29,9 @@ impl SplitBodies {
         Self {
             parent: model.id,
             handle: TaskThread::spawn(clone!([progress], move || {
-                let mut clusters = ArrayCluster::new(mesh.vertex_count());
-                progress.set_total(mesh.face_count() as u64 * 3);
-                for [a, b, c] in mesh.faces() {
+                let mut clusters = ArrayCluster::new(mesh.vertices.len());
+                progress.set_total(mesh.faces.len() as u64 * 3);
+                for [a, b, c] in mesh.faces.iter() {
                     for (&a, &b) in [(a, b), (b, c), (c, a)] {
                         clusters.union(a, b);
                         progress.add_complete(1);
@@ -49,14 +49,14 @@ impl SplitBodies {
                             *new
                         } else {
                             let new = verts.len() as u32;
-                            verts.push(mesh.vertices()[old as usize]);
+                            verts.push(mesh.vertices[old as usize]);
                             vert_cache.insert(old, new);
                             new
                         }
                     };
 
                     // if {a, b, c} ∈ body
-                    for f @ [a, ..] in mesh.faces() {
+                    for f @ [a, ..] in mesh.faces.iter() {
                         body.contains(a).then(|| faces.push(f.map(&mut vert)));
                     }
 

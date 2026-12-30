@@ -3,12 +3,15 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use common::serde::{Deserializer, SerdeExt, Serializer};
 use nalgebra::Vector3;
-use slicer::geometry::mesh::{Mesh, MeshInner};
+use slicer::geometry::mesh::MeshInner;
 
 use crate::core::{
     project::{
         Collection, CollectionId, RenameState,
-        model::{MeshUnit, Model},
+        model::{
+            Model,
+            transform::{MeshUnit, Transform},
+        },
     },
     storage::Serde,
 };
@@ -35,30 +38,31 @@ impl ModelInfo {
             mesh,
             collection: model.collection,
             name: model.name.to_owned(),
-            unit: model.unit,
+            unit: model.transform().unit,
             color: model.color.into(),
             exposure: model.exposure,
             hidden: model.hidden,
-            position: model.mesh.position(),
-            scale: model.mesh.scale(),
-            rotation: model.mesh.rotation(),
+            position: model.transform().position,
+            scale: model.transform().scale,
+            rotation: model.transform().rotation,
         }
     }
 
     pub fn into_model(self, meshes: &[Arc<MeshInner>]) -> Model {
-        let mut mesh = Mesh::from_inner(meshes[self.mesh as usize].clone());
-        mesh.set_position_unchecked(self.position);
-        mesh.set_scale_unchecked(self.scale);
-        mesh.set_rotation_unchecked(self.rotation);
-        mesh.update_transformation_matrix();
+        let mesh = meshes[self.mesh as usize].clone();
+        let transform = Transform {
+            position: self.position,
+            scale: self.scale,
+            rotation: self.rotation,
+            unit: self.unit,
+        };
 
-        Model::from_mesh(mesh)
+        Model::new(mesh, transform)
             .with_name(self.name)
             .with_color(self.color.into())
             .with_exposure(self.exposure)
             .with_hidden(self.hidden)
             .with_collection(self.collection)
-            .with_unit(self.unit)
     }
 }
 

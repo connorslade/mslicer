@@ -66,7 +66,7 @@ impl MemoryBreakdown {
     pub fn create(app: &mut App) -> Self {
         let mut mesh = HashMap::new();
         for model in app.project.models.iter() {
-            mesh.entry(model.mesh.mesh_id())
+            mesh.entry(model.mesh_id())
                 .or_insert_with(|| model.mesh_memory_size());
         }
 

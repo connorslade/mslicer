@@ -44,13 +44,13 @@ impl Project {
 
         ser.write_u32_be(self.models.len() as u32);
         for model in self.models.iter() {
-            let id = model.mesh.mesh_id();
+            let id = model.mesh_id();
             let mesh = match map.get(&id) {
                 Some(mesh) => *mesh,
                 None => {
                     let mesh = map.len() as u32;
-                    meshes.push(model.mesh.inner().clone());
-                    total += model.mesh.vertex_count() + model.mesh.face_count();
+                    meshes.push(model.mesh.clone());
+                    total += model.mesh.vertices.len() + model.mesh.faces.len();
                     map.insert(id, mesh);
                     mesh
                 }

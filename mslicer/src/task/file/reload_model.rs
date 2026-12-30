@@ -1,11 +1,11 @@
-use std::{fs::File, io::BufReader, mem, path::PathBuf};
+use std::{fs::File, io::BufReader, mem, path::PathBuf, sync::Arc};
 
 use anyhow::Context;
 use clone_macro::clone;
 use common::{progress::Progress, serde::ReaderDeserializer};
 use mesh_format::{Format, load_mesh};
 
-use slicer::geometry::mesh::Mesh;
+use slicer::geometry::mesh::MeshInner;
 use tracing::info;
 
 use crate::{
@@ -15,7 +15,7 @@ use crate::{
 
 pub struct ReloadModel {
     progress: Progress,
-    handle: TaskThread<Mesh>,
+    handle: TaskThread<MeshInner>,
 
     model: ModelId,
     path: PathBuf,
@@ -34,7 +34,10 @@ impl ReloadModel {
         Self {
             handle: TaskThread::spawn(clone!([progress], move || {
                 let mesh = load_mesh(des, format, &progress).unwrap();
-                Mesh::new_boxed_centered(mesh.verts, mesh.faces)
+                MeshInner {
+                    vertices: mesh.verts,
+                    faces: mesh.faces,
+                }
             })),
             progress,
 
@@ -51,12 +54,12 @@ impl Task for ReloadModel {
             info!(
                 "Reloaded model `{}` with {} faces",
                 self.name,
-                mesh.face_count()
+                mesh.faces.len()
             );
 
             if let Some(model) = app.project.model(self.model) {
                 app.config.ui.recents.add_recent(self.path.to_path_buf());
-                model.replace_mesh(mesh, Some(mem::take(&mut self.path)));
+                model.replace_mesh(Arc::new(mesh), Some(mem::take(&mut self.path)));
                 PollResult::complete().with_task(MeshAnalysis::new(model))
             } else {
                 PollResult::complete()

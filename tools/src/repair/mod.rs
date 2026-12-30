@@ -2,7 +2,7 @@ use std::fmt::Debug;
 
 use common::progress::Progress;
 use nalgebra::Vector3;
-use slicer::geometry::mesh::{HalfEdgeMesh, Mesh};
+use slicer::geometry::mesh::{HalfEdgeMesh, MeshInner};
 
 mod degenerative;
 mod holes;
@@ -16,7 +16,7 @@ pub struct MeshRepair {
 }
 
 pub struct RepairResult {
-    pub mesh: Mesh,
+    pub mesh: MeshInner,
 
     pub unwelded_vertices: u64,
     pub degenerative_faces: u64,
@@ -32,13 +32,13 @@ struct RepairState {
 }
 
 impl MeshRepair {
-    pub fn repair(&self, mesh: &Mesh, progress: &Progress) -> RepairResult {
+    pub fn repair(&self, mesh: &MeshInner, progress: &Progress) -> RepairResult {
         progress.set_total(6);
 
         // mesh must be cloned since it will be modified
         let mut state = RepairState {
-            vertices: mesh.vertices().to_vec(),
-            faces: mesh.faces().to_vec(),
+            vertices: mesh.vertices.to_vec(),
+            faces: mesh.faces.to_vec(),
         };
 
         let unwelded_vertices = self.repair_unwelded_vertices(&mut state);
@@ -53,14 +53,11 @@ impl MeshRepair {
         let holes = self.repair_holes(&mut state, &half_edge);
         progress.add_complete(1);
 
-        let mut out = Mesh::new(state.vertices, state.faces);
-        out.set_position(mesh.position());
-        out.set_rotation(mesh.rotation());
-        out.set_scale(mesh.scale());
+        let mesh = MeshInner::new(state.vertices, state.faces);
         progress.set_finished();
 
         RepairResult {
-            mesh: out,
+            mesh,
 
             unwelded_vertices,
             degenerative_faces,

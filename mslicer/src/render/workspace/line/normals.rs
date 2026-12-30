@@ -47,15 +47,16 @@ fn generate_normals(models: &[Model]) -> Vec<Line> {
     let mut lines = Vec::new();
 
     for model in models.iter().filter(|x| !x.hidden) {
-        let (face, vertices) = (model.mesh.faces(), model.mesh.vertices());
+        let transform = model.transform();
+        let mesh = &model.mesh;
 
-        for (idx, &face) in face.iter().enumerate() {
+        for (idx, &face) in mesh.faces.iter().enumerate() {
             let center = (face.iter())
-                .map(|&idx| vertices[idx as usize])
+                .map(|&idx| mesh.vertices[idx as usize])
                 .sum::<Vector3<f32>>()
                 / 3.0;
-            let center = model.mesh.transform(&center);
-            let normal = model.mesh.transform_normal(&model.mesh.normal(idx));
+            let center = transform.transform(&center);
+            let normal = transform.transform_normal(&model.mesh.normal(idx));
 
             lines.push(Line::new(center, center + normal * 0.2).color(color));
         }

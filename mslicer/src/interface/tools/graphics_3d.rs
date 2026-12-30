@@ -27,7 +27,7 @@ pub fn interface(app: &mut PopupApp, ui: &mut Ui) -> bool {
 
     ui.centered_and_justified(|ui| {
         if ui.add_enabled(!slicing, Button::new("Generate")).clicked() {
-            tool.meshes = app.project.models.iter().map(|x| x.mesh.clone()).collect();
+            tool.meshes = app.project.models.iter().map(|x| x.placed_mesh()).collect();
 
             let camera = app.camera.clone();
             let step = TAU / tool.angles.max(1) as f32;

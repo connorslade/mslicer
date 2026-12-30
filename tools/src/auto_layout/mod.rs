@@ -1,8 +1,5 @@
 use nalgebra::{Vector2, Vector3};
-use slicer::geometry::{
-    bounds::Bounds2D,
-    mesh::{Mesh, MeshId},
-};
+use slicer::geometry::{bounds::Bounds2D, mesh::MeshId};
 
 mod annealing;
 mod cache;
@@ -46,11 +43,11 @@ pub enum Objective {
 }
 
 impl Model {
-    pub fn from_mesh(mesh: &Mesh, model: u32) -> Self {
+    pub fn new(mesh: MeshId, transformation: StaticTransformation, model: u32) -> Self {
         Self {
             model,
-            mesh: mesh.mesh_id(),
-            transformation: StaticTransformation::from_mesh(mesh),
+            mesh,
+            transformation,
 
             position: Vector2::zeros(),
             rotation: 0.0,
@@ -63,9 +60,8 @@ impl Model {
 }
 
 impl StaticTransformation {
-    pub fn from_mesh(mesh: &Mesh) -> Self {
-        let (scale, rotation) = (mesh.scale(), mesh.rotation());
-
+    /// Only XY
+    pub fn new(scale: Vector2<f32>, rotation: Vector2<f32>) -> Self {
         Self {
             scale: [scale.x.to_bits(), scale.y.to_bits()],
             rotation: [rotation.x.to_bits(), rotation.y.to_bits()],

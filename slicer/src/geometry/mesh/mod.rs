@@ -119,29 +119,6 @@ impl Mesh {
         self.faces().len()
     }
 
-    pub fn is_defective(&self, progress: Progress) -> bool {
-        let mut edges = HashMap::<_, u32>::new();
-
-        progress.set_total(self.face_count() as u64);
-        for [a, b, c] in self.faces() {
-            progress.add_complete(1);
-            for (a, b) in [(a, b), (b, c), (c, a)] {
-                *edges.entry((a.min(b), a.max(b))).or_default() += 1;
-            }
-        }
-
-        progress.set_finished();
-        for count in edges.values() {
-            // Allows edges to be connected to an even number of triangle faces.
-            // In these cases the mesh is not manifold but will still slice.
-            if *count % 2 != 0 {
-                return true;
-            }
-        }
-
-        false
-    }
-
     /// Updates the internal transformation matrices. This is called
     /// automatically if you use [`Mesh::set_position`], [`Mesh::set_scale`], or
     /// [`Mesh::set_rotation`], but you will need to call it manually if you use
@@ -255,6 +232,51 @@ impl Mesh {
 impl MeshId {
     pub fn for_mesh_inner(mesh: &Arc<MeshInner>) -> Self {
         Self(Arc::as_ptr(mesh) as usize)
+    }
+}
+
+impl MeshInner {
+    pub fn new(vertices: Vec<Vector3<f32>>, faces: Vec<[u32; 3]>) -> Self {
+        Self {
+            vertices: vertices.into_boxed_slice(),
+            faces: faces.into_boxed_slice(),
+        }
+    }
+
+    pub fn new_boxed(vertices: Box<[Vector3<f32>]>, faces: Box<[[u32; 3]]>) -> Self {
+        Self { vertices, faces }
+    }
+
+    pub fn face(&self, face: usize) -> [Vector3<f32>; 3] {
+        self.faces[face].map(|i| self.vertices[i as usize])
+    }
+
+    pub fn normal(&self, face: usize) -> Vector3<f32> {
+        let [a, b, c] = self.face(face);
+        (c - b).cross(&(a - b)).normalize()
+    }
+
+    pub fn is_defective(&self, progress: Progress) -> bool {
+        let mut edges = HashMap::<_, u32>::new();
+
+        progress.set_total(self.faces.len() as u64);
+        for [a, b, c] in self.faces.iter() {
+            progress.add_complete(1);
+            for (a, b) in [(a, b), (b, c), (c, a)] {
+                *edges.entry((a.min(b), a.max(b))).or_default() += 1;
+            }
+        }
+
+        progress.set_finished();
+        for count in edges.values() {
+            // Allows edges to be connected to an even number of triangle faces.
+            // In these cases the mesh is not manifold but will still slice.
+            if *count % 2 != 0 {
+                return true;
+            }
+        }
+
+        false
     }
 }
 

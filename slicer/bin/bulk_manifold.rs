@@ -8,7 +8,7 @@ use anyhow::{Context, Result};
 use common::{progress::Progress, serde::ReaderDeserializer};
 use mesh_format::Format;
 use rayon::iter::{ParallelBridge, ParallelIterator};
-use slicer::geometry::mesh::Mesh;
+use slicer::geometry::mesh::MeshInner;
 
 fn main() -> Result<()> {
     let dir = (env::args().skip(1).next()).context("No directory specified.")?;
@@ -24,7 +24,7 @@ fn main() -> Result<()> {
                 let des = ReaderDeserializer::new(BufReader::new(File::open(path).unwrap()));
 
                 let mesh = mesh_format::load_mesh(des, format, &Progress::new()).unwrap();
-                let mesh = Mesh::new_boxed(mesh.verts, mesh.faces);
+                let mesh = MeshInner::new_boxed(mesh.verts, mesh.faces);
 
                 if mesh.is_defective(Progress::new()) {
                     let name = path.file_name().unwrap().to_string_lossy();

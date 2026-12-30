@@ -403,10 +403,8 @@ fn menu_button((ui, app, ctx): (&mut Ui, &mut App, &Context), shortcut: &Shortcu
 fn collect_instances(app: &mut App) {
     let mut instances = HashMap::<_, Vec<_>>::new();
     for model in app.project.models.iter().filter(|x| x.collection.is_none()) {
-        instances
-            .entry(model.mesh.mesh_id())
-            .or_default()
-            .push(model.id);
+        let mesh = model.mesh_id();
+        instances.entry(mesh).or_default().push(model.id);
     }
 
     for (_, v) in instances.iter().filter(|(_, v)| v.len() > 1) {

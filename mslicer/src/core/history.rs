@@ -130,7 +130,7 @@ impl History {
 
     pub fn track(&mut self, action: Change) {
         if let Change::ModelRemoved { model, .. } = &action
-            && (model.mesh.memory_size() / B_PER_MIB) as u32 > self.max_mesh_size
+            && (/*model.mesh.memory_size() */0 / B_PER_MIB) as u32 > self.max_mesh_size
         {
             return;
         }
@@ -148,7 +148,7 @@ impl History {
         let mut models = 0;
         for action in self.history.iter().chain(self.future.iter()) {
             if let Change::ModelRemoved { model, .. } = action
-                && !loaded_models.contains_key(&model.mesh.mesh_id())
+                && !loaded_models.contains_key(&model.mesh_id())
             {
                 models += model.mesh_memory_size();
             }
@@ -350,20 +350,14 @@ impl ModelChange {
             Self::Name(name) => Self::Name(mem::replace(&mut model.name, name)),
             Self::Color(color) => Self::Color(mem::replace(&mut model.color, color)),
             Self::Hidden(hide) => Self::Hidden(mem::replace(&mut model.hidden, hide)),
-            Self::Position(matrix) => {
-                let old = model.mesh.position();
-                model.set_position(matrix);
-                Self::Position(old)
+            Self::Position(position) => {
+                Self::Position(mem::replace(&mut model.transform_mut().position, position))
             }
-            Self::Scale(matrix) => {
-                let old = model.mesh.scale();
-                model.set_scale(matrix);
-                Self::Scale(old)
+            Self::Scale(scale) => {
+                Self::Scale(mem::replace(&mut model.transform_mut().scale, scale))
             }
-            Self::Rotation(matrix) => {
-                let old = model.mesh.rotation();
-                model.set_rotation(matrix);
-                Self::Rotation(old)
+            Self::Rotation(rotation) => {
+                Self::Rotation(mem::replace(&mut model.transform_mut().rotation, rotation))
             }
             Self::RelativeExposure(exposure) => {
                 Self::RelativeExposure(mem::replace(&mut model.exposure, exposure))

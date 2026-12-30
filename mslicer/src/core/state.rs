@@ -114,9 +114,9 @@ impl PreviewModel {
     pub fn for_model(device: &Device, model: &mut Model) -> Self {
         Self {
             mesh: model.get_buffers(device).clone(),
-            faces: model.mesh.face_count(),
+            faces: model.mesh.faces.len(),
 
-            transform: *model.mesh.transformation_matrix(),
+            transform: *model.transform().matrix(),
             color: model.color.to_srgb(),
         }
     }

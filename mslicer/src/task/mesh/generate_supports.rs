@@ -34,7 +34,7 @@ impl GenerateSupports {
         if let Some(half_ege) = model.half_edge.clone()
             && let Some(bvh) = model.bvh.clone()
         {
-            let mesh = model.mesh.clone();
+            let mesh = model.placed_mesh();
             return Some(Self {
                 model: model.id,
                 preset: support,

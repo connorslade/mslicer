@@ -94,7 +94,7 @@ impl BasisPipeline {
         });
 
         let mesh = generate_axis_mesh();
-        let (vertex_buffer, index_buffer) = gpu_mesh_buffers(device, &mesh);
+        let (vertex_buffer, index_buffer) = gpu_mesh_buffers(device, &mesh.inner());
 
         Self {
             render_pipeline,

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use clone_macro::clone;
 use common::progress::Progress;
 use tools::repair::{self, RepairResult};
@@ -53,7 +55,7 @@ impl Task for MeshRepair {
                 };
 
                 let has_defects = result.any_defects();
-                has_defects.then(|| model.replace_mesh(result.mesh, None));
+                has_defects.then(|| model.replace_mesh(Arc::new(result.mesh), None));
                 Popup::new("Repair Report", move |_app, ui| {
                     let mut close = false;
                     if has_defects {

@@ -11,28 +11,34 @@ use wgpu::Device;
 
 use slicer::geometry::{
     bounds::Bounds3D,
-    mesh::{HalfEdgeMesh, Mesh},
+    mesh::{HalfEdgeMesh, Mesh, MeshId, MeshInner},
     partitioning::Bvh,
 };
 
 use crate::{
-    core::project::{CollectionId, RenameState, supports::Supports},
+    core::project::{
+        CollectionId, RenameState,
+        model::transform::{ModelTransform, ModelTransformGuard, Transform},
+        supports::Supports,
+    },
     render::util::MeshBuffers,
 };
+
+pub mod transform;
 
 pub struct Model {
     pub name: String,
     pub id: ModelId,
     pub collection: Option<CollectionId>,
 
-    pub mesh: Mesh,
+    transform: ModelTransform,
+    pub mesh: Arc<MeshInner>,
     pub bounds: Bounds3D,
     pub bvh: Option<Arc<Bvh>>,
     pub half_edge: Option<Arc<HalfEdgeMesh>>,
     pub supports: Supports,
     base_volume: Option<CubicMilimeters>,
 
-    pub unit: MeshUnit,
     pub color: LinearRgb<f32>,
     pub exposure: u8,
     pub hidden: bool,
@@ -59,17 +65,9 @@ bitflags! {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum MeshUnit {
-    Millimeters,
-    Centimeters,
-    Meters,
-    Inches,
-    Custom(f32),
-}
-
 impl Model {
-    pub fn from_mesh(mesh: Mesh) -> Self {
+    pub fn new(mesh: Arc<MeshInner>, transform: Transform) -> Self {
+        let transform = ModelTransform::from(transform);
         Self {
             name: String::new(),
             id: ModelId::new(),
@@ -79,10 +77,10 @@ impl Model {
             bvh: None,
             half_edge: None,
             supports: Supports::default(),
-            bounds: Bounds3D::from_mesh(&mesh),
+            bounds: Bounds3D::from_verts_transformed(&mesh.vertices, transform.matrix()),
             mesh,
+            transform,
 
-            unit: MeshUnit::Millimeters,
             color: LinearRgb::splat(1.0),
             hidden: false,
             exposure: 255,
@@ -95,8 +93,32 @@ impl Model {
         }
     }
 
+    pub fn from_mesh(mesh: Mesh) -> Self {
+        Self::new(mesh.inner().clone(), Transform::from_mesh(&mesh))
+    }
+
+    pub fn mesh_id(&self) -> MeshId {
+        MeshId::for_mesh_inner(&self.mesh)
+    }
+
+    pub fn transform(&self) -> &ModelTransform {
+        &self.transform
+    }
+
+    /// Transformed normal
+    pub fn normal(&self, face: usize) -> Vector3<f32> {
+        self.transform.transform_normal(&self.mesh.normal(face))
+    }
+
+    pub fn transform_mut(&mut self) -> ModelTransformGuard<'_> {
+        self.oob_dirty = true; // todo: BAD!!!
+        ModelTransformGuard {
+            inner: &mut self.transform,
+        }
+    }
+
     pub fn volume(&self) -> Option<CubicMilimeters> {
-        let scale = self.mesh.scale();
+        let scale = &self.transform().scale;
         self.base_volume.map(|v| v * scale.x * scale.y * scale.z)
     }
 
@@ -125,11 +147,6 @@ impl Model {
         self
     }
 
-    pub fn with_unit(mut self, unit: MeshUnit) -> Self {
-        self.unit = unit;
-        self
-    }
-
     pub fn width_file(mut self, path: Option<PathBuf>) -> Self {
         self.file = path;
         self
@@ -154,23 +171,24 @@ impl Model {
         self.buffers.as_ref()
     }
 
+    pub fn placed_mesh(&self) -> Mesh {
+        let mut mesh = Mesh::from_inner(self.mesh.clone());
+        mesh.set_position_unchecked(self.transform.position);
+        mesh.set_scale_unchecked(self.transform.scale * self.transform.unit.conversion());
+        mesh.set_rotation_unchecked(self.transform.rotation);
+        mesh.update_transformation_matrix();
+
+        mesh
+    }
+
     pub fn get_buffers(&mut self, device: &Device) -> &MeshBuffers {
         (self.buffers.is_none())
             .then(|| self.buffers = Some(MeshBuffers::get_for(device, &self.mesh)));
         self.buffers.as_ref().unwrap()
     }
 
-    pub fn replace_mesh(&mut self, mesh: Mesh, file: Option<PathBuf>) {
-        let (position, scale, rotation) = (
-            self.mesh.position(),
-            self.mesh.scale(),
-            self.mesh.rotation(),
-        );
+    pub fn replace_mesh(&mut self, mesh: Arc<MeshInner>, file: Option<PathBuf>) {
         self.mesh = mesh;
-        self.mesh.set_position_unchecked(position);
-        self.mesh.set_scale_unchecked(scale);
-        self.mesh.set_rotation_unchecked(rotation);
-        self.mesh.update_transformation_matrix();
 
         self.file = file;
         self.warnings = MeshWarnings::empty();
@@ -185,28 +203,29 @@ impl Model {
     }
 
     pub fn mesh_memory_size(&self) -> usize {
-        self.mesh.memory_size()
-            + (self.bvh.as_ref().map(|x| x.memory_size())).unwrap_or_default()
-            + (self.half_edge.as_ref().map(|x| x.memory_size())).unwrap_or_default()
+        // TODO!
+        0
+        // self.mesh.memory_size()
+        //     + (self.bvh.as_ref().map(|x| x.memory_size())).unwrap_or_default()
+        //     + (self.half_edge.as_ref().map(|x| x.memory_size())).unwrap_or_default()
     }
 }
 
 impl Model {
     pub fn align_to_bed(&mut self) {
         let Bounds3D { min, .. } = self.bounds;
-
-        let pos = self.mesh.position() - Vector3::z() * min.z;
-        self.mesh.set_position(pos);
+        self.transform_mut().position -= Vector3::z() * min.z;
     }
 
     pub fn update_oob(&mut self, volume: &Vector3<Milimeters>) {
         self.supports.set_transform(
-            self.mesh.position(),
-            self.mesh.scale(),
-            self.mesh.rotation(),
+            self.transform.position,
+            self.transform.scale,
+            self.transform.rotation,
         );
 
-        let bounds @ Bounds3D { min, max } = Bounds3D::from_mesh(&self.mesh);
+        let bounds @ Bounds3D { min, max } =
+            Bounds3D::from_verts_transformed(&self.mesh.vertices, &self.transform.matrix());
         let half = volume.map(|x| x.raw()) / 2.0;
         self.bounds = bounds;
 
@@ -216,54 +235,8 @@ impl Model {
     }
 
     pub fn set_bounds_center(&mut self, center: Vector3<f32>) {
-        let current = self.bounds.center();
-        self.set_position(self.mesh.position() + center - current);
-    }
-
-    pub fn set_position(&mut self, pos: Vector3<f32>) {
-        self.mesh.set_position(pos);
-        self.oob_dirty = true;
-    }
-
-    pub fn set_scale(&mut self, scale: Vector3<f32>) {
-        self.mesh.set_scale(scale);
-        self.oob_dirty = true;
-    }
-
-    pub fn set_rotation(&mut self, rotation: Vector3<f32>) {
-        self.mesh.set_rotation(rotation);
-        self.oob_dirty = true;
-    }
-}
-
-impl MeshUnit {
-    pub const ALL: [Self; 5] = [
-        Self::Millimeters,
-        Self::Centimeters,
-        Self::Meters,
-        Self::Inches,
-        Self::Custom(1.0),
-    ];
-
-    pub fn name(&self) -> &str {
-        match self {
-            Self::Millimeters => "Millimeters",
-            Self::Centimeters => "Centimeters",
-            Self::Meters => "Meters",
-            Self::Inches => "Inches",
-            Self::Custom(_) => "Custom",
-        }
-    }
-
-    /// Conversion factor from self to millimeters
-    pub fn conversion(&self) -> f32 {
-        match self {
-            Self::Millimeters => 1.0,
-            Self::Centimeters => 10.0,
-            Self::Meters => 1000.0,
-            Self::Inches => 2.54,
-            Self::Custom(x) => *x,
-        }
+        let mut transform = self.transform_mut();
+        transform.position = center - transform.position;
     }
 }
 
@@ -281,7 +254,7 @@ impl Clone for Model {
             supports: Supports::default(),
             base_volume: self.base_volume,
 
-            unit: self.unit,
+            transform: self.transform.clone(),
             color: self.color,
             hidden: self.hidden,
             ui: self.ui.clone(),

@@ -23,9 +23,9 @@ pub struct BuildAccelerationStructures {
 impl BuildAccelerationStructures {
     pub fn new(model: &Model) -> Self {
         let progress = Progress::new();
-        let mesh = model.mesh.inner().clone();
+        let mesh = model.mesh.clone();
         Self {
-            mesh_id: model.mesh.mesh_id(),
+            mesh_id: model.mesh_id(),
             name: Some(model.name.clone()),
             handle: TaskThread::spawn(clone!([progress], move || {
                 let bvh = Bvh::build(&mesh, progress);
@@ -59,7 +59,7 @@ impl Task for BuildAccelerationStructures {
                 .project
                 .models
                 .iter_mut()
-                .filter(|x| x.mesh.mesh_id() == self.mesh_id)
+                .filter(|x| x.mesh_id() == self.mesh_id)
             {
                 model.bvh = Some(bvh.clone());
                 model.half_edge = Some(half_edge.clone());

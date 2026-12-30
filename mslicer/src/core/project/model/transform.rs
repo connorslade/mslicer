@@ -1,0 +1,163 @@
+use std::ops::{Deref, DerefMut};
+
+use nalgebra::{Matrix4, Vector3};
+use slicer::geometry::mesh::Mesh;
+use tools::auto_layout;
+
+#[derive(Clone)]
+pub struct Transform {
+    pub position: Vector3<f32>,
+    pub scale: Vector3<f32>,
+    pub rotation: Vector3<f32>,
+    pub unit: MeshUnit,
+}
+
+#[derive(Clone)]
+pub struct ModelTransform {
+    transform: Transform,
+
+    // won't necessarily match the expected transformation when contained within
+    // a ModelTransformGuard for mutation
+    matrix: Matrix4<f32>,
+    inv_matrix: Matrix4<f32>,
+    inv_t_matrix: Matrix4<f32>,
+}
+
+pub struct ModelTransformGuard<'a> {
+    pub(super) inner: &'a mut ModelTransform,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum MeshUnit {
+    Millimeters,
+    Centimeters,
+    Meters,
+    Inches,
+    Custom(f32),
+}
+
+impl Transform {
+    pub fn from_mesh(mesh: &Mesh) -> Self {
+        Self {
+            position: mesh.position(),
+            scale: mesh.scale(),
+            rotation: mesh.rotation(),
+            unit: MeshUnit::Millimeters,
+        }
+    }
+
+    /// Not cached!
+    pub fn matrix(&self) -> Matrix4<f32> {
+        Matrix4::new_translation(&self.position)
+            * Matrix4::new_nonuniform_scaling(&(self.scale * self.unit.conversion()))
+            * Matrix4::from_euler_angles(self.rotation.x, self.rotation.y, self.rotation.z)
+    }
+}
+
+impl ModelTransform {
+    pub fn matrix(&self) -> &Matrix4<f32> {
+        &self.matrix
+    }
+
+    pub fn transform(&self, point: &Vector3<f32>) -> Vector3<f32> {
+        (self.matrix * point.push(1.0)).xyz()
+    }
+
+    pub fn transform_normal(&self, normal: &Vector3<f32>) -> Vector3<f32> {
+        (self.inv_t_matrix * normal.to_homogeneous()).xyz()
+    }
+
+    pub fn inv_transform(&self, point: &Vector3<f32>) -> Vector3<f32> {
+        (self.inv_matrix * point.push(1.0)).xyz()
+    }
+
+    pub fn inv_transform_normal(&self, normal: &Vector3<f32>) -> Vector3<f32> {
+        (self.inv_matrix * normal.to_homogeneous()).xyz()
+    }
+
+    fn update(&mut self) {
+        self.matrix = self.transform.matrix();
+        self.inv_matrix = self.matrix.try_inverse().unwrap();
+        self.inv_t_matrix = self.inv_matrix.transpose();
+    }
+}
+
+impl MeshUnit {
+    pub const ALL: [Self; 5] = [
+        Self::Millimeters,
+        Self::Centimeters,
+        Self::Meters,
+        Self::Inches,
+        Self::Custom(1.0),
+    ];
+
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Millimeters => "Millimeters",
+            Self::Centimeters => "Centimeters",
+            Self::Meters => "Meters",
+            Self::Inches => "Inches",
+            Self::Custom(_) => "Custom",
+        }
+    }
+
+    /// Conversion factor from self to millimeters
+    pub fn conversion(&self) -> f32 {
+        match self {
+            Self::Millimeters => 1.0,
+            Self::Centimeters => 10.0,
+            Self::Meters => 1000.0,
+            Self::Inches => 2.54,
+            Self::Custom(x) => *x,
+        }
+    }
+}
+
+impl From<Transform> for ModelTransform {
+    fn from(transform: Transform) -> Self {
+        let matrix = transform.matrix();
+        let inv_matrix = matrix.try_inverse().unwrap_or_default();
+        let inv_t_matrix = inv_matrix.transpose();
+
+        Self {
+            transform,
+            matrix,
+            inv_matrix,
+            inv_t_matrix,
+        }
+    }
+}
+
+impl Into<auto_layout::StaticTransformation> for &Transform {
+    fn into(self) -> auto_layout::StaticTransformation {
+        auto_layout::StaticTransformation::new(self.scale.xy(), self.rotation.xy())
+    }
+}
+
+impl DerefMut for ModelTransformGuard<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.inner.transform
+    }
+}
+
+impl Deref for ModelTransformGuard<'_> {
+    type Target = Transform;
+
+    fn deref(&self) -> &Self::Target {
+        &self.inner.transform
+    }
+}
+
+impl Deref for ModelTransform {
+    type Target = Transform;
+
+    fn deref(&self) -> &Self::Target {
+        &self.transform
+    }
+}
+
+impl Drop for ModelTransformGuard<'_> {
+    fn drop(&mut self) {
+        self.inner.update();
+    }
+}

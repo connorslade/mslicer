@@ -102,9 +102,8 @@ pub fn ui(app: &mut App, ui: &mut Ui, ctx: &Context) {
                     && let Some(model) = app.project.model(hover.model)
                 {
                     let rotation = hover_rotation(model, hover.face as usize);
-
                     let center = model.bounds.center();
-                    model.set_rotation(rotation);
+                    model.transform_mut().rotation = rotation;
                     model.set_bounds_center(center);
                     model.align_to_bed();
                 }
@@ -259,14 +258,16 @@ fn paint_hover_overlay(ui: &mut Ui, app: &mut App, hover: GeometryHit, px: Pos2)
                             ui.end_row();
 
                             if detail && !hover.support {
+                                let face = hover.face as usize;
+
                                 ui.label("Face");
-                                let [a, b, c] = model.mesh.face(hover.face as usize);
-                                ui.label(format!("{} ({a}, {b}, {c})", hover.face));
+                                let [a, b, c] = model.mesh.face(face);
+                                ui.label(format!("{face} ({a}, {b}, {c})"));
                                 ui.end_row();
 
                                 ui.label("Normal");
-                                let normal = model.mesh.normal(hover.face as usize);
-                                let transformed_normal = model.mesh.transform_normal(&normal);
+                                let normal = model.mesh.normal(face);
+                                let transformed_normal = model.normal(face);
                                 ui.vertical(|ui| {
                                     ui.label(format_vector(&normal));
 

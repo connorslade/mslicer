@@ -1,4 +1,4 @@
-use std::{cmp::Reverse, iter, sync::atomic::Ordering};
+use std::{cmp::Reverse, iter, ops::Deref, sync::atomic::Ordering};
 
 use common::{geometry::convex_hull, units::Milimeter};
 use egui::{
@@ -9,7 +9,7 @@ use nalgebra::{Rotation3, Scale3, Vector2};
 use tools::auto_layout::{self, Hull, LayoutCache, Objective, Placement, Rotation};
 
 use crate::{
-    core::project::model::Model,
+    core::project::model::{Model, transform::Transform},
     interface::{components::grid, popup::PopupApp},
 };
 
@@ -156,17 +156,23 @@ pub fn layout_cache(padding: f32, models: &[Model]) -> (LayoutCache, Vec<auto_la
     let mut cache = LayoutCache::new(padding);
 
     for model in models.iter().filter(|x| !x.hidden) {
-        let layout_model = auto_layout::Model::from_mesh(&model.mesh, model.id.raw());
+        let layout_model = auto_layout::Model::new(
+            model.mesh_id(),
+            model.transform().deref().into(),
+            model.id.raw(),
+        );
         let entry = layout_model.entry();
         out.push(layout_model);
 
         cache.populate_hull(entry, || {
-            let (rotation, scale) = (model.mesh.rotation(), model.mesh.scale());
+            let Transform {
+                scale, rotation, ..
+            } = model.transform().deref();
 
             let rotate = Rotation3::from_euler_angles(rotation.x, rotation.y, 0.0);
             let scale = Scale3::new(scale.x, scale.y, 1.0);
 
-            let points = (model.mesh.vertices().iter())
+            let points = (model.mesh.vertices.iter())
                 .map(|x| (scale * (rotate * x)).xy())
                 .collect::<Vec<_>>();
             Hull::new(convex_hull(&points))
@@ -179,10 +185,9 @@ pub fn layout_cache(padding: f32, models: &[Model]) -> (LayoutCache, Vec<auto_la
 
 pub fn apply_placement(models: &mut [Model], placement: &Placement) {
     if let Some(model) = models.iter_mut().find(|x| x.id.raw() == placement.model) {
-        let new_position = placement.position.xy().push(model.mesh.position().z);
-        let new_rotation = model.mesh.rotation().xy().push(placement.rotation);
-        model.mesh.set_position(new_position);
-        model.mesh.set_rotation(new_rotation);
+        let mut transform = model.transform_mut();
+        transform.position = placement.position.xy().push(transform.position.z);
+        transform.rotation = transform.rotation.xy().push(placement.rotation);
     }
 }
 

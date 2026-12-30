@@ -1,6 +1,8 @@
+use std::sync::Arc;
+
 use clone_macro::clone;
 use common::progress::Progress;
-use slicer::geometry::mesh::Mesh;
+use slicer::geometry::mesh::MeshInner;
 
 use crate::{
     core::project::model::{Model, ModelId},
@@ -9,7 +11,7 @@ use crate::{
 
 pub struct FlipWinding {
     progress: Progress,
-    handle: TaskThread<Mesh>,
+    handle: TaskThread<MeshInner>,
 
     model: ModelId,
 }
@@ -17,7 +19,7 @@ pub struct FlipWinding {
 impl FlipWinding {
     pub fn new(model: &Model) -> Self {
         let progress = Progress::new();
-        let mesh = model.mesh.inner().clone();
+        let mesh = model.mesh.clone();
         let model = model.id;
 
         let handle = TaskThread::spawn(clone!([progress], move || {
@@ -29,7 +31,10 @@ impl FlipWinding {
             }
 
             progress.set_finished();
-            Mesh::new_boxed(mesh.vertices.clone(), flipped.into_boxed_slice())
+            MeshInner {
+                vertices: mesh.vertices.clone(),
+                faces: flipped.into_boxed_slice(),
+            }
         }));
 
         Self {
@@ -49,7 +54,7 @@ impl Task for FlipWinding {
                     return PollResult::complete();
                 };
 
-                model.replace_mesh(mesh, None);
+                model.replace_mesh(Arc::new(mesh), None);
                 PollResult::complete()
             })
     }

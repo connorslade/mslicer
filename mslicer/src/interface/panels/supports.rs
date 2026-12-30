@@ -4,7 +4,7 @@ use common::units::Milimeter;
 use const_format::concatcp;
 use egui::{Button, ComboBox, Context, DragValue, Ui, Widget};
 use egui_phosphor::regular::{LINE_SEGMENT, SELECTION_INVERSE, SPARKLE, TRASH};
-use slicer::geometry::mesh::MeshBuilder;
+use slicer::geometry::mesh::{MeshBuilder, MeshId};
 use tools::supports::{auto::route_support, mesh::SupportPreset};
 
 use crate::{
@@ -175,11 +175,11 @@ pub fn ui(app: &mut App, ui: &mut Ui, _ctx: &Context) {
 }
 
 fn generate_support(app: &mut App, model: usize) {
-    let default_lift = app.project.support.default_lift.get::<Milimeter>();
-
     let model = &mut app.project.models[model];
-    let pos = model.mesh.position();
-    model.set_position(pos.xy().push(pos.z.max(default_lift)));
+
+    let pos = model.transform().position;
+    let default_lift = app.project.support.default_lift.get::<Milimeter>();
+    model.transform_mut().position = pos.xy().push(pos.z.max(default_lift));
 
     let placement = app.project.support.auto_placement.clone();
     let support = app.project.support.preset.clone();
@@ -206,23 +206,29 @@ pub fn manual_support_placement(app: &mut App, clicked: bool) {
             continue;
         };
 
-        let Some(intersection) = bvh.intersect_ray(&model.mesh, pos, dir) else {
+        let transform = model.transform();
+        let Some(intersection) = bvh.intersect_ray(
+            &model.mesh,
+            transform.inv_transform(&pos),
+            transform.inv_transform_normal(&dir),
+        ) else {
             continue;
         };
 
         let config = &app.project.support.preset;
         let tip_r = config.tip_radius.get::<Milimeter>();
 
-        let normal = (model.mesh).transform_normal(&model.mesh.normal(intersection.face));
+        let normal = model.normal(intersection.face);
         if normal.z > 0.0 {
             continue;
         }
 
-        let intersection = model.mesh.transform(&intersection.position);
+        let intersection = transform.transform(&intersection.position);
         let start = intersection + normal * config.tip_length.get::<Milimeter>();
 
         let radius = (config.radius + config.margin).get::<Milimeter>();
-        if let Some(middle) = route_support(&model.mesh, bvh, radius, start) {
+        // todo: placed mesh ewww! ↓
+        if let Some(middle) = route_support(&model.placed_mesh(), bvh, radius, start) {
             let (r, p) = (config.radius.get::<Milimeter>(), 100);
             builder.add_cylinder((intersection, start), (tip_r, r), p);
             builder.add_cylinder((start, middle), (r, r), p);
@@ -249,14 +255,14 @@ fn prepare(app: &mut App, ui: &mut Ui) {
         let mut meshes = HashMap::new();
         for model in app.project.models.iter() {
             if !model.has_acceleration_structures() {
-                meshes.entry(model.mesh.mesh_id()).or_insert(&model.mesh);
+                meshes.entry(model.mesh_id()).or_insert(&model.mesh);
             }
         }
 
         for mesh in meshes.into_values() {
             app.tasks.add(BuildAccelerationStructures::new_mesh(
-                mesh.mesh_id(),
-                mesh.inner().clone(),
+                MeshId::for_mesh_inner(mesh),
+                mesh.clone(),
             ));
         }
     }

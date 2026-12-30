@@ -3,7 +3,7 @@ use common::{
     progress::{CombinedProgress, Progress},
     units::CubicMilimeters,
 };
-use slicer::geometry::mesh::{Mesh, MeshId};
+use slicer::geometry::mesh::{MeshId, MeshInner};
 
 use crate::{
     core::project::model::{MeshWarnings, Model},
@@ -33,7 +33,7 @@ impl MeshAnalysis {
         ));
 
         Self {
-            mesh_id: mesh.mesh.mesh_id(),
+            mesh_id: mesh.mesh_id(),
             progress,
 
             defective,
@@ -49,7 +49,7 @@ impl Task for MeshAnalysis {
             .poll(app, "Failed to Check for Mesh Defects")
             .into_poll_result(|defective| {
                 let models = app.project.models.iter_mut();
-                for model in models.filter(|x| x.mesh.mesh_id() == self.mesh_id) {
+                for model in models.filter(|x| x.mesh_id() == self.mesh_id) {
                     model.warnings.set(MeshWarnings::Defective, defective);
                 }
                 PollResult::complete()
@@ -60,7 +60,7 @@ impl Task for MeshAnalysis {
             .poll(app, "Failed to find Mesh Volume")
             .into_poll_result(|volume| {
                 let models = app.project.models.iter_mut();
-                for model in models.filter(|x| x.mesh.mesh_id() == self.mesh_id) {
+                for model in models.filter(|x| x.mesh_id() == self.mesh_id) {
                     model.set_base_volume(volume);
                 }
                 PollResult::complete()
@@ -78,13 +78,14 @@ impl Task for MeshAnalysis {
     }
 }
 
+// todo: move to method, also remove progress??
 // Reference: https://stackoverflow.com/a/13927691
-fn mesh_volume(mesh: &Mesh, progress: &Progress) -> CubicMilimeters {
-    progress.set_total(mesh.face_count() as u64);
+fn mesh_volume(mesh: &MeshInner, progress: &Progress) -> CubicMilimeters {
+    progress.set_total(mesh.faces.len() as u64);
     let mut volume = 0.0;
 
-    for face in 0..mesh.face_count() {
-        let [a, b, c] = mesh.face_verts(face);
+    for face in 0..mesh.faces.len() {
+        let [a, b, c] = mesh.face(face);
         volume += a.dot(&b.cross(&c)) / 6.0;
 
         (face & 0x7F == 0).then(|| progress.set_complete(face as u64));

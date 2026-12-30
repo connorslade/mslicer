@@ -13,7 +13,7 @@ use common::{
     serde::{ReaderDeserializer, WriterSerializer},
 };
 use mesh_format::Format;
-use slicer::geometry::mesh::{Mesh, MeshInner};
+use slicer::geometry::mesh::MeshInner;
 use tools::repair::MeshRepair;
 
 fn main() -> Result<()> {
@@ -23,7 +23,7 @@ fn main() -> Result<()> {
     let des = ReaderDeserializer::new(BufReader::new(file));
     let mesh = mesh_format::load_mesh(des, Format::Stl, &Progress::new())?;
 
-    let mesh = Mesh::new_boxed(mesh.verts, mesh.faces);
+    let mesh = MeshInner::new_boxed(mesh.verts, mesh.faces);
 
     let result = MeshRepair {
         vertex_epsilon: 1e-4,
@@ -32,9 +32,7 @@ fn main() -> Result<()> {
 
     println!("{result:?}");
 
-    let repair = unsafe {
-        mem::transmute::<Arc<MeshInner>, Arc<mesh_format::Mesh>>(result.mesh.inner().clone())
-    };
+    let repair = unsafe { mem::transmute::<MeshInner, mesh_format::Mesh>(result.mesh) };
 
     let file = File::create("repair.stl")?;
     let mut ser = WriterSerializer::new(BufWriter::new(file));

@@ -275,7 +275,7 @@ impl LastModels {
     pub fn update<'a>(&mut self, models: impl Iterator<Item = &'a Model>) -> bool {
         let (ids, transforms) = models
             .into_iter()
-            .map(|x| (x.id, *x.mesh.transformation_matrix()))
+            .map(|x| (x.id, x.transform().matrix()))
             .unzip();
 
         let result = self.last_ids != ids || self.last_transforms != transforms;

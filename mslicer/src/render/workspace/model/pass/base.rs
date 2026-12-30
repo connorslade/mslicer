@@ -223,7 +223,7 @@ impl BasePass {
             let buffers = model.try_get_buffers().unwrap();
             render_pass.set_vertex_buffer(0, buffers.vertex_buffer.slice(..));
             render_pass.set_index_buffer(buffers.index_buffer.slice(..), IndexFormat::Uint32);
-            render_pass.draw_indexed(0..(model.mesh.face_count() as u32 * 3), 0, 0..1);
+            render_pass.draw_indexed(0..(model.mesh.faces.len() as u32 * 3), 0, 0..1);
 
             if let Some((buffers, count)) = model.supports.try_get_buffers() {
                 render_pass.set_bind_group(0, bind_group, &[resources.uniform_offsets[i]]);
@@ -359,7 +359,7 @@ impl BaseResources {
             let model = app.project.model(model_id).unwrap();
             model.get_buffers(&gcx.device);
 
-            let model_transform = *model.mesh.transformation_matrix();
+            let model_transform = *model.transform().matrix();
             let base = Uniforms {
                 transform: view_projection * model_transform,
                 model_transform,

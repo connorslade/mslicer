@@ -133,7 +133,7 @@ impl Supports {
         if self.buffers.is_none()
             && let Some((mesh, _)) = self.mesh()
         {
-            self.buffers = Some(MeshBuffers::get_for(device, mesh));
+            self.buffers = Some(MeshBuffers::get_for(device, mesh.inner()));
         }
 
         &self.buffers
