@@ -259,11 +259,9 @@ fn prepare(app: &mut App, ui: &mut Ui) {
             }
         }
 
-        for mesh in meshes.into_values() {
-            app.tasks.add(BuildAccelerationStructures::new_mesh(
-                MeshId::for_mesh_inner(mesh),
-                mesh.clone(),
-            ));
+        for (id, mesh) in meshes.into_iter() {
+            app.tasks
+                .add(BuildAccelerationStructures::new_mesh(id, mesh.clone()));
         }
     }
 }

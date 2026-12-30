@@ -1,6 +1,6 @@
 use nalgebra::{Vector2, Vector3};
 
-use crate::geometry::{bounds::Bounds3D, mesh::Mesh, triangle::plane_triangle_intersection};
+use crate::geometry::{bounds::Bounds3D, mesh::LegacyMesh, triangle::plane_triangle_intersection};
 
 /// Acceleration structure for mesh slicing. By spiting the mesh into segments
 /// along the slicing axis and adding references to all the triangles that
@@ -17,7 +17,7 @@ pub struct Segments1D {
 
 impl Segments1D {
     /// Creates a new Segments structure from a given mesh and segment count.
-    pub fn from_mesh(mesh: &Mesh, mesh_bounds: &Bounds3D, layer_count: usize) -> Self {
+    pub fn from_mesh(mesh: &LegacyMesh, mesh_bounds: &Bounds3D, layer_count: usize) -> Self {
         let Bounds3D { min, max } = mesh_bounds;
 
         // Caching transformed points / normals makes slicing faster.
@@ -63,7 +63,7 @@ impl Segments1D {
 
     /// Intersects a plane with the mesh this Segments instance was built with.
     /// Returns a list of line segments along with the direction of the face (left or right).
-    pub fn intersect_plane(&self, mesh: &Mesh, height: f32) -> Vec<([Vector2<f32>; 2], bool)> {
+    pub fn intersect_plane(&self, mesh: &LegacyMesh, height: f32) -> Vec<([Vector2<f32>; 2], bool)> {
         let mut out = Vec::new();
 
         let layer = (height - self.start_height) / self.layer_height;
@@ -83,7 +83,7 @@ impl Segments1D {
 }
 
 /// Gets the min and max heights of the vertices of a face.
-fn triangle_bounds(mesh: &Mesh, points: &[Vector3<f32>], triangle: usize) -> (f32, f32) {
+fn triangle_bounds(mesh: &LegacyMesh, points: &[Vector3<f32>], triangle: usize) -> (f32, f32) {
     let triangle = mesh.faces()[triangle];
     let heights = (
         points[triangle[0] as usize].z,

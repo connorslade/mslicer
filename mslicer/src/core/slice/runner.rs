@@ -20,7 +20,7 @@ use crate::{
 };
 use common::{progress::CombinedProgress, units::Milimeter};
 use slicer::{
-    geometry::{bounds::Bounds3D, mesh::Mesh},
+    geometry::{bounds::Bounds3D, mesh::LegacyMesh},
     slicer::{Slicer, SlicerModel},
 };
 
@@ -90,7 +90,8 @@ impl App {
                 exposure,
             });
 
-            if let Some((mut mesh, preview)) = supports {
+            if let Some((mesh, preview)) = supports {
+                let mut mesh = LegacyMesh::from_inner(mesh);
                 preview_models.push(preview);
 
                 transform_mesh(&mut mesh, mm_to_px, offset);
@@ -127,7 +128,7 @@ impl App {
     }
 }
 
-fn transform_mesh(mesh: &mut Mesh, mm_to_px: Vector3<f32>, offset: Vector3<f32>) {
+fn transform_mesh(mesh: &mut LegacyMesh, mm_to_px: Vector3<f32>, offset: Vector3<f32>) {
     mesh.set_scale_unchecked(mesh.scale().component_mul(&mm_to_px));
     mesh.set_position_unchecked(mesh.position().component_mul(&mm_to_px) + offset);
     mesh.update_transformation_matrix();

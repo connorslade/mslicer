@@ -11,7 +11,7 @@ use wgpu::Device;
 
 use slicer::geometry::{
     bounds::Bounds3D,
-    mesh::{HalfEdgeMesh, Mesh, MeshId, MeshInner},
+    mesh::{HalfEdgeMesh, LegacyMesh, Mesh, MeshId},
     partitioning::Bvh,
 };
 
@@ -32,7 +32,7 @@ pub struct Model {
     pub collection: Option<CollectionId>,
 
     transform: ModelTransform,
-    pub mesh: Arc<MeshInner>,
+    pub mesh: Arc<Mesh>,
     pub bounds: Bounds3D,
     pub bvh: Option<Arc<Bvh>>,
     pub half_edge: Option<Arc<HalfEdgeMesh>>,
@@ -66,7 +66,7 @@ bitflags! {
 }
 
 impl Model {
-    pub fn new(mesh: Arc<MeshInner>, transform: Transform) -> Self {
+    pub fn new(mesh: Arc<Mesh>, transform: Transform) -> Self {
         let transform = ModelTransform::from(transform);
         Self {
             name: String::new(),
@@ -93,12 +93,12 @@ impl Model {
         }
     }
 
-    pub fn from_mesh(mesh: Mesh) -> Self {
+    pub fn from_mesh(mesh: LegacyMesh) -> Self {
         Self::new(mesh.inner().clone(), Transform::from_mesh(&mesh))
     }
 
     pub fn mesh_id(&self) -> MeshId {
-        MeshId::for_mesh_inner(&self.mesh)
+        MeshId::for_mesh(&self.mesh)
     }
 
     pub fn transform(&self) -> &ModelTransform {
@@ -171,8 +171,8 @@ impl Model {
         self.buffers.as_ref()
     }
 
-    pub fn placed_mesh(&self) -> Mesh {
-        let mut mesh = Mesh::from_inner(self.mesh.clone());
+    pub fn placed_mesh(&self) -> LegacyMesh {
+        let mut mesh = LegacyMesh::from_inner(self.mesh.clone());
         mesh.set_position_unchecked(self.transform.position);
         mesh.set_scale_unchecked(self.transform.scale * self.transform.unit.conversion());
         mesh.set_rotation_unchecked(self.transform.rotation);
@@ -187,7 +187,7 @@ impl Model {
         self.buffers.as_ref().unwrap()
     }
 
-    pub fn replace_mesh(&mut self, mesh: Arc<MeshInner>, file: Option<PathBuf>) {
+    pub fn replace_mesh(&mut self, mesh: Arc<Mesh>, file: Option<PathBuf>) {
         self.mesh = mesh;
 
         self.file = file;

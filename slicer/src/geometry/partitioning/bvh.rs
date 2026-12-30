@@ -7,7 +7,7 @@ use ordered_float::OrderedFloat;
 use crate::geometry::{
     Hit, Primitive, Ray,
     bounds::Bounds3D,
-    mesh::MeshInner,
+    mesh::Mesh,
     primitive,
     triangle::{closest_point, triangle_intersection},
 };
@@ -32,7 +32,7 @@ pub enum BvhNode {
 }
 
 impl Bvh {
-    pub fn build(mesh: &Arc<MeshInner>, progress: Progress) -> Self {
+    pub fn build(mesh: &Arc<Mesh>, progress: Progress) -> Self {
         let faces = mesh.faces.len();
         progress.set_total(faces as u64);
 
@@ -56,7 +56,7 @@ impl Bvh {
         self.nodes.capacity() * mem::size_of::<BvhNode>()
     }
 
-    fn intersect<Type: Primitive>(&self, mesh: &MeshInner, ray: Ray) -> Option<Hit> {
+    fn intersect<Type: Primitive>(&self, mesh: &Mesh, ray: Ray) -> Option<Hit> {
         let mut hit = Hit::default();
         if let Some(root) = self.nodes.last() {
             root.intersect::<Type>(&self.nodes, mesh, ray, &mut hit);
@@ -65,7 +65,7 @@ impl Bvh {
         (hit.face != usize::MAX).then_some(hit)
     }
 
-    pub fn closest(&self, mesh: &MeshInner, point: Vector3<f32>) -> Option<Hit> {
+    pub fn closest(&self, mesh: &Mesh, point: Vector3<f32>) -> Option<Hit> {
         self.nodes.last().map(|root| {
             let mut hit = Hit::default();
             root.closest(&self.nodes, mesh, point, &mut hit);
@@ -76,7 +76,7 @@ impl Bvh {
 
     pub fn intersect_ray(
         &self,
-        mesh: &MeshInner,
+        mesh: &Mesh,
         origin: Vector3<f32>,
         direction: Vector3<f32>,
     ) -> Option<Hit> {
@@ -85,7 +85,7 @@ impl Bvh {
 
     pub fn intersect_segment(
         &self,
-        mesh: &MeshInner,
+        mesh: &Mesh,
         a: Vector3<f32>,
         b: Vector3<f32>,
     ) -> Option<Hit> {
@@ -108,7 +108,7 @@ impl BvhNode {
     pub fn intersect<Type: Primitive>(
         &self,
         arena: &[BvhNode],
-        mesh: &MeshInner,
+        mesh: &Mesh,
         ray: Ray,
         out: &mut Hit,
     ) {
@@ -151,7 +151,7 @@ impl BvhNode {
         }
     }
 
-    pub fn closest(&self, arena: &[BvhNode], mesh: &MeshInner, point: Vector3<f32>, out: &mut Hit) {
+    pub fn closest(&self, arena: &[BvhNode], mesh: &Mesh, point: Vector3<f32>, out: &mut Hit) {
         if self.bounds().distance(point) >= out.t {
             return;
         }
@@ -185,7 +185,7 @@ impl BvhNode {
 // One leaf node for each triangle and n - 1 non-leaf nodes.
 pub fn build_bvh_node(
     arena: &mut Vec<BvhNode>,
-    mesh: &Arc<MeshInner>,
+    mesh: &Arc<Mesh>,
     progress: &Progress,
     mut face_indices: Vec<usize>,
 ) -> BvhNode {

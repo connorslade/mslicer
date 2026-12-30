@@ -3,7 +3,7 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use common::serde::{Deserializer, SerdeExt, Serializer};
 use nalgebra::Vector3;
-use slicer::geometry::mesh::MeshInner;
+use slicer::geometry::mesh::Mesh;
 
 use crate::core::{
     project::{
@@ -48,7 +48,7 @@ impl ModelInfo {
         }
     }
 
-    pub fn into_model(self, meshes: &[Arc<MeshInner>]) -> Model {
+    pub fn into_model(self, meshes: &[Arc<Mesh>]) -> Model {
         let mesh = meshes[self.mesh as usize].clone();
         let transform = Transform {
             position: self.position,

@@ -2,7 +2,7 @@ use std::fmt::Debug;
 
 use common::progress::Progress;
 use nalgebra::Vector3;
-use slicer::geometry::mesh::{HalfEdgeMesh, MeshInner};
+use slicer::geometry::mesh::{HalfEdgeMesh, Mesh};
 
 mod degenerative;
 mod holes;
@@ -16,7 +16,7 @@ pub struct MeshRepair {
 }
 
 pub struct RepairResult {
-    pub mesh: MeshInner,
+    pub mesh: Mesh,
 
     pub unwelded_vertices: u64,
     pub degenerative_faces: u64,
@@ -32,7 +32,7 @@ struct RepairState {
 }
 
 impl MeshRepair {
-    pub fn repair(&self, mesh: &MeshInner, progress: &Progress) -> RepairResult {
+    pub fn repair(&self, mesh: &Mesh, progress: &Progress) -> RepairResult {
         progress.set_total(6);
 
         // mesh must be cloned since it will be modified
@@ -53,11 +53,12 @@ impl MeshRepair {
         let holes = self.repair_holes(&mut state, &half_edge);
         progress.add_complete(1);
 
-        let mesh = MeshInner::new(state.vertices, state.faces);
         progress.set_finished();
-
         RepairResult {
-            mesh,
+            mesh: Mesh {
+                vertices: state.vertices.into_boxed_slice(),
+                faces: state.faces.into_boxed_slice(),
+            },
 
             unwelded_vertices,
             degenerative_faces,

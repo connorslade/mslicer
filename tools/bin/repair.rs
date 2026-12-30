@@ -3,7 +3,6 @@ use std::{
     fs::File,
     io::{BufReader, BufWriter},
     mem,
-    sync::Arc,
 };
 
 use anyhow::{Context, Result};
@@ -13,8 +12,12 @@ use common::{
     serde::{ReaderDeserializer, WriterSerializer},
 };
 use mesh_format::Format;
-use slicer::geometry::mesh::MeshInner;
+use slicer::geometry::mesh::Mesh;
 use tools::repair::MeshRepair;
+
+const REPAIR: MeshRepair = MeshRepair {
+    vertex_epsilon: 1e-4,
+};
 
 fn main() -> Result<()> {
     let path = (env::args().skip(1).next()).context("No input path supplied")?;
@@ -23,16 +26,10 @@ fn main() -> Result<()> {
     let des = ReaderDeserializer::new(BufReader::new(file));
     let mesh = mesh_format::load_mesh(des, Format::Stl, &Progress::new())?;
 
-    let mesh = MeshInner::new_boxed(mesh.verts, mesh.faces);
-
-    let result = MeshRepair {
-        vertex_epsilon: 1e-4,
-    }
-    .repair(&mesh, &Progress::new());
-
+    let result = REPAIR.repair(&mesh.into(), &Progress::new());
     println!("{result:?}");
 
-    let repair = unsafe { mem::transmute::<MeshInner, mesh_format::Mesh>(result.mesh) };
+    let repair = unsafe { mem::transmute::<Mesh, mesh_format::Mesh>(result.mesh) };
 
     let file = File::create("repair.stl")?;
     let mut ser = WriterSerializer::new(BufWriter::new(file));

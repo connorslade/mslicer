@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use crate::geometry::mesh::MeshInner;
+use crate::geometry::mesh::Mesh;
 
 #[derive(Clone)]
 pub struct HalfEdgeMesh {
@@ -25,7 +25,7 @@ pub struct HalfEdge {
 }
 
 impl HalfEdgeMesh {
-    pub fn build_from_mesh(mesh: &Arc<MeshInner>) -> Self {
+    pub fn build_from_mesh(mesh: &Arc<Mesh>) -> Self {
         Self::build(mesh.faces.iter())
     }
 

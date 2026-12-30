@@ -3,7 +3,7 @@ use common::{
     progress::{CombinedProgress, Progress},
     units::CubicMilimeters,
 };
-use slicer::geometry::mesh::{MeshId, MeshInner};
+use slicer::geometry::mesh::{MeshId, Mesh};
 
 use crate::{
     core::project::model::{MeshWarnings, Model},
@@ -80,7 +80,7 @@ impl Task for MeshAnalysis {
 
 // todo: move to method, also remove progress??
 // Reference: https://stackoverflow.com/a/13927691
-fn mesh_volume(mesh: &MeshInner, progress: &Progress) -> CubicMilimeters {
+fn mesh_volume(mesh: &Mesh, progress: &Progress) -> CubicMilimeters {
     progress.set_total(mesh.faces.len() as u64);
     let mut volume = 0.0;
 

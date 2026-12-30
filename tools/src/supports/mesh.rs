@@ -72,7 +72,7 @@ pub fn build_supports<'a>(
     build_raft(1.0, 1.0, &raft_points, &mut builder);
     (!builder.is_empty()).then(|| {
         let mesh = builder.build();
-        let (faces, duration) = (mesh.face_count(), start.elapsed());
+        let (faces, duration) = (mesh.faces.len(), start.elapsed());
         info!("Generated support mesh with {faces} faces in {duration:?}");
         (mesh, map)
     })

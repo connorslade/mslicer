@@ -4,13 +4,13 @@ use common::{
 };
 use nalgebra::{Matrix4, Vector2, Vector3};
 use slicer::{
-    geometry::mesh::Mesh,
+    geometry::mesh::LegacyMesh,
     slicer::raster::{self, Segment},
 };
 
 #[derive(Clone)]
 pub struct Graphics3D {
-    pub meshes: Vec<Mesh>,
+    pub meshes: Vec<LegacyMesh>,
     pub angles: u32,
 }
 
@@ -53,7 +53,7 @@ impl Graphics3D {
 
 pub fn render<'a>(
     config: &SliceConfig,
-    meshes: impl Iterator<Item = &'a Mesh>,
+    meshes: impl Iterator<Item = &'a LegacyMesh>,
     view_projection: Matrix4<f32>,
     light: Vector3<f32>,
     i: u32,

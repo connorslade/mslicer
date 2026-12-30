@@ -21,13 +21,13 @@ pub fn marching_cubes(
     subsample: u8,
 ) -> Mesh {
     let start = Instant::now();
-    let (vertices, faces) =
-        marching_cubes::reconstruct_mesh(progress, 0.5, config, result, subsample);
+    let result = marching_cubes::reconstruct_mesh(progress, 0.5, config, result, subsample);
     info!(
         "Reconstructed mesh (marching_cubes) in {:?}",
         start.elapsed()
     );
-    Mesh::new(vertices, faces)
+
+    result
 }
 
 pub fn greedy_rle(
@@ -37,7 +37,8 @@ pub fn greedy_rle(
     subsample: u8,
 ) -> Mesh {
     let start = Instant::now();
-    let (vertices, faces) = voxel::reconstruct_mesh(progress, config, result, subsample);
+    let result = voxel::reconstruct_mesh(progress, config, result, subsample);
     info!("Reconstructed mesh (greedy_rle) in {:?}", start.elapsed());
-    Mesh::new(vertices, faces)
+
+    result
 }

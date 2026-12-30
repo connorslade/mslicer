@@ -94,7 +94,7 @@ impl BasisPipeline {
         });
 
         let mesh = generate_axis_mesh();
-        let (vertex_buffer, index_buffer) = gpu_mesh_buffers(device, &mesh.inner());
+        let (vertex_buffer, index_buffer) = gpu_mesh_buffers(device, &mesh);
 
         Self {
             render_pipeline,
@@ -104,7 +104,7 @@ impl BasisPipeline {
             index_buffer,
             uniform_buffer,
 
-            index_count: mesh.face_count() as u32 * 3,
+            index_count: mesh.faces.len() as u32 * 3,
         }
     }
 }

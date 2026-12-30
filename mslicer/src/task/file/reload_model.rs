@@ -5,7 +5,7 @@ use clone_macro::clone;
 use common::{progress::Progress, serde::ReaderDeserializer};
 use mesh_format::{Format, load_mesh};
 
-use slicer::geometry::mesh::MeshInner;
+use slicer::geometry::mesh::Mesh;
 use tracing::info;
 
 use crate::{
@@ -15,7 +15,7 @@ use crate::{
 
 pub struct ReloadModel {
     progress: Progress,
-    handle: TaskThread<MeshInner>,
+    handle: TaskThread<Mesh>,
 
     model: ModelId,
     path: PathBuf,
@@ -34,7 +34,7 @@ impl ReloadModel {
         Self {
             handle: TaskThread::spawn(clone!([progress], move || {
                 let mesh = load_mesh(des, format, &progress).unwrap();
-                MeshInner {
+                Mesh {
                     vertices: mesh.verts,
                     faces: mesh.faces,
                 }

@@ -6,7 +6,7 @@ use common::{
 };
 use nalgebra::Vector3;
 use slicer::geometry::{
-    mesh::{HalfEdgeMesh, Mesh, orthogonal_basis},
+    mesh::{HalfEdgeMesh, LegacyMesh, orthogonal_basis},
     partitioning::Bvh,
 };
 use tracing::info;
@@ -48,7 +48,7 @@ impl AutoPlacement {
 
     pub fn generate_supports(
         &self,
-        mesh: &Mesh,
+        mesh: &LegacyMesh,
         half_edge: &HalfEdgeMesh,
         bvh: &Bvh,
         progress: &Progress,
@@ -96,7 +96,7 @@ impl AutoPlacement {
 /// Returns the middle of the three points defining a support. The final point
 /// (that touches the build plate) is just this returned point projected down.
 pub fn route_support(
-    mesh: &Mesh,
+    mesh: &LegacyMesh,
     bvh: &Bvh,
     radius: f32,
     position: Vector3<f32>,
@@ -130,7 +130,7 @@ pub fn route_support(
 }
 
 fn intersect_cylinder(
-    mesh: &Mesh,
+    mesh: &LegacyMesh,
     bvh: &Bvh,
     radius: f32,
     (start, end): (Vector3<f32>, Vector3<f32>),

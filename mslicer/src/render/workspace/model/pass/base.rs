@@ -384,10 +384,12 @@ impl BaseResources {
 
             if model.supports.get_buffers(&gcx.device).is_some() {
                 let (mesh, support_faces) = model.supports.mesh().as_ref().unwrap();
-                let model_transform = mesh.transformation_matrix();
+                // let model_transform = mesh.transformation_matrix();
+                let model_transform = Matrix4::identity(); // TODO: unfinished
+
                 let uniform = Uniforms {
                     transform: view_projection * model_transform,
-                    model_transform: *model_transform,
+                    model_transform,
                     model_color: invert_color(model.color).into(),
                     id: base.id | 1 << 31,
                     overhang_angle: f32::from_bits(0xFFFFFFFF),

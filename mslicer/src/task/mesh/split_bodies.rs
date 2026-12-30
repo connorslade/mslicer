@@ -2,7 +2,7 @@ use std::{collections::HashMap, mem};
 
 use clone_macro::clone;
 use common::{container::ArrayCluster, progress::Progress};
-use slicer::geometry::mesh::Mesh;
+use slicer::geometry::mesh::LegacyMesh;
 
 use crate::{
     core::project::{
@@ -17,7 +17,7 @@ pub struct SplitBodies {
     collection: Collection,
 
     progress: Progress,
-    handle: TaskThread<Vec<Mesh>>,
+    handle: TaskThread<Vec<LegacyMesh>>,
 }
 
 impl SplitBodies {
@@ -60,7 +60,7 @@ impl SplitBodies {
                         body.contains(a).then(|| faces.push(f.map(&mut vert)));
                     }
 
-                    out.push(Mesh::new(verts, faces));
+                    out.push(LegacyMesh::new(verts, faces));
                 }
 
                 progress.set_finished();

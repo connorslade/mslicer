@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::geometry::{
     Primitive, Ray,
-    mesh::{Mesh, MeshInner},
+    mesh::{LegacyMesh, Mesh},
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -38,7 +38,7 @@ impl Bounds3D {
         Self { min, max }
     }
 
-    pub fn from_mesh(mesh: &Mesh) -> Self {
+    pub fn from_mesh(mesh: &LegacyMesh) -> Self {
         Self::from_verts_transformed(mesh.vertices(), mesh.transformation_matrix())
     }
 
@@ -52,7 +52,7 @@ impl Bounds3D {
         self.max = self.max.zip_map(point, f32::max);
     }
 
-    pub fn expand_face(&mut self, mesh: &Arc<MeshInner>, face_idx: usize) {
+    pub fn expand_face(&mut self, mesh: &Arc<Mesh>, face_idx: usize) {
         let face = mesh.faces[face_idx];
         self.expand_point(&mesh.vertices[face[0] as usize]);
         self.expand_point(&mesh.vertices[face[1] as usize]);

@@ -4,7 +4,7 @@ use common::container::ArrayCluster;
 use nalgebra::Vector3;
 use slicer::geometry::{
     Ray,
-    mesh::{HalfEdgeMesh, Mesh},
+    mesh::{HalfEdgeMesh, LegacyMesh},
     primitive,
     triangle::triangle_intersection,
 };
@@ -17,7 +17,7 @@ pub struct SupportPlacement {
 }
 
 impl AutoPlacement {
-    pub fn overhanging_faces(&self, mesh: &Mesh) -> Vec<(usize, Vector3<f32>)> {
+    pub fn overhanging_faces(&self, mesh: &LegacyMesh) -> Vec<(usize, Vector3<f32>)> {
         let max_angle = self.placement.max_angle.to_radians();
         let mut overhangs = Vec::new();
 
@@ -35,7 +35,7 @@ impl AutoPlacement {
     // the faces must be overhanging.
     pub fn overhanging_edges(
         &self,
-        mesh: &Mesh,
+        mesh: &LegacyMesh,
         half_edge: &HalfEdgeMesh,
         overhangs: &[(usize, Vector3<f32>)],
     ) -> Vec<HashSet<u32>> {
@@ -69,7 +69,7 @@ impl AutoPlacement {
 
     pub fn place_face_supports(
         &self,
-        mesh: &Mesh,
+        mesh: &LegacyMesh,
         overhangs: &[(usize, Vector3<f32>)],
     ) -> Vec<SupportPlacement> {
         let mut out = Vec::new();
@@ -101,7 +101,7 @@ impl AutoPlacement {
 
     pub fn place_edge_supports(
         &self,
-        mesh: &Mesh,
+        mesh: &LegacyMesh,
         half_edge: &HalfEdgeMesh,
         overhangs: &[(usize, Vector3<f32>)],
     ) -> Vec<SupportPlacement> {
@@ -162,7 +162,7 @@ impl AutoPlacement {
     /// Find all points that are both lower than their surrounding points and have down facing normals
     pub fn place_point_supports(
         &self,
-        mesh: &Mesh,
+        mesh: &LegacyMesh,
         half_edge: &HalfEdgeMesh,
     ) -> Vec<SupportPlacement> {
         let mut overhangs = Vec::new();

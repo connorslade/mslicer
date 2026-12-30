@@ -16,6 +16,7 @@ use nalgebra::{Vector2, Vector3};
 use ordered_float::OrderedFloat;
 
 mod table;
+use slicer::geometry::mesh::Mesh;
 use table::{EDGE_TABLE, TRIANGULATION_TABLE};
 
 #[rustfmt::skip]
@@ -43,7 +44,7 @@ pub fn reconstruct_mesh(
     config: &SliceConfig,
     layers: &[Layer],
     subsample: u8,
-) -> (Vec<Vector3<f32>>, Vec<[u32; 3]>) {
+) -> Mesh {
     progress.set_total(layers.len() as _);
 
     let mut vertex_lookup = HashMap::<Vector3<OrderedFloat<f32>>, u32>::new();
@@ -136,7 +137,10 @@ pub fn reconstruct_mesh(
     }
 
     progress.set_finished();
-    (vertices, faces)
+    Mesh {
+        vertices: vertices.into_boxed_slice(),
+        faces: faces.into_boxed_slice(),
+    }
 }
 
 fn decode(res: Vector2<u32>, factor: u8, layer: &Layer) -> Vec<u8> {

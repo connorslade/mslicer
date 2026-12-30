@@ -1,7 +1,7 @@
 use std::ops::{Deref, DerefMut};
 
 use nalgebra::{Matrix4, Vector3};
-use slicer::geometry::mesh::Mesh;
+use slicer::geometry::mesh::LegacyMesh;
 use tools::auto_layout;
 
 #[derive(Clone)]
@@ -37,7 +37,16 @@ pub enum MeshUnit {
 }
 
 impl Transform {
-    pub fn from_mesh(mesh: &Mesh) -> Self {
+    pub fn identity() -> Self {
+        Self {
+            position: Vector3::zeros(),
+            scale: Vector3::repeat(1.0),
+            rotation: Vector3::zeros(),
+            unit: MeshUnit::Millimeters,
+        }
+    }
+
+    pub fn from_mesh(mesh: &LegacyMesh) -> Self {
         Self {
             position: mesh.position(),
             scale: mesh.scale(),

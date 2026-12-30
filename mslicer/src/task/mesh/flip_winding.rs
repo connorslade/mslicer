@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use clone_macro::clone;
 use common::progress::Progress;
-use slicer::geometry::mesh::MeshInner;
+use slicer::geometry::mesh::Mesh;
 
 use crate::{
     core::project::model::{Model, ModelId},
@@ -11,7 +11,7 @@ use crate::{
 
 pub struct FlipWinding {
     progress: Progress,
-    handle: TaskThread<MeshInner>,
+    handle: TaskThread<Mesh>,
 
     model: ModelId,
 }
@@ -31,7 +31,7 @@ impl FlipWinding {
             }
 
             progress.set_finished();
-            MeshInner {
+            Mesh {
                 vertices: mesh.vertices.clone(),
                 faces: flipped.into_boxed_slice(),
             }

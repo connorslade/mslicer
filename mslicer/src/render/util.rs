@@ -2,7 +2,7 @@ use std::{mem, ops::Deref};
 
 use bytemuck::NoUninit;
 use nalgebra::Vector3;
-use slicer::geometry::mesh::MeshInner;
+use slicer::geometry::mesh::Mesh;
 use wgpu::{
     Buffer, BufferDescriptor, BufferUsages, Device,
     util::{BufferInitDescriptor, DeviceExt},
@@ -81,7 +81,7 @@ impl ResizingBuffer {
 }
 
 impl MeshBuffers {
-    pub fn get_for(device: &Device, mesh: &MeshInner) -> Self {
+    pub fn get_for(device: &Device, mesh: &Mesh) -> Self {
         let (vertex_buffer, index_buffer) = gpu_mesh_buffers(device, mesh);
         Self {
             vertex_buffer,
@@ -98,7 +98,7 @@ impl Deref for ResizingBuffer {
     }
 }
 
-pub fn gpu_mesh(mesh: &MeshInner) -> (&[u8], &[u8]) {
+pub fn gpu_mesh(mesh: &Mesh) -> (&[u8], &[u8]) {
     let vertices = unsafe { mem::transmute::<&[Vector3<f32>], &[[f32; 3]]>(&mesh.vertices) };
     (
         bytemuck::cast_slice(vertices),
@@ -106,7 +106,7 @@ pub fn gpu_mesh(mesh: &MeshInner) -> (&[u8], &[u8]) {
     )
 }
 
-pub fn gpu_mesh_buffers(device: &Device, mesh: &MeshInner) -> (Buffer, Buffer) {
+pub fn gpu_mesh_buffers(device: &Device, mesh: &Mesh) -> (Buffer, Buffer) {
     let (vertex, index) = gpu_mesh(mesh);
     let vertex_buffer = device.create_buffer_init(&BufferInitDescriptor {
         label: None,

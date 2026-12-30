@@ -91,10 +91,10 @@ fn load_sliced(app: &mut App, _ctx: &Context) {
 
 fn import_teapot(app: &mut App, _ctx: &Context) {
     let mesh = unsafe {
-        Mesh::new_boxed(
-            mem::transmute::<Box<[[f32; 3]]>, Box<[Vector3<f32>]>>(TEAPOT.verts.into()),
-            Box::<[[u32; 3]]>::from(TEAPOT.faces),
-        )
+        Mesh {
+            vertices: mem::transmute::<Box<[[f32; 3]]>, Box<[Vector3<f32>]>>(TEAPOT.verts.into()),
+            faces: Box::<[[u32; 3]]>::from(TEAPOT.faces),
+        }
     };
     app.tasks
         .add(MeshLoad::complete("Utah Teapot".into(), mesh));

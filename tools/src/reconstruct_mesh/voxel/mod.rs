@@ -14,6 +14,7 @@ use common::{
 };
 use nalgebra::{Vector2, Vector3};
 use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
+use slicer::geometry::mesh::Mesh;
 
 use crate::reconstruct_mesh::voxel::mesh::CanonicalVerts;
 
@@ -47,13 +48,16 @@ impl VoxelReconstruction {
         }
     }
 
-    pub fn into_inner(self) -> (Vec<Vector3<f32>>, Vec<[u32; 3]>) {
+    pub fn into_inner(self) -> Mesh {
         let offset = (-self.platform / 2.0).to_homogeneous();
         let world = (self.verts.into_inner().into_iter())
             .map(|x| x.cast::<f32>().component_mul(&self.voxel_size) + offset)
             .collect::<Vec<_>>();
 
-        (world, self.faces)
+        Mesh {
+            vertices: world.into_boxed_slice(),
+            faces: self.faces.into_boxed_slice(),
+        }
     }
 
     pub fn process(&mut self, progress: &Progress, layers: &[Layer]) {
@@ -148,7 +152,7 @@ pub fn reconstruct_mesh(
     config: &SliceConfig,
     layers: &[Layer],
     subsample: u8,
-) -> (Vec<Vector3<f32>>, Vec<[u32; 3]>) {
+) -> Mesh {
     let mut reconstruct = VoxelReconstruction::new(config, subsample);
     reconstruct.process(progress, layers);
     progress.set_finished();

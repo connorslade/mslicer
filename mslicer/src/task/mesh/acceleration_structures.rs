@@ -3,7 +3,7 @@ use std::sync::Arc;
 use clone_macro::clone;
 use common::progress::Progress;
 use slicer::geometry::{
-    mesh::{HalfEdgeMesh, MeshId, MeshInner},
+    mesh::{HalfEdgeMesh, MeshId, Mesh},
     partitioning::Bvh,
 };
 
@@ -36,7 +36,7 @@ impl BuildAccelerationStructures {
         }
     }
 
-    pub fn new_mesh(mesh_id: MeshId, inner: Arc<MeshInner>) -> Self {
+    pub fn new_mesh(mesh_id: MeshId, inner: Arc<Mesh>) -> Self {
         let progress = Progress::new();
         Self {
             mesh_id,

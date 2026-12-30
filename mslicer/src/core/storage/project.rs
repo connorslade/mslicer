@@ -9,7 +9,7 @@ use common::{
 };
 use const_format::concatcp;
 use nalgebra::Vector3;
-use slicer::geometry::mesh::MeshInner;
+use slicer::geometry::mesh::Mesh;
 
 use crate::core::config::printers::Printer;
 use crate::core::project::config::SliceParameters;
@@ -132,7 +132,7 @@ impl Project {
     }
 }
 
-fn serialize_mesh_inner<T: Serializer>(ser: &mut T, mesh: &Arc<MeshInner>, progress: &Progress) {
+fn serialize_mesh_inner<T: Serializer>(ser: &mut T, mesh: &Arc<Mesh>, progress: &Progress) {
     ser.write_u32_be(mesh.vertices.len() as u32);
     for vert in mesh.vertices.iter() {
         vert.serialize(ser);
@@ -148,7 +148,7 @@ fn serialize_mesh_inner<T: Serializer>(ser: &mut T, mesh: &Arc<MeshInner>, progr
     }
 }
 
-fn deserialize_mesh_inner<T: Deserializer>(des: &mut T, progress: &Progress) -> MeshInner {
+fn deserialize_mesh_inner<T: Deserializer>(des: &mut T, progress: &Progress) -> Mesh {
     let verts = des.read_u32_be();
     let verts = (0..verts)
         .map(|_| Vector3::<f32>::deserialize(des))
@@ -161,7 +161,7 @@ fn deserialize_mesh_inner<T: Deserializer>(des: &mut T, progress: &Progress) -> 
         .inspect(|_| progress.add_complete(4 * 3))
         .collect::<Vec<_>>();
 
-    MeshInner {
+    Mesh {
         vertices: verts.into_boxed_slice(),
         faces: faces.into_boxed_slice(),
     }

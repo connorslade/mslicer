@@ -172,8 +172,8 @@ impl PointPipeline {
         builder.add_sphere(Vector3::zeros(), 1.0, 20);
         let mesh = builder.build();
 
-        let index_count = mesh.face_count() as u32 * 3;
-        let (vertex_buffer, index_buffer) = gpu_mesh_buffers(device, &mesh.inner());
+        let index_count = mesh.faces.len() as u32 * 3;
+        let (vertex_buffer, index_buffer) = gpu_mesh_buffers(device, &mesh);
 
         Self {
             render_pipeline,

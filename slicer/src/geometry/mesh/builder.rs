@@ -53,7 +53,10 @@ impl MeshBuilder {
     }
 
     pub fn build(self) -> Mesh {
-        Mesh::new(self.vertices, self.faces)
+        Mesh {
+            vertices: self.vertices.into_boxed_slice(),
+            faces: self.faces.into_boxed_slice(),
+        }
     }
 }
 

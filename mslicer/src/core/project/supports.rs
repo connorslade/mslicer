@@ -1,8 +1,8 @@
-use std::{collections::HashMap, f32::consts::PI, range::Range, time::Instant};
+use std::{collections::HashMap, f32::consts::PI, range::Range, sync::Arc, time::Instant};
 
 use common::{color::SRgb, units::Milimeter};
-use nalgebra::{Vector2, Vector3};
-use slicer::geometry::mesh::{Mesh, MeshBuilder};
+use nalgebra::{Matrix4, Vector2, Vector3};
+use slicer::geometry::mesh::{LegacyMesh, Mesh, MeshBuilder};
 use tools::supports::{
     Support, SupportId,
     mesh::{FaceMap, SupportPreset, Transform, build_raft},
@@ -19,7 +19,7 @@ pub struct Supports {
     transform: Transform,
 
     resolution: u32,
-    mesh: Option<(Mesh, FaceMap)>,
+    mesh: Option<(Arc<Mesh>, FaceMap)>,
     buffers: Option<MeshBuffers>,
 }
 
@@ -69,7 +69,7 @@ impl Supports {
         });
     }
 
-    pub fn mesh(&mut self) -> &Option<(Mesh, FaceMap)> {
+    pub fn mesh(&mut self) -> &Option<(Arc<Mesh>, FaceMap)> {
         if self.mesh.is_some() || (self.auto.is_empty() && self.manual.is_empty()) {
             return &self.mesh;
         }
@@ -115,8 +115,8 @@ impl Supports {
 
         build_raft(1.0, 1.0, &raft_points, &mut builder);
         if !builder.is_empty() {
-            let mesh = builder.build();
-            let (faces, duration) = (mesh.face_count(), start.elapsed());
+            let mesh = Arc::new(builder.build());
+            let (faces, duration) = (mesh.faces.len(), start.elapsed());
             info!("Generated support mesh with {faces} faces in {duration:?}");
             self.mesh = Some((mesh, map));
         }
@@ -133,7 +133,7 @@ impl Supports {
         if self.buffers.is_none()
             && let Some((mesh, _)) = self.mesh()
         {
-            self.buffers = Some(MeshBuffers::get_for(device, mesh.inner()));
+            self.buffers = Some(MeshBuffers::get_for(device, mesh));
         }
 
         &self.buffers
@@ -141,7 +141,7 @@ impl Supports {
 
     pub fn try_get_buffers(&self) -> Option<(&MeshBuffers, u32)> {
         self.buffers.as_ref().map(|x| {
-            let face_count = self.mesh.as_ref().unwrap().0.face_count() as u32 * 3;
+            let face_count = self.mesh.as_ref().unwrap().0.faces.len() as u32 * 3;
             (x, face_count)
         })
     }
@@ -154,13 +154,10 @@ impl Supports {
         rotation: Vector3<f32>,
     ) {
         if let Some((mesh, _)) = &mut self.mesh {
-            if mesh.rotation().xy() != rotation.xy() {
-                self.clear();
-                return;
-            }
-
-            mesh.set_position(position.xy().push(mesh.position().z));
-            mesh.set_rotation(mesh.rotation().xy().push(rotation.z));
+            // if mesh.rotation().xy() != rotation.xy() {
+            //     self.clear();
+            //     return;
+            // }
 
             let old = self.transform;
             self.transform = Transform {
@@ -181,14 +178,13 @@ impl Supports {
     }
 
     pub fn preview(&mut self, device: &Device, color: SRgb<f32>) -> Option<PreviewModel> {
-        if let Some((faces, transform)) = (self.mesh().as_ref())
-            .map(|(mesh, _)| (mesh.face_count(), *mesh.transformation_matrix()))
+        if let Some(faces) = (self.mesh().as_ref()).map(|(mesh, _)| mesh.faces.len())
             && let Some(buffers) = self.get_buffers(device)
         {
             return Some(PreviewModel {
                 mesh: buffers.clone(),
                 faces,
-                transform,
+                transform: Matrix4::identity(), // TODO: unfinished
                 color,
             });
         }

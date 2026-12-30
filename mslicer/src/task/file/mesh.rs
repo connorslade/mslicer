@@ -14,11 +14,14 @@ use common::{
 };
 use mesh_format::{Format, load_mesh, save_mesh};
 
-use slicer::geometry::mesh::{Mesh, MeshInner};
+use slicer::geometry::mesh::Mesh;
 use tracing::info;
 
 use crate::{
-    core::{history::Change, project::model::Model},
+    core::{
+        history::Change,
+        project::model::{Model, transform::Transform},
+    },
     task::{MeshAnalysis, PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
 };
 
@@ -39,8 +42,7 @@ impl MeshLoad {
 
         Ok(Self {
             handle: TaskThread::spawn(clone!([progress], move || {
-                let mesh = load_mesh(des, format, &progress).unwrap();
-                Mesh::new_boxed_centered(mesh.verts, mesh.faces)
+                load_mesh(des, format, &progress).unwrap().into()
             })),
             progress,
 
@@ -63,17 +65,14 @@ impl MeshLoad {
 impl Task for MeshLoad {
     fn poll(&mut self, app: &mut TaskApp) -> PollResult {
         (self.handle.poll(app, "Failed to Load Model")).into_poll_result(|mesh| {
-            info!(
-                "Loaded model `{}` with {} faces",
-                self.name,
-                mesh.face_count()
-            );
+            let (name, faces) = (&self.name, mesh.faces.len());
+            info!("Loaded model `{name}` with {faces} faces",);
 
             if let Some(path) = self.file.as_ref() {
                 app.config.ui.recents.add_recent(path.to_path_buf());
             }
 
-            let model = Model::from_mesh(mesh)
+            let model = Model::new(Arc::new(mesh), Transform::identity())
                 .with_name(mem::take(&mut self.name))
                 .width_file(self.file.take())
                 .with_random_color();
@@ -99,9 +98,9 @@ pub struct MeshSave {
 }
 
 impl MeshSave {
-    pub fn new(path: PathBuf, format: Format, mesh: Arc<MeshInner>) -> Self {
+    pub fn new(path: PathBuf, format: Format, mesh: Arc<Mesh>) -> Self {
         // SAFETY: Both MeshInner and mesh_format::Mesh have the same layout.
-        let mesh = unsafe { mem::transmute::<Arc<MeshInner>, Arc<mesh_format::Mesh>>(mesh) };
+        let mesh = unsafe { mem::transmute::<Arc<Mesh>, Arc<mesh_format::Mesh>>(mesh) };
         let progress = Progress::new();
 
         let handle = TaskThread::spawn(clone!([progress], move || {
