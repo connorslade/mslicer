@@ -25,7 +25,7 @@ pub mod render;
 pub mod sliced;
 pub mod ui;
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Default, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
     pub ui: UiConfig,
@@ -88,25 +88,5 @@ impl Config {
         self.default_printer
             .map(|guid| Printer::lookup_preset(guid, None, &self.printers))
             .unwrap_or_default()
-    }
-}
-
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            ui: Default::default(),
-            render: Default::default(),
-            sliced: Default::default(),
-            spacenav: Default::default(),
-            remote_print: Default::default(),
-            keybinds: Default::default(),
-
-            default_printer: Default::default(),
-            default_slice: Default::default(),
-
-            printers: Vec::new(),
-            #[cfg(windows)]
-            portable: false,
-        }
     }
 }

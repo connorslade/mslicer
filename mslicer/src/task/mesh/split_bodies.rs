@@ -1,13 +1,13 @@
-use std::{collections::HashMap, mem};
+use std::{collections::HashMap, mem, sync::Arc};
 
 use clone_macro::clone;
 use common::{container::ArrayCluster, progress::Progress};
-use slicer::geometry::mesh::LegacyMesh;
+use slicer::geometry::mesh::Mesh;
 
 use crate::{
     core::project::{
         Collection,
-        model::{Model, ModelId},
+        model::{Model, ModelId, transform::Transform},
     },
     task::{MeshAnalysis, PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
 };
@@ -17,7 +17,7 @@ pub struct SplitBodies {
     collection: Collection,
 
     progress: Progress,
-    handle: TaskThread<Vec<LegacyMesh>>,
+    handle: TaskThread<Vec<Mesh>>,
 }
 
 impl SplitBodies {
@@ -60,7 +60,10 @@ impl SplitBodies {
                         body.contains(a).then(|| faces.push(f.map(&mut vert)));
                     }
 
-                    out.push(LegacyMesh::new(verts, faces));
+                    out.push(Mesh {
+                        vertices: verts.into_boxed_slice(),
+                        faces: faces.into_boxed_slice(),
+                    });
                 }
 
                 progress.set_finished();
@@ -81,7 +84,7 @@ impl Task for SplitBodies {
 
                 let collection = mem::take(&mut self.collection);
                 for (i, mesh) in meshes.into_iter().enumerate() {
-                    let model = Model::from_mesh(mesh)
+                    let model = Model::new(Arc::new(mesh), Transform::identity())
                         .with_name(format!("Body {i}"))
                         .with_collection(Some(collection.id))
                         .with_random_color();

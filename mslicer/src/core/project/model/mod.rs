@@ -93,10 +93,6 @@ impl Model {
         }
     }
 
-    pub fn from_mesh(mesh: LegacyMesh) -> Self {
-        Self::new(mesh.inner().clone(), Transform::from_mesh(&mesh))
-    }
-
     pub fn transform(&self) -> &ModelTransform {
         &self.transform
     }

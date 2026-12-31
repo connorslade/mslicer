@@ -47,6 +47,7 @@
 - Optimize reading of projects, meshes, and sliced files (I measured up to 3.3x faster)
 - Fix lots of decimal points causing sliced sidebar layout shifts
 - Auto set export options for known printers
+- Fix slice config set defaults ignoring post processing parameters
 
 ## v0.10.1 &mdash; November 2nd, 2026
 

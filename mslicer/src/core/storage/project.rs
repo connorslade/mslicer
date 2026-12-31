@@ -121,7 +121,7 @@ impl Project {
         }
 
         progress.set_finished();
-        Ok(Project {
+        Ok(Self {
             path: None,
             notes,
 

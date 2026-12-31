@@ -60,12 +60,9 @@ impl Project {
     }
 
     pub fn reset(&mut self, config: &Config) {
-        self.path = None;
-        self.notes.clear();
+        *self = Default::default();
         self.slice = config.default_slice();
         self.printer = config.default_printer();
-        self.models.clear();
-        self.collections.clear();
     }
 
     pub fn model(&mut self, id: ModelId) -> Option<&mut Model> {

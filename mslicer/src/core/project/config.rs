@@ -9,7 +9,7 @@ use slicer::post_process::{
 };
 use tools::supports::{auto::PlacementConfig, mesh::SupportPreset};
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct SliceParameters {
     pub layer_height: Milimeters,
     pub supersample: Supersample,
@@ -25,7 +25,7 @@ pub struct SliceParameters {
     pub post_processing: PostProcessing,
 }
 
-#[derive(Default, Clone, Serialize, Deserialize)]
+#[derive(Default, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PostProcessing {
     pub variable_layer_height: VariableLayerHeight,
     pub elephant_foot_fixer: ElephantFootFixer,
