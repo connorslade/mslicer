@@ -3,7 +3,7 @@ use common::{
     progress::{CombinedProgress, Progress},
     units::CubicMilimeters,
 };
-use slicer::geometry::mesh::{Mesh, MeshId};
+use geometry::mesh::{Mesh, MeshId};
 
 use crate::{
     core::project::model::{MeshWarnings, Model},

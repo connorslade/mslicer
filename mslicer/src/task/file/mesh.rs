@@ -14,7 +14,7 @@ use common::{
 };
 use mesh_format::{Format, load_mesh, save_mesh};
 
-use slicer::geometry::mesh::Mesh;
+use geometry::mesh::Mesh;
 use tracing::info;
 
 use crate::{

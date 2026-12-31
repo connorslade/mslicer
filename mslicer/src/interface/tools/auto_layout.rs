@@ -1,10 +1,11 @@
 use std::{cmp::Reverse, iter, ops::Deref, sync::atomic::Ordering};
 
-use common::{geometry::convex_hull, units::Milimeter};
+use common::units::Milimeter;
 use egui::{
     Button, CollapsingHeader, Color32, ComboBox, DragValue, Ui, Widget, emath::OrderedFloat, vec2,
 };
 use egui_plot::{Line, Plot};
+use geometry::operations::hull::convex_hull;
 use nalgebra::{Rotation3, Scale3, Vector2};
 use tools::auto_layout::{self, Hull, LayoutCache, Objective, Placement, Rotation};
 

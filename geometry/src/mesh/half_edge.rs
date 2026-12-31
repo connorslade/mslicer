@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use crate::geometry::mesh::Mesh;
+use crate::mesh::Mesh;
 
 #[derive(Clone)]
 pub struct HalfEdgeMesh {

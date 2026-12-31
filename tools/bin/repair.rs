@@ -11,8 +11,8 @@ use common::{
     progress::Progress,
     serde::{ReaderDeserializer, WriterSerializer},
 };
+use geometry::mesh::Mesh;
 use mesh_format::Format;
-use slicer::geometry::mesh::Mesh;
 use tools::repair::MeshRepair;
 
 const REPAIR: MeshRepair = MeshRepair {

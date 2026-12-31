@@ -1,9 +1,9 @@
 use std::{collections::HashMap, f32::consts::TAU, sync::Arc};
 
-use common::geometry::convex_hull;
+use geometry::operations::hull::convex_hull;
+use geometry::{bounds::Bounds2D, mesh::MeshId};
 use itertools::Itertools;
 use nalgebra::{Rotation2, Vector2};
-use slicer::geometry::{bounds::Bounds2D, mesh::MeshId};
 
 use crate::auto_layout::StaticTransformation;
 

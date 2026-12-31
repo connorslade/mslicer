@@ -2,9 +2,9 @@ use std::{path::PathBuf, sync::Arc};
 
 use anyhow::{Ok, Result};
 use common::progress::Progress;
+use geometry::mesh::{Mesh, MeshBuilder};
 use image::{ImageBuffer, Luma};
 use nalgebra::{Vector2, Vector3};
-use slicer::geometry::mesh::{Mesh, MeshBuilder};
 
 type Image = ImageBuffer<Luma<f32>, Vec<f32>>;
 

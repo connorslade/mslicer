@@ -2232,6 +2232,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "geometry"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "clone-macro",
+ "common",
+ "image",
+ "imageproc",
+ "itertools 0.14.0",
+ "mesh_format",
+ "nalgebra 0.34.1",
+ "num-integer",
+ "ordered-float",
+ "raster_format",
+ "rayon",
+ "serde",
+ "tracing",
+]
+
+[[package]]
 name = "gerber-types"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3401,6 +3422,7 @@ dependencies = [
  "encase",
  "epaint_default_fonts",
  "experimental",
+ "geometry",
  "image",
  "imageproc",
  "itertools 0.14.0",
@@ -5202,6 +5224,7 @@ dependencies = [
  "clone-macro",
  "common",
  "criterion",
+ "geometry",
  "image",
  "imageproc",
  "itertools 0.14.0",
@@ -5670,6 +5693,7 @@ dependencies = [
  "anyhow",
  "clone-macro",
  "common",
+ "geometry",
  "gerber_parser",
  "hound",
  "image",

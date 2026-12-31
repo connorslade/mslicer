@@ -9,6 +9,7 @@ path = "bin/repair.rs"
 
 [dependencies]
 common.workspace = true
+geometry.workspace = true
 mesh_format.workspace = true
 raster_format.workspace = true
 slicer.workspace = true

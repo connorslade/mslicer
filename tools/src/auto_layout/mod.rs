@@ -1,5 +1,5 @@
+use geometry::{bounds::Bounds2D, mesh::MeshId};
 use nalgebra::{Vector2, Vector3};
-use slicer::geometry::{bounds::Bounds2D, mesh::MeshId};
 
 mod annealing;
 mod cache;

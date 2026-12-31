@@ -14,8 +14,9 @@ members = [
     "format/raster_format",
     "mslicer",
     "remote_print",
-    "slicer",
+    "geometry",
     "tools",
+    "slicer",
 ]
 
 [workspace.dependencies]
@@ -29,6 +30,7 @@ mesh_format = { path = "format/mesh_format" }
 nanodlp_format = { path = "format/nanodlp_format" }
 raster_format = { path = "format/raster_format" }
 remote_print = { path = "remote_print" }
+geometry = { path = "geometry" }
 slicer = { path = "slicer" }
 tools = { path = "tools" }
 

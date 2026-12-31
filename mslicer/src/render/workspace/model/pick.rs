@@ -7,9 +7,9 @@ use std::{
 };
 
 use clone_macro::clone;
+use geometry::bounds::Bounds2D;
 use itertools::Itertools;
 use nalgebra::Vector2;
-use slicer::geometry::bounds::Bounds2D;
 use wgpu::{
     Buffer, BufferDescriptor, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, CommandEncoder, Device,
     Extent3d, MapMode, Origin3d, PollType, TexelCopyBufferInfo, TexelCopyBufferLayout,

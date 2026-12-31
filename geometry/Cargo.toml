@@ -1,0 +1,30 @@
+[package]
+name = "geometry"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "bulk_defects"
+path = "bin/bulk_defects.rs"
+
+[[bin]]
+name = "bulk_manifold"
+path = "bin/bulk_manifold.rs"
+
+[dependencies]
+common.workspace = true
+mesh_format.workspace = true
+raster_format.workspace = true
+
+anyhow.workspace = true
+clap.workspace = true
+clone-macro.workspace = true
+image.workspace = true
+imageproc.workspace = true
+itertools.workspace = true
+nalgebra.workspace = true
+num-integer.workspace = true
+ordered-float.workspace = true
+rayon.workspace = true
+serde.workspace = true
+tracing.workspace = true

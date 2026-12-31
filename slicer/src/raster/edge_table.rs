@@ -6,7 +6,7 @@ use itertools::Itertools;
 use nalgebra::Vector2;
 use ordered_float::OrderedFloat;
 
-use crate::slicer::raster::Segment;
+use crate::raster::Segment;
 
 #[derive(Debug)]
 pub struct Edge {

@@ -19,10 +19,8 @@ use crate::{
     util::misc::invert_color,
 };
 use common::{progress::CombinedProgress, units::Milimeter};
-use slicer::{
-    geometry::{bounds::Bounds3D, mesh::LegacyMesh},
-    slicer::{Slicer, SlicerModel},
-};
+use geometry::{bounds::Bounds3D, mesh::LegacyMesh};
+use slicer::{Slicer, SlicerModel};
 
 const NO_PRINTER_ERROR: &str = "Select your printer before slicing.";
 const NO_MODELS_ERROR: &str = concatcp!(

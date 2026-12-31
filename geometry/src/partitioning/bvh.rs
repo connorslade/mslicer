@@ -4,12 +4,13 @@ use common::progress::Progress;
 use nalgebra::Vector3;
 use ordered_float::OrderedFloat;
 
-use crate::geometry::{
-    Hit, Primitive, Ray,
+use crate::{
     bounds::Bounds3D,
     mesh::Mesh,
-    primitive,
-    triangle::{closest_point, triangle_intersection},
+    operations::{
+        Hit, Primitive, Ray, primitive,
+        triangle::{closest_point, triangle_intersection},
+    },
 };
 
 const LEAF_SIZE: usize = 8;
@@ -83,12 +84,7 @@ impl Bvh {
         self.intersect::<primitive::Ray>(mesh, Ray { origin, direction })
     }
 
-    pub fn intersect_segment(
-        &self,
-        mesh: &Mesh,
-        a: Vector3<f32>,
-        b: Vector3<f32>,
-    ) -> Option<Hit> {
+    pub fn intersect_segment(&self, mesh: &Mesh, a: Vector3<f32>, b: Vector3<f32>) -> Option<Hit> {
         let ray = Ray {
             origin: a,
             direction: b - a,

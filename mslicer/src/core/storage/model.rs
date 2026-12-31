@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use anyhow::{Result, bail};
 use common::serde::{Deserializer, SerdeExt, Serializer};
+use geometry::mesh::Mesh;
 use nalgebra::Vector3;
-use slicer::geometry::mesh::Mesh;
 
 use crate::core::{
     project::{

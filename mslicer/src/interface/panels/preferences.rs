@@ -10,7 +10,7 @@ use egui_phosphor::regular::{
     ARROW_COUNTER_CLOCKWISE, ARROWS_CLOCKWISE, FOLDER, INFO, SELECTION_ALL,
 };
 use egui_plot::{Line, Plot};
-use slicer::geometry::bounds::Bounds3D;
+use geometry::bounds::Bounds3D;
 use tracing::error;
 
 use crate::{

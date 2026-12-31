@@ -1,7 +1,7 @@
 use std::f64::consts::TAU;
 
+use geometry::bounds::Bounds2D;
 use nalgebra::Vector2;
-use slicer::geometry::bounds::Bounds2D;
 use svg::{
     Document,
     node::element::{Path, path::Data},

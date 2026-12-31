@@ -4,7 +4,7 @@ use common::units::Milimeter;
 use const_format::concatcp;
 use egui::{Button, ComboBox, Context, DragValue, Ui, Widget};
 use egui_phosphor::regular::{LINE_SEGMENT, SELECTION_INVERSE, SPARKLE, TRASH};
-use slicer::geometry::mesh::MeshBuilder;
+use geometry::mesh::MeshBuilder;
 use tools::supports::{auto::route_support, mesh::SupportPreset};
 
 use crate::{

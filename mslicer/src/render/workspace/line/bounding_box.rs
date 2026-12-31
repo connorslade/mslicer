@@ -1,8 +1,8 @@
 use std::iter;
 
+use geometry::bounds::Bounds3D;
 use itertools::Itertools;
 use nalgebra::Vector3;
-use slicer::geometry::bounds::Bounds3D;
 
 use crate::{
     core::{App, config::render::DebugRender},

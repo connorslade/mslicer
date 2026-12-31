@@ -2,7 +2,7 @@ use std::fs;
 
 use common::{misc::human_duration, units::Seconds};
 use egui::{Button, ComboBox, ProgressBar, Ui, Widget, vec2};
-use slicer::slicer::SlicerModel;
+use slicer::SlicerModel;
 use tools::vector::{ExportFormat, State};
 
 use crate::{

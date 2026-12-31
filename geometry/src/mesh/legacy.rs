@@ -2,7 +2,7 @@ use std::{mem, sync::Arc};
 
 use nalgebra::{Matrix4, Vector3};
 
-use crate::geometry::{
+use crate::{
     bounds::Bounds3D,
     mesh::{Mesh, MeshId},
 };

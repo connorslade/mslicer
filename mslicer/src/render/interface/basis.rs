@@ -1,8 +1,8 @@
 use egui::PaintCallbackInfo;
 use egui_wgpu::{CallbackResources, CallbackTrait, ScreenDescriptor};
 use encase::{ShaderSize, ShaderType, UniformBuffer};
+use geometry::mesh::{Mesh, MeshBuilder};
 use nalgebra::{Matrix4, Vector3};
-use slicer::geometry::mesh::{Mesh, MeshBuilder};
 use wgpu::{
     BindGroup, BlendState, Buffer, BufferDescriptor, ColorTargetState, ColorWrites, CommandBuffer,
     CommandEncoder, Device, FragmentState, IndexFormat, MultisampleState, PipelineLayoutDescriptor,

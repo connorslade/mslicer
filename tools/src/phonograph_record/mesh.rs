@@ -1,7 +1,7 @@
 use std::f32::consts::TAU;
 
+use geometry::mesh::MeshBuilder;
 use nalgebra::Vector3;
-use slicer::geometry::mesh::MeshBuilder;
 
 use crate::misc::circle_points;
 

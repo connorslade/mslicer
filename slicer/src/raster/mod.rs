@@ -6,16 +6,14 @@ use common::{
     slice::Layer,
     units::Milimeter,
 };
+use geometry::partitioning::Segments1D;
 use itertools::Itertools;
 use nalgebra::Vector2;
 use rayon::iter::{IndexedParallelIterator, IntoParallelIterator, ParallelIterator};
 
 use crate::{
-    geometry::partitioning::Segments1D,
-    slicer::{
-        SEGMENT_LAYERS, Slicer,
-        raster::edge_table::{global_edge_table, update_active_edges},
-    },
+    SEGMENT_LAYERS, Slicer,
+    raster::edge_table::{global_edge_table, update_active_edges},
 };
 
 pub mod edge_table;

@@ -3,9 +3,9 @@ use std::sync::Arc;
 use nalgebra::{Matrix4, Vector3};
 use serde::{Deserialize, Serialize};
 
-use crate::geometry::{
-    Primitive, Ray,
+use crate::{
     mesh::{LegacyMesh, Mesh},
+    operations::{Primitive, Ray},
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

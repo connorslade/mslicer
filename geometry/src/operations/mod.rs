@@ -1,8 +1,6 @@
 use nalgebra::Vector3;
 
-pub mod bounds;
-pub mod mesh;
-pub mod partitioning;
+pub mod hull;
 pub mod triangle;
 
 pub struct Hit {
@@ -38,7 +36,7 @@ pub trait Primitive {
 }
 
 pub mod primitive {
-    use crate::geometry::Primitive;
+    use crate::operations::Primitive;
 
     pub struct Ray;
     pub struct Segment;

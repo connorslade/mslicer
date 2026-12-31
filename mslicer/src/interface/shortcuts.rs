@@ -2,8 +2,8 @@ use std::mem;
 
 use asset_data::TEAPOT;
 use egui::{Context, ViewportCommand};
+use geometry::mesh::Mesh;
 use nalgebra::Vector3;
-use slicer::geometry::mesh::Mesh;
 
 use crate::{
     core::{App, project::Project},

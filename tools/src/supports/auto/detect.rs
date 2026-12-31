@@ -1,13 +1,11 @@
 use std::collections::HashSet;
 
 use common::container::ArrayCluster;
-use nalgebra::Vector3;
-use slicer::geometry::{
-    Ray,
+use geometry::{
     mesh::{HalfEdgeMesh, LegacyMesh},
-    primitive,
-    triangle::triangle_intersection,
+    operations::{Ray, primitive, triangle::triangle_intersection},
 };
+use nalgebra::Vector3;
 
 use crate::supports::auto::{AutoPlacement, quazirandom::quazirandom_rect_2d};
 

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use clone_macro::clone;
 use common::progress::Progress;
-use slicer::geometry::{
+use geometry::{
     mesh::{HalfEdgeMesh, Mesh, MeshId},
     partitioning::Bvh,
 };

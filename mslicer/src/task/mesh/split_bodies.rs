@@ -2,7 +2,7 @@ use std::{collections::HashMap, mem, sync::Arc};
 
 use clone_macro::clone;
 use common::{container::ArrayCluster, progress::Progress};
-use slicer::geometry::mesh::Mesh;
+use geometry::mesh::Mesh;
 
 use crate::{
     core::project::{

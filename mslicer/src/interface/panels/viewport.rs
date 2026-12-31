@@ -4,8 +4,8 @@ use egui::{
 };
 use egui_phosphor::regular::{INFO, MAGNIFYING_GLASS};
 use egui_wgpu::Callback;
+use geometry::bounds::Bounds2D;
 use nalgebra::{Matrix4, Rotation3, Vector2, Vector3};
-use slicer::geometry::bounds::Bounds2D;
 
 use crate::{
     core::{

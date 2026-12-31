@@ -9,12 +9,10 @@ use common::{
     slice::{ExposureConfig, ExposureRemap, Height, Supersample},
     units::Milimeters,
 };
+use geometry::mesh::MeshId;
 use nalgebra::{Vector2, Vector3};
-use slicer::{
-    geometry::mesh::MeshId,
-    post_process::{
-        elephant_foot_fixer::ElephantFootFixer, variable_layer_height::VariableLayerHeight,
-    },
+use slicer::post_process::{
+    elephant_foot_fixer::ElephantFootFixer, variable_layer_height::VariableLayerHeight,
 };
 
 use crate::{

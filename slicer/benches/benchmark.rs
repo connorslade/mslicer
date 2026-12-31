@@ -2,11 +2,9 @@ use common::{progress::Progress, serde::SliceDeserializer, slice::SliceConfig};
 use criterion::{
     BenchmarkGroup, Criterion, criterion_group, criterion_main, measurement::WallTime,
 };
+use geometry::{bounds::Bounds3D, mesh::LegacyMesh};
 use mesh_format::Format;
-use slicer::{
-    geometry::{bounds::Bounds3D, mesh::LegacyMesh},
-    slicer::{Slicer, SlicerModel},
-};
+use slicer::{Slicer, SlicerModel};
 use std::{fs, hint::black_box};
 
 fn benchmark(c: &mut Criterion) {

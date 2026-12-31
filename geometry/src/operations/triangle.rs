@@ -1,6 +1,9 @@
 use nalgebra::{Vector2, Vector3};
 
-use crate::geometry::{Primitive, Ray, mesh::LegacyMesh};
+use crate::{
+    mesh::LegacyMesh,
+    operations::{Primitive, Ray},
+};
 
 /// Intersects a plane with a triangle.
 pub fn plane_triangle_intersection(

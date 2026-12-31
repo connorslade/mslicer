@@ -1,5 +1,5 @@
 use nalgebra::Vector2;
-use slicer::slicer::vector::VectorLayer;
+use slicer::vector::VectorLayer;
 use svg::{Document, node::element};
 
 pub fn grid(size: Vector2<f32>, layers: &[VectorLayer]) -> String {

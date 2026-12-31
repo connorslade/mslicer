@@ -6,9 +6,9 @@ use std::sync::{
 use common::color::SRgb;
 use egui::Vec2;
 use egui_phosphor::regular::{CURSOR_CLICK, LINE_SEGMENT, TRIANGLE};
+use geometry::mesh::Mesh;
 use nalgebra::{Matrix4, Vector2, Vector3};
 use parking_lot::Mutex;
-use slicer::geometry::mesh::Mesh;
 use wgpu::Device;
 
 use crate::{

@@ -12,9 +12,9 @@ use common::{
     slice::{Layer, SliceConfig},
     units::Milimeter,
 };
+use geometry::mesh::Mesh;
 use nalgebra::{Vector2, Vector3};
 use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
-use slicer::geometry::mesh::Mesh;
 
 use crate::reconstruct_mesh::voxel::mesh::CanonicalVerts;
 

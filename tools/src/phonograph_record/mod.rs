@@ -11,8 +11,8 @@ use common::{
     progress::Progress,
     units::{Micrometers, Milimeter, Milimeters},
 };
+use geometry::mesh::{Mesh, MeshBuilder};
 use nalgebra::{Rotation3, Vector2, Vector3};
-use slicer::geometry::mesh::{Mesh, MeshBuilder};
 
 use crate::phonograph_record::{
     audio::{AudioBuffer, Channels, Equalization},

@@ -1,8 +1,8 @@
 use std::{collections::HashMap, f32::consts::PI, range::Range, sync::Arc, time::Instant};
 
 use common::{color::SRgb, units::Milimeter};
+use geometry::mesh::{Mesh, MeshBuilder};
 use nalgebra::{Matrix4, Vector2, Vector3};
-use slicer::geometry::mesh::{Mesh, MeshBuilder};
 use tools::supports::{
     Support, SupportId,
     mesh::{FaceMap, SupportPreset, build_raft},

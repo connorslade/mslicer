@@ -7,7 +7,7 @@ use std::{
 use clone_macro::clone;
 use common::{progress::Progress, slice::SliceConfig, units::Milimeter};
 use parking_lot::Mutex;
-use slicer::slicer::{Slicer, SlicerModel, vector::VectorLayer};
+use slicer::{Slicer, SlicerModel, vector::VectorLayer};
 
 use crate::vector::export::grid;
 

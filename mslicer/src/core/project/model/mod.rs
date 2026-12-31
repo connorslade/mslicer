@@ -9,7 +9,7 @@ use common::{
 use nalgebra::Vector3;
 use wgpu::Device;
 
-use slicer::geometry::{
+use geometry::{
     bounds::Bounds3D,
     mesh::{HalfEdgeMesh, LegacyMesh, Mesh},
     partitioning::Bvh,

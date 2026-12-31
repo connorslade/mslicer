@@ -16,7 +16,7 @@ use nalgebra::{Vector2, Vector3};
 use ordered_float::OrderedFloat;
 
 mod table;
-use slicer::geometry::mesh::Mesh;
+use geometry::mesh::Mesh;
 use table::{EDGE_TABLE, TRIANGULATION_TABLE};
 
 #[rustfmt::skip]

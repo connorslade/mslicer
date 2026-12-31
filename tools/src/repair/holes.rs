@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
+use geometry::mesh::HalfEdgeMesh;
 use nalgebra::Vector3;
-use slicer::geometry::mesh::HalfEdgeMesh;
 
 use crate::repair::{MeshRepair, RepairState};
 

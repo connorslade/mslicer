@@ -1,8 +1,8 @@
 use std::fmt::Debug;
 
 use common::progress::Progress;
+use geometry::mesh::{HalfEdgeMesh, Mesh};
 use nalgebra::Vector3;
-use slicer::geometry::mesh::{HalfEdgeMesh, Mesh};
 
 mod degenerative;
 mod holes;

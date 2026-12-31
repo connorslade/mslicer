@@ -2,11 +2,9 @@ use common::{
     progress::Progress,
     slice::{Layer, SliceConfig},
 };
+use geometry::mesh::LegacyMesh;
 use nalgebra::{Matrix4, Vector2, Vector3};
-use slicer::{
-    geometry::mesh::LegacyMesh,
-    slicer::raster::{self, Segment},
-};
+use slicer::raster::{self, Segment};
 
 #[derive(Clone)]
 pub struct Graphics3D {

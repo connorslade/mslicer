@@ -11,6 +11,7 @@ mesh_format.workspace = true
 raster_format.workspace = true
 remote_print.workspace = true
 slicer.workspace = true
+geometry.workspace = true
 tools.workspace = true
 
 ab_glyph.workspace = true

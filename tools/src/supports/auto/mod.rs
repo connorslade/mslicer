@@ -4,11 +4,11 @@ use common::{
     progress::Progress,
     units::{Milimeter, Milimeters},
 };
-use nalgebra::Vector3;
-use slicer::geometry::{
+use geometry::{
     mesh::{HalfEdgeMesh, LegacyMesh, orthogonal_basis},
     partitioning::Bvh,
 };
+use nalgebra::Vector3;
 use tracing::info;
 
 use crate::supports::mesh::SupportPreset;

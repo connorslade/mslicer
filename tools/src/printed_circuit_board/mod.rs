@@ -5,20 +5,19 @@ use common::{
     slice::{ExposureConfig, Layer, SliceConfig},
     units::{Micrometers, Milimeter, Milimeters, Minutes, Seconds},
 };
+use geometry::bounds::Bounds2D;
 use gerber_parser::{
     GerberDoc,
     gerber_types::{Command, ExtendedCode, FileAttribute, FileFunction},
 };
 use itertools::Itertools;
 use nalgebra::Vector2;
+use slicer::raster::{self, Segment};
 
-use polygons::Polygons;
-use slicer::{
-    geometry::bounds::Bounds2D,
-    slicer::raster::{self, Segment},
+use crate::{
+    misc::alignment::Alignment, printed_circuit_board::polygons::Mode,
+    printed_circuit_board::polygons::Polygons,
 };
-
-use crate::{misc::alignment::Alignment, printed_circuit_board::polygons::Mode};
 
 mod gerber;
 pub mod polygons;

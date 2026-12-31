@@ -1,7 +1,7 @@
 use std::ops::{Deref, DerefMut};
 
+use geometry::mesh::LegacyMesh;
 use nalgebra::{Matrix4, Vector3};
-use slicer::geometry::mesh::LegacyMesh;
 use tools::auto_layout;
 
 #[derive(Clone)]

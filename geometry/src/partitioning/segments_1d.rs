@@ -1,6 +1,8 @@
 use nalgebra::{Vector2, Vector3};
 
-use crate::geometry::{bounds::Bounds3D, mesh::LegacyMesh, triangle::plane_triangle_intersection};
+use crate::{
+    bounds::Bounds3D, mesh::LegacyMesh, operations::triangle::plane_triangle_intersection,
+};
 
 /// Acceleration structure for mesh slicing. By spiting the mesh into segments
 /// along the slicing axis and adding references to all the triangles that
@@ -63,7 +65,11 @@ impl Segments1D {
 
     /// Intersects a plane with the mesh this Segments instance was built with.
     /// Returns a list of line segments along with the direction of the face (left or right).
-    pub fn intersect_plane(&self, mesh: &LegacyMesh, height: f32) -> Vec<([Vector2<f32>; 2], bool)> {
+    pub fn intersect_plane(
+        &self,
+        mesh: &LegacyMesh,
+        height: f32,
+    ) -> Vec<([Vector2<f32>; 2], bool)> {
         let mut out = Vec::new();
 
         let layer = (height - self.start_height) / self.layer_height;

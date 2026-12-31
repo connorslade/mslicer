@@ -8,8 +8,8 @@ use common::{
     serde::{Deserializer, Serializer},
 };
 use const_format::concatcp;
+use geometry::mesh::Mesh;
 use nalgebra::Vector3;
-use slicer::geometry::mesh::Mesh;
 
 use crate::core::config::printers::PrinterPreset;
 use crate::core::{
