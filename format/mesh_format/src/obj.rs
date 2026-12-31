@@ -1,11 +1,11 @@
 use anyhow::{Context, Result};
+use nalgebra::Vector3;
+
+use crate::{Mesh, util::tokenize};
 use common::{
     progress::Progress,
     serde::{Deserializer, Serializer},
 };
-use nalgebra::Vector3;
-
-use crate::{Mesh, util::tokenize};
 
 pub fn parse<T: Deserializer>(des: &mut T, progress: &Progress) -> Result<Mesh> {
     progress.set_total(des.size() as u64);

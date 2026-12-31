@@ -2,16 +2,15 @@ use std::{fs::File, io::BufReader, mem, path::PathBuf, sync::Arc};
 
 use anyhow::Context;
 use clone_macro::clone;
-use common::{progress::Progress, serde::ReaderDeserializer};
-use mesh_format::{Format, load_mesh};
-
-use geometry::mesh::Mesh;
 use tracing::info;
 
 use crate::{
     core::project::model::ModelId,
     task::{MeshAnalysis, PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
 };
+use common::{progress::Progress, serde::ReaderDeserializer};
+use geometry::mesh::Mesh;
+use mesh_format::{Format, load_mesh};
 
 pub struct ReloadModel {
     progress: Progress,

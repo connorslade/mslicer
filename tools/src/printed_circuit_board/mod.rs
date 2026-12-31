@@ -1,23 +1,23 @@
 use std::{fs::File, io::BufReader, iter, path::Path, sync::Arc};
 
-use common::{
-    progress::Progress,
-    slice::{ExposureConfig, Layer, SliceConfig},
-    units::{Micrometers, Milimeter, Milimeters, Minutes, Seconds},
-};
-use geometry::bounds::Bounds2D;
 use gerber_parser::{
     GerberDoc,
     gerber_types::{Command, ExtendedCode, FileAttribute, FileFunction},
 };
 use itertools::Itertools;
 use nalgebra::Vector2;
-use slicer::raster::{self, Segment};
 
 use crate::{
     misc::alignment::Alignment, printed_circuit_board::polygons::Mode,
     printed_circuit_board::polygons::Polygons,
 };
+use common::{
+    progress::Progress,
+    slice::{ExposureConfig, Layer, SliceConfig},
+    units::{Micrometers, Milimeter, Milimeters, Minutes, Seconds},
+};
+use geometry::bounds::Bounds2D;
+use slicer::raster::{self, Segment};
 
 mod gerber;
 pub mod polygons;

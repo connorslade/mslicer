@@ -12,12 +12,12 @@ use std::{
     thread,
 };
 
-use common::progress::Progress;
 use nalgebra::Vector2;
 use parking_lot::Mutex;
 use rand::{RngExt, rng, rngs::ThreadRng};
 
 use crate::auto_layout::{AutoLayoutNfp, Model, Objective, Placement, cache::LayoutCache};
+use common::progress::Progress;
 
 pub struct AutoLayoutAnnealing {
     pub config: Config,

@@ -1,7 +1,5 @@
 use std::ops::Deref;
 
-use common::color::SRgb;
-use geometry::bounds::Bounds3D;
 use nalgebra::{Matrix4, Vector2};
 use rand::random_range;
 use wgpu::{
@@ -30,6 +28,8 @@ use crate::{
         },
     },
 };
+use common::color::SRgb;
+use geometry::bounds::Bounds3D;
 
 mod bindings;
 mod pass;

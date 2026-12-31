@@ -1,4 +1,3 @@
-use common::color::SRgb;
 use encase::{ShaderSize, ShaderType, UniformBuffer};
 use nalgebra::Vector3;
 use wgpu::{
@@ -20,6 +19,7 @@ use crate::{
         workspace::model::{MultiStage, TextureViews},
     },
 };
+use common::color::SRgb;
 
 pub struct LightingPass {
     pipeline: RenderPipeline,

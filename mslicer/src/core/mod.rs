@@ -4,7 +4,6 @@ use egui::{Context, Theme, ViewportCommand, Visuals};
 use egui_tracing::EventCollector;
 use egui_wgpu::RenderState;
 use nalgebra::Vector3;
-use remote_print::manager::RemotePrintManager;
 use tracing::{info, warn};
 
 use crate::{
@@ -28,6 +27,7 @@ use crate::{
     task::{PrinterScan, TaskManager, update_check_if_scheduled},
     util::fps_tracker::FpsTracker,
 };
+use remote_print::manager::RemotePrintManager;
 
 pub mod config;
 pub mod history;

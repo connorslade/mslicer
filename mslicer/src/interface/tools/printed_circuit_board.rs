@@ -1,16 +1,16 @@
 use std::{fs::File, io::Write};
 
-use common::units::Micrometer;
 use egui::{Align, Button, ComboBox, DragValue, Layout, Ui, Widget, vec2};
 use egui_extras::{Column, TableBuilder};
 use egui_phosphor::regular::{BOUNDING_BOX, EYE, INFO, TRASH};
-use tools::misc::alignment::Alignment;
 
 use crate::{
     generator_tool,
     interface::{components::grid, popup::PopupApp},
     task::{FileDialog, MultiFileDialog},
 };
+use common::units::Micrometer;
+use tools::misc::alignment::Alignment;
 
 pub const NAME: &str = "Printed Circuit Board";
 pub const DESCRIPTION: &str = "Use your MSLA resin printer to expose UV sensitive photoresist or soldermask for PCB manufacturing.";

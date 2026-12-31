@@ -1,10 +1,10 @@
 use std::{borrow::Cow, mem};
 
 use clone_macro::clone;
-use common::progress::Progress;
-use geometry::mesh::Mesh;
 
 use crate::task::{MeshLoad, PollResult, Task, TaskApp, TaskStatus, thread::TaskThread};
+use common::progress::Progress;
+use geometry::mesh::Mesh;
 
 pub struct GenerateMesh {
     name: Cow<'static, str>,

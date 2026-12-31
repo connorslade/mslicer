@@ -1,9 +1,10 @@
+use nalgebra::{Matrix4, Vector2, Vector3};
+
 use common::{
     progress::Progress,
     slice::{Layer, SliceConfig},
 };
 use geometry::mesh::LegacyMesh;
-use nalgebra::{Matrix4, Vector2, Vector3};
 use slicer::raster::{self, Segment};
 
 #[derive(Clone)]

@@ -5,7 +5,6 @@ use egui::{
     WidgetText, Window, vec2,
 };
 use egui_phosphor::regular::X;
-use remote_print::manager::RemotePrintManager;
 
 use crate::{
     app_ref_type,
@@ -17,6 +16,7 @@ use crate::{
     render::camera::Camera,
     task::{Task, TaskApp, TaskManager},
 };
+use remote_print::manager::RemotePrintManager;
 
 type UiFunction = dyn FnMut(&mut PopupApp, &mut Ui) -> bool;
 

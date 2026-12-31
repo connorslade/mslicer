@@ -1,4 +1,3 @@
-use common::units::Milimeter;
 use egui::{
     Align, Color32, Frame, Layout, Rect, Sense, Slider, StrokeKind, Vec2, Widget,
     style::HandleShape,
@@ -13,6 +12,7 @@ use crate::{
     },
     render::slice_preview::SlicePreviewRenderCallback,
 };
+use common::units::Milimeter;
 
 pub fn slice_preview(ui: &mut egui::Ui, result: &mut SliceResult, sliced: &SlicedConfig) {
     // Some printers have non square pixels, this option

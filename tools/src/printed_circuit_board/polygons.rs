@@ -1,6 +1,5 @@
 use std::f64::consts::TAU;
 
-use geometry::bounds::Bounds2D;
 use nalgebra::Vector2;
 use svg::{
     Document,
@@ -8,6 +7,7 @@ use svg::{
 };
 
 use crate::misc::circle_points;
+use geometry::bounds::Bounds2D;
 
 pub struct Polygons {
     pub polygons: Vec<Vec<Vector2<f64>>>,

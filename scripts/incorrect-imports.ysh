@@ -1,0 +1,71 @@
+#!/usr/bin/ysh
+
+source $LIB_YSH/args.ysh
+
+const INTERNAL = :|asset_data asset_macro common msla_format experimental
+    ctb_format goo_format mesh_format nanodlp_format raster_format mslicer
+    remote_print geometry tools slicer crate self super|
+const EXTERNAL = :|std ab_glyph aes afire anyhow bitflags bytemuck cbc
+    chrono clap clone_macro concat_idents const_format crc32fast criterion dirs
+    eframe egui egui_phosphor egui_wgpu egui_dock egui_extras egui_plot
+    egui_tracing encase epaint_default_fonts gerber_parser hound image imageproc
+    itertools md5 nalgebra notify_rust num_integer open ordered_float
+    parking_lot poll_promise proc-macro2 quote rand rayon rfd serde serde_json
+    serde_repr sha2 soon svg syn toml tracing tracing_subscriber tungstenite
+    ureq wgpu windows-registry winres zip proc_macro2 proc_macro cxx glam
+    opencascade opencascade_sys windows_registry|
+
+parser (&spec) {
+    flag -r --root (Str)
+    flag -o --open
+    flag -v --verbose
+}
+
+# 1 → Internal crate
+# 2 → External crate
+# 3 → Other
+func classify(crate) {
+    if (INTERNAL.indexOf(crate) !== -1) { return (1) }
+    if (EXTERNAL.indexOf(crate) !== -1) { return (2) }
+    return (3)
+}
+
+func is_valid(file) {
+    for section in (file.split(u'\n\n')) {
+        var type = 0
+        for import in (section.split(u'\n')) {
+            if (import ~ / 'use ' <capture ![':'';'' ']* as crate> /) {
+                var this = classify(_group('crate').trim())
+                # echo $[_group('crate')] is $this
+
+                if (type === 0) {
+                    setvar type = this
+                } elif (type !== this) {
+                    return (false)
+                }
+            }
+        }
+    }
+
+    return (true)
+}
+
+var args = parseArgs(spec, ARGV)
+
+var root = "$_this_dir/.."
+if (args.root) { servar root = args.root }
+
+echo Searching in $(realpath $root)
+
+for path in @(find $root -name "*.rs" -not -path "*/msla_format/*" -not -path "*/target/*") {
+    if (not path) { continue }
+    if (args.verbose) { echo Checking $path }
+    read --all < $path (&file)
+
+    if (is_valid(file)) { continue }
+
+    echo $path
+    if (args.open) {
+        zed --wait $path
+    }
+}

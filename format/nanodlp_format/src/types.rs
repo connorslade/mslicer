@@ -1,7 +1,8 @@
 use std::env;
 
-use common::units::{CubicCentimeters, Micrometers, Milimeters, Seconds, SquareMilimeters};
 use serde::{Deserialize, Serialize};
+
+use common::units::{CubicCentimeters, Micrometers, Milimeters, Seconds, SquareMilimeters};
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]

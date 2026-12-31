@@ -4,10 +4,10 @@ use std::io::Read;
 #[cfg(unix)]
 use std::os::unix::net::UnixStream;
 
-use common::serde::{Deserializer, SliceDeserializer};
 use nalgebra::Vector3;
 
 use crate::app_ref_type;
+use common::serde::{Deserializer, SliceDeserializer};
 
 const BASE_GAIN: f32 = 0.0005;
 

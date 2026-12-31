@@ -1,17 +1,18 @@
 use std::{mem, sync::Arc, time::Instant};
 
-use common::{
-    container::{Image, rle},
-    progress::Progress,
-    slice::{Layer, SliceConfig},
-    units::Milimeter,
-};
 use image::{GrayImage, Luma};
 use imageproc::{morphology::Mask, point::Point};
 use itertools::Itertools;
 use rayon::iter::{ParallelBridge, ParallelIterator};
 use serde::{Deserialize, Serialize};
 use tracing::info;
+
+use common::{
+    container::{Image, rle},
+    progress::Progress,
+    slice::{Layer, SliceConfig},
+    units::Milimeter,
+};
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct ElephantFootFixer {

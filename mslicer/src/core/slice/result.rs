@@ -4,11 +4,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use common::{
-    misc::human_duration,
-    slice::{Layer, SliceConfig, print_time},
-    units::{CubicMilimeters, Micrometers, Milimeters, Miliseconds, Milliliters, Seconds},
-};
 use itertools::{Itertools, MinMaxResult};
 use nalgebra::Vector2;
 use tracing::info;
@@ -16,6 +11,11 @@ use tracing::info;
 use crate::{
     core::slice::{SliceOperation, annotations::Annotations},
     render::camera::Camera,
+};
+use common::{
+    misc::human_duration,
+    slice::{Layer, SliceConfig, print_time},
+    units::{CubicMilimeters, Micrometers, Milimeters, Miliseconds, Milliliters, Seconds},
 };
 
 pub struct SliceResult {

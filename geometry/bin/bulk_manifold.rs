@@ -5,10 +5,11 @@ use std::{
 };
 
 use anyhow::{Context, Result};
+use rayon::iter::{ParallelBridge, ParallelIterator};
+
 use common::{progress::Progress, serde::ReaderDeserializer};
 use geometry::mesh::Mesh;
 use mesh_format::Format;
-use rayon::iter::{ParallelBridge, ParallelIterator};
 
 fn main() -> Result<()> {
     let dir = (env::args().skip(1).next()).context("No directory specified.")?;

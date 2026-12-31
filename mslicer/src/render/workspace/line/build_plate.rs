@@ -1,4 +1,3 @@
-use common::units::Milimeters;
 use egui::Theme;
 use nalgebra::Vector3;
 
@@ -6,6 +5,7 @@ use crate::{
     core::App,
     render::workspace::line::{Line, LineGenerator},
 };
+use common::units::Milimeters;
 
 pub struct BuildPlateDispatch {
     last_volume: Vector3<Milimeters>,

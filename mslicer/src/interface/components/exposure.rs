@@ -1,12 +1,12 @@
-use common::{
-    slice::ExposureConfig,
-    units::{Milimeter, Minute},
-};
 use egui::{DragValue, Ui, Widget};
 use egui_extras::{Column, TableBuilder};
 use egui_phosphor::regular::{ARROW_LINE_DOWN, ARROW_LINE_UP, TIMER};
 
 use crate::interface::components::BeingEditedExt;
+use common::{
+    slice::ExposureConfig,
+    units::{Milimeter, Minute},
+};
 
 // todo: visually merge lift/retract settings (ARROW_LINE_UP / DOWN)
 pub fn exposure_config(ui: &mut Ui, config: &mut ExposureConfig) -> bool {

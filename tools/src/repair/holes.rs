@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
-use geometry::mesh::HalfEdgeMesh;
 use nalgebra::Vector3;
 
 use crate::repair::{MeshRepair, RepairState};
+use geometry::mesh::HalfEdgeMesh;
 
 impl MeshRepair {
     pub(super) fn repair_holes(&self, state: &mut RepairState, half_edge: &HalfEdgeMesh) -> u64 {

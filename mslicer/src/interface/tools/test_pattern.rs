@@ -1,10 +1,10 @@
 use egui::{Button, ComboBox, DragValue, Ui, Widget};
-use tools::test_pattern::Pattern;
 
 use crate::{
     generator_tool,
     interface::{components::grid, popup::PopupApp},
 };
+use tools::test_pattern::Pattern;
 
 pub const NAME: &str = "Test Pattern";
 pub const DESCRIPTION: &str = "Generates patterns for testing and debugging purposes.";

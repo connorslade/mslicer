@@ -1,9 +1,10 @@
 use anyhow::Result;
+use nalgebra::Vector3;
+
 use common::{
     progress::Progress,
     serde::{Deserializer, Serializer},
 };
-use nalgebra::Vector3;
 
 mod obj;
 mod stl;

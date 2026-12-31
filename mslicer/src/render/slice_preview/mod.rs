@@ -1,16 +1,16 @@
 use std::sync::Arc;
 
-use common::container::Run;
 use egui::PaintCallbackInfo;
 use egui_wgpu::{CallbackResources, CallbackTrait, ScreenDescriptor};
 use nalgebra::Vector2;
 use wgpu::{CommandBuffer, CommandEncoder, Device, Queue, RenderPass, TextureFormat};
 
+use crate::render::Gcx;
+use common::container::Run;
+
 mod decompress;
 mod pipeline;
 pub use pipeline::SlicePreviewPipeline;
-
-use crate::render::Gcx;
 
 pub struct SlicePreviewRenderResources {
     pub slice_preview_pipeline: SlicePreviewPipeline,

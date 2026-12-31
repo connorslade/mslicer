@@ -4,15 +4,16 @@ use std::sync::{
 };
 
 use clone_macro::clone;
+use nalgebra::Vector3;
+use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use tracing::info;
+
 use common::{
     container::Run,
     progress::Progress,
     slice::{Layer, SliceConfig},
     units::Milimeter,
 };
-use nalgebra::Vector3;
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
-use tracing::info;
 
 #[derive(Default, Clone)]
 pub struct SdfSlicer {}

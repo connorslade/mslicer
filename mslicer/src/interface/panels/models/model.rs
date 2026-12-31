@@ -1,8 +1,4 @@
 use clone_macro::clone;
-use common::{
-    misc::{separate_thousands, subscript_number},
-    units::Centimeter,
-};
 use const_format::concatcp;
 use egui::{
     Align, CollapsingHeader, Color32, ComboBox, Context, DragValue, Label, Layout, Popup, Response,
@@ -30,6 +26,10 @@ use crate::{
         panels::models::{UiAction, shortcut},
     },
     task::{FileDialog, FlipWinding, MeshRepair, MeshSave, ReloadModel, SplitBodies},
+};
+use common::{
+    misc::{separate_thousands, subscript_number},
+    units::Centimeter,
 };
 
 const WARN_DEFECTIVE: &str = "This mesh is defective, it may produce unexpected results when sliced.\nConsider running it through a mesh repair tool.";

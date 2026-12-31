@@ -1,18 +1,12 @@
 use std::path::PathBuf;
 
-use common::{
-    container::Run,
-    progress::Progress,
-    slice::{Layer, SliceConfig},
-    units::Milimeter,
-};
 use cxx::UniquePtr;
 use glam::{DVec3, dvec3};
 use itertools::Itertools;
 use nalgebra::Vector2;
-use opencascade::primitives::Edge;
 use opencascade::{
     bounding_box::aabb,
+    primitives::Edge,
     primitives::{IntoShape, Shape},
     section,
     workplane::Workplane,
@@ -24,6 +18,13 @@ use opencascade_sys::{
     gc_pnts::{GCPnts_TangentialDeflection_Value, TangentialDeflection_new},
 };
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
+
+use common::{
+    container::Run,
+    progress::Progress,
+    slice::{Layer, SliceConfig},
+    units::Milimeter,
+};
 use slicer::slicer::raster::{
     Segment,
     edge_table::{global_edge_table, update_active_edges},

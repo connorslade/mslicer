@@ -1,17 +1,17 @@
 use std::{fs::File, mem, sync::Arc};
 
-use common::misc::separate_thousands;
 use const_format::concatcp;
 use egui::{Button, CollapsingHeader, ComboBox, DragValue, RichText, Ui, vec2};
 use egui_phosphor::regular::{FOLDER_OPEN, INFO, STACK_SIMPLE, SWAP};
-use raster_format::{LazyFormat, SlicedFile};
-use tools::sliced_diff::{Difference, Source, SourceId};
 
 use crate::{
     generator_tool,
     interface::{components::grid, popup::PopupApp},
     task::FileDialog,
 };
+use common::misc::separate_thousands;
+use raster_format::{LazyFormat, SlicedFile};
+use tools::sliced_diff::{Difference, Source, SourceId};
 
 pub const NAME: &str = "Sliced Diff";
 pub const DESCRIPTION: &str =

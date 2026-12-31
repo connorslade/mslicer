@@ -1,6 +1,7 @@
 use std::{env, fs::File, io::BufReader, path::Path};
 
 use anyhow::{Context, Ok, Result};
+
 use common::{progress::Progress, serde::ReaderDeserializer};
 use mesh_format::Format;
 

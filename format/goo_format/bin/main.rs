@@ -6,6 +6,7 @@ use std::{
 
 use anyhow::{Result, ensure};
 use clap::Parser;
+
 use common::{
     container::rle::png::{ColorType, PngEncoder},
     serde::{DynamicSerializer, SliceDeserializer},

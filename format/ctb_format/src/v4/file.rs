@@ -5,13 +5,6 @@ use std::{
 };
 
 use anyhow::{Ok, Result, ensure};
-use common::{
-    container::rle::downsample::RunFlattenExt,
-    progress::Progress,
-    serde::{Deserializer, Serializer, SliceDeserializer},
-    slice::{ExposureConfig, Height, SliceConfig},
-    units::{Milimeter, Milimeters, MilimetersPerMinute, Milliliters, Second, Seconds},
-};
 use image::RgbaImage;
 use nalgebra::{Vector2, Vector3};
 use rayon::iter::{IntoParallelIterator, IntoParallelRefIterator, ParallelIterator};
@@ -26,6 +19,13 @@ use crate::{
         layer::{LAYER_DEF_EXT_SIZE, LAYER_DEF_SIZE},
         params::{PrintParameters, PrinterParametersExt, SlicerParameters},
     },
+};
+use common::{
+    container::rle::downsample::RunFlattenExt,
+    progress::Progress,
+    serde::{Deserializer, Serializer, SliceDeserializer},
+    slice::{ExposureConfig, Height, SliceConfig},
+    units::{Milimeter, Milimeters, MilimetersPerMinute, Milliliters, Second, Seconds},
 };
 
 const MAGIC: u32 = 0x12FD0106;

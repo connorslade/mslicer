@@ -1,7 +1,8 @@
 use std::{borrow::Cow, f32::consts::TAU};
 
-use common::color::START_COLOR;
 use egui::{Align2, Color32, FontId, Mesh, Sense, Ui, Vec2, vec2};
+
+use common::color::START_COLOR;
 use tools::misc::circle_points;
 
 pub struct PieChart<'a> {

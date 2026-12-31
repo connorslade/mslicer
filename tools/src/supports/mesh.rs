@@ -1,14 +1,14 @@
 use std::{collections::HashMap, f32::consts::PI, range::Range, time::Instant};
 
+use nalgebra::{Vector2, Vector3};
+use tracing::info;
+
+use crate::supports::{Support, SupportId};
 use common::units::Milimeters;
 use geometry::{
     mesh::{Mesh, MeshBuilder},
     operations::hull::convex_hull,
 };
-use nalgebra::{Vector2, Vector3};
-use tracing::info;
-
-use crate::supports::{Support, SupportId};
 
 pub type FaceMap = HashMap<SupportId, Range<u32>>;
 

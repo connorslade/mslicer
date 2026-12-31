@@ -1,7 +1,6 @@
 use egui::PaintCallbackInfo;
 use egui_wgpu::{CallbackResources, CallbackTrait, ScreenDescriptor};
 use encase::{ShaderSize, ShaderType, UniformBuffer};
-use geometry::mesh::{Mesh, MeshBuilder};
 use nalgebra::{Matrix4, Vector3};
 use wgpu::{
     BindGroup, BlendState, Buffer, BufferDescriptor, ColorTargetState, ColorWrites, CommandBuffer,
@@ -22,6 +21,7 @@ use crate::{
         util::gpu_mesh_buffers,
     },
 };
+use geometry::mesh::{Mesh, MeshBuilder};
 
 pub struct BasisRenderCallback {
     pub camera: Camera,

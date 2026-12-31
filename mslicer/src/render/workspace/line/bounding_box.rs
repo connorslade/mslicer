@@ -1,6 +1,5 @@
 use std::iter;
 
-use geometry::bounds::Bounds3D;
 use itertools::Itertools;
 use nalgebra::Vector3;
 
@@ -8,6 +7,7 @@ use crate::{
     core::{App, config::render::DebugRender},
     render::workspace::line::{LastModels, Line, LineGenerator},
 };
+use geometry::bounds::Bounds3D;
 
 pub struct BoundingBoxDispatch {
     last_models: LastModels,

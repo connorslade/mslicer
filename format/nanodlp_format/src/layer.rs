@@ -1,3 +1,7 @@
+use image::{GrayImage, RgbImage};
+use nalgebra::{Vector2, Vector3};
+
+use crate::{decode_png, types::LayerInfo};
 use common::{
     container::{
         Clusters, Image, ImageRuns,
@@ -10,10 +14,6 @@ use common::{
     slice::SliceConfig,
     units::Milimeters,
 };
-use image::{GrayImage, RgbImage};
-use nalgebra::{Vector2, Vector3};
-
-use crate::{decode_png, types::LayerInfo};
 
 /// Layer data with its associated info.
 pub struct Layer {

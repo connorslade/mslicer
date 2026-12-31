@@ -4,12 +4,11 @@ use std::{
 };
 
 use anyhow::Result;
-
-use common::serde::{Deserializer, Serializer, SliceDeserializer};
 use image::{RgbaImage, imageops::FilterType};
 use nalgebra::{Vector2, Vector3};
 
 use crate::shared::Section;
+use common::serde::{Deserializer, Serializer, SliceDeserializer};
 
 /// RGB bitmap image.
 #[derive(Default)]

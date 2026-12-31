@@ -1,9 +1,10 @@
+use serde::{Deserialize, Serialize};
+
 use common::{
     progress::CombinedProgress,
     slice::{ExposureConfig, ExposureRemap, Height, Layer, SliceConfig, Supersample},
     units::{Milimeters, Seconds},
 };
-use serde::{Deserialize, Serialize};
 use slicer::post_process::{
     elephant_foot_fixer::ElephantFootFixer, variable_layer_height::VariableLayerHeight,
 };

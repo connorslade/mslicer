@@ -1,15 +1,15 @@
 use std::{borrow::Cow, iter, mem, path::PathBuf, sync::Arc};
 
+use image::{GrayImage, imageops};
+use nalgebra::Vector2;
+
+use crate::misc::alignment::Alignment;
 use common::{
     container::Run,
     progress::Progress,
     slice::{Layer, SliceConfig},
     units::Milimeters,
 };
-use image::{GrayImage, imageops};
-use nalgebra::Vector2;
-
-use crate::misc::alignment::Alignment;
 
 #[derive(Default, Clone)]
 pub struct Image {

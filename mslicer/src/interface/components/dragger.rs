@@ -1,11 +1,11 @@
-use common::{
-    slice::Height,
-    units::{Milimeter, Milimeters},
-};
 use egui::{DragValue, Ui, Widget, emath::Numeric};
 use egui_phosphor::regular::SCALES;
 
 use crate::interface::components::BeingEditedExt;
+use common::{
+    slice::Height,
+    units::{Milimeter, Milimeters},
+};
 
 pub fn dragger<Num: Numeric>(
     ui: &mut Ui,

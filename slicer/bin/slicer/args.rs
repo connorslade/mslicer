@@ -2,12 +2,13 @@ use std::{any::Any, path::PathBuf, str::FromStr};
 
 use anyhow::{Context, Ok, Result};
 use clap::{ArgMatches, Parser};
+use nalgebra::{ArrayStorage, Const, Matrix, Scalar, U1, Vector2, Vector3};
+use num_integer::cbrt;
+
 use common::{
     slice::{ExposureConfig, Height, SliceConfig, Supersample},
     units::{Milimeters, MilimetersPerMinute, Seconds},
 };
-use nalgebra::{ArrayStorage, Const, Matrix, Scalar, U1, Vector2, Vector3};
-use num_integer::cbrt;
 
 /// mslicer command line interface.
 #[derive(Debug, Parser)]

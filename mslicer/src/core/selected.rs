@@ -1,9 +1,9 @@
 use std::{collections::HashSet, iter};
 
 use itertools::Either;
-use tools::supports::SupportId;
 
 use crate::core::project::{CollectionId, model::ModelId};
+use tools::supports::SupportId;
 
 #[derive(Default)]
 pub enum SelectedModel {

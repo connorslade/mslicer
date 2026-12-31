@@ -1,10 +1,11 @@
 use std::fmt::Debug;
 
-use common::serde::{Deserializer, Serializer, SliceDeserializer};
 use image::{
     RgbaImage,
     imageops::{self, FilterType},
 };
+
+use common::serde::{Deserializer, Serializer, SliceDeserializer};
 
 /// RGB bitmap image.
 ///

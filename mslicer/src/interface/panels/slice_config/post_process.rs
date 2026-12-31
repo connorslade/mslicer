@@ -1,17 +1,17 @@
-use common::slice::ExposureRemap;
 use egui::{Color32, DragValue, Ui, Widget, emath::OrderedFloat};
 use egui_phosphor::regular::{INFO, WARNING};
 use egui_plot::{Line, MarkerShape, Plot, Points};
 use itertools::Itertools;
 use nalgebra::Vector2;
-use slicer::post_process::{
-    elephant_foot_fixer::ElephantFootFixer, variable_layer_height::VariableLayerHeight,
-};
 
 use crate::{
     core::{App, history::SliceConfigChange},
     interface::components::{BeingEditedExt, collapsing_toggle, grid, history_tracked_value},
     util::ext::FloatExt,
+};
+use common::slice::ExposureRemap;
+use slicer::post_process::{
+    elephant_foot_fixer::ElephantFootFixer, variable_layer_height::VariableLayerHeight,
 };
 
 const EXPOSURE_REMAPPING_DESCRIPTION: &str = "Fractional exposure values don't necessarily correspond linearly to voxel growth, so you may need to adjust the mapping with the curve below to get ideal results with antialiasing.";

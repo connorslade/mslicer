@@ -1,6 +1,7 @@
 use std::{env, fs};
 
 use anyhow::{Context, Ok, Result};
+
 use common::{
     container::rle::png::{ColorType, PngEncoder},
     serde::{DynamicSerializer, SliceDeserializer},

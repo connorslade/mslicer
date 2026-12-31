@@ -1,6 +1,5 @@
 use std::ops::Deref;
 
-use common::container::Run;
 use nalgebra::Vector2;
 use wgpu::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
@@ -13,6 +12,7 @@ use crate::{
     include_shader,
     render::{Gcx, util::ResizingBuffer},
 };
+use common::container::Run;
 
 const MAX_DISPATCH_DIM: usize = 65535;
 

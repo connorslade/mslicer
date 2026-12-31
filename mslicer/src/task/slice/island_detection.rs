@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
 use clone_macro::clone;
-use common::{progress::Progress, slice::Layer};
 use nalgebra::Vector2;
-use slicer::post_process::island_detection::detect_islands;
 
 use crate::{
     core::slice::annotations::{Annotation, Annotations},
     task::{PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
 };
+use common::{progress::Progress, slice::Layer};
+use slicer::post_process::island_detection::detect_islands;
 
 pub struct IslandDetection {
     progress: Progress,

@@ -6,14 +6,15 @@ use std::{
     },
 };
 
+use nalgebra::Vector2;
+use rayon::iter::{IntoParallelIterator, ParallelIterator};
+
 use common::{
     container::{Run, rle::downsample::RunQueue},
     progress::Progress,
     slice::{Layer, SliceConfig},
 };
-use nalgebra::Vector2;
 use raster_format::SlicedFile;
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
 #[derive(Clone)]
 pub struct SlicedDiff {

@@ -1,6 +1,7 @@
 use nalgebra::Vector2;
-use slicer::vector::VectorLayer;
 use svg::{Document, node::element};
+
+use slicer::vector::VectorLayer;
 
 pub fn grid(size: Vector2<f32>, layers: &[VectorLayer]) -> String {
     let sides = layers.len().isqrt() + 1;

@@ -6,15 +6,15 @@ use std::{
 };
 
 use clone_macro::clone;
-use common::{
-    progress::Progress,
-    serde::{ReaderDeserializer, WriterSerializer},
-};
 use tracing::info;
 
 use crate::{
     core::{config::printers::PrinterPreset, project::Project},
     task::{MeshAnalysis, PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
+};
+use common::{
+    progress::Progress,
+    serde::{ReaderDeserializer, WriterSerializer},
 };
 
 type Callback = Box<dyn FnOnce(&mut TaskApp) -> Vec<Box<dyn Task>>>;

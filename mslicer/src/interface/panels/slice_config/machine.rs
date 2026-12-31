@@ -1,13 +1,10 @@
 use std::borrow::Cow;
 
-use asset_data::DEFAULT_PRINTERS;
-use common::units::{Micrometer, Milimeter, Milimeters};
 use const_format::concatcp;
 use egui::{Align, ComboBox, DragValue, Layout, Ui, Widget};
 use egui_extras::{Column, TableBuilder};
 use egui_phosphor::regular::{CHECK_CIRCLE, PENCIL, PLUS, TRASH};
 use nalgebra::{Vector2, Vector3};
-use raster_format::ctb;
 
 use crate::{
     core::{
@@ -20,6 +17,9 @@ use crate::{
         popup::{Popup, PopupApp},
     },
 };
+use asset_data::DEFAULT_PRINTERS;
+use common::units::{Micrometer, Milimeter, Milimeters};
+use raster_format::ctb;
 
 const VALIDATED_TIP: &str = "This printer has been tested and verified to work with with mslicer.";
 

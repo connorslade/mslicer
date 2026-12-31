@@ -1,13 +1,13 @@
 use std::fmt::Debug;
 
 use anyhow::{Ok, Result, ensure};
+
+use crate::shared::{LayerDecoder, PAGE_SIZE, xor_cypher};
 use common::{
     serde::{Deserializer, Serializer, SliceDeserializer},
     slice::{self, ExposureConfig},
     units::{Milimeter, Milimeters, MilimetersPerMinute, Minute, Second, Seconds},
 };
-
-use crate::shared::{LayerDecoder, PAGE_SIZE, xor_cypher};
 
 pub const LAYER_DEF_SIZE: usize = 0x24;
 pub const LAYER_DEF_EXT_SIZE: usize = 0x54;

@@ -1,6 +1,5 @@
 use std::num::NonZero;
 
-use common::units::Milimeter;
 use encase::{DynamicUniformBuffer, ShaderSize, ShaderType};
 use nalgebra::{Matrix4, Vector2, Vector3};
 use wgpu::{
@@ -24,6 +23,7 @@ use crate::{
     },
     util::misc::invert_color,
 };
+use common::units::Milimeter;
 
 pub struct BasePass {
     pipeline: RenderPipeline,

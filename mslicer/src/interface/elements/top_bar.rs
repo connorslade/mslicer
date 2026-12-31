@@ -2,7 +2,6 @@ use std::f32::consts::TAU;
 use std::{collections::HashMap, path::PathBuf};
 
 use chrono::Utc;
-use common::{misc::human_duration, units::Seconds};
 use const_format::concatcp;
 use egui::{
     Align, Align2, Button, Context, FontId, Frame, Id, Layout, PopupAnchor, ProgressBar, Stroke,
@@ -12,11 +11,10 @@ use egui_phosphor::regular::{
     ARROW_SQUARE_IN, CARDS, FILE_TEXT, GIT_DIFF, HAMMER, HOURGLASS, LIFEBUOY, PUSH_PIN, STACK, X,
 };
 
-use crate::interface::components::grid;
 use crate::{
     core::{App, config::ui::RecentFile, project::Collection},
     interface::{
-        components::{labeled_separator, link_button},
+        components::{grid, labeled_separator, link_button},
         panels::Tab,
         shortcuts::{self, Shortcut},
         tools,
@@ -25,6 +23,7 @@ use crate::{
 };
 #[cfg(windows)]
 use crate::{interface::popup::confirm_unsaved, system::windows::launch_install};
+use common::{misc::human_duration, units::Seconds};
 
 const LINK_WEBSITE: &str = "https://mslicer.com";
 const LINK_ZULIP: &str = "https://mslicer.zulipchat.com";

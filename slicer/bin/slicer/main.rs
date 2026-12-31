@@ -6,7 +6,6 @@ use std::{
 };
 
 use anyhow::{Context, Ok, Result};
-use args::{Args, Model};
 use clap::{CommandFactory, FromArgMatches};
 use clone_macro::clone;
 use image::{ImageReader, RgbaImage};
@@ -22,6 +21,7 @@ use raster_format::{FileExport, LazyFormat, NanoDlpExportOptions, SlicedFile};
 use slicer::{Slicer, SlicerModel};
 
 mod args;
+use args::{Args, Model};
 
 /// Terminal escape sequence to clear the line and move the cursor to the start.
 const RESET_LINE: &str = "\u{001b}[0G\u{001b}[K";

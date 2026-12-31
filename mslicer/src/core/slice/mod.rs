@@ -1,6 +1,5 @@
 use std::{ops::Deref, sync::Arc, time::Instant};
 
-use common::progress::{CombinedProgress, Progress};
 use image::RgbaImage;
 use parking_lot::{Mutex, MutexGuard};
 
@@ -9,6 +8,7 @@ use crate::{
     render::camera::Camera,
     util::management::LazyTextureId,
 };
+use common::progress::{CombinedProgress, Progress};
 
 pub mod annotations;
 pub mod result;

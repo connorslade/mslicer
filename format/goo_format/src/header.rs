@@ -1,14 +1,13 @@
 use std::fmt::Debug;
 
 use anyhow::{Result, ensure};
+use nalgebra::{Vector2, Vector3};
 
+use crate::{DELIMITER, MAGIC_TAG, PreviewImage};
 use common::{
     serde::{Deserializer, SerdeExt, Serializer, SizedString, SliceDeserializer},
     units::{Milimeter, Milimeters, MilimetersPerMinute, Seconds},
 };
-use nalgebra::{Vector2, Vector3};
-
-use crate::{DELIMITER, MAGIC_TAG, PreviewImage};
 
 /// Everything but the layer data.
 #[derive(Debug)]

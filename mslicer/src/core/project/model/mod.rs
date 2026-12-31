@@ -1,14 +1,14 @@
 use std::{f32::consts::TAU, ops::Deref, path::PathBuf, sync::Arc};
 
 use bitflags::bitflags;
+use nalgebra::Vector3;
+use wgpu::Device;
+
 use common::{
     color::{LinearRgb, START_COLOR},
     id_type,
     units::{CubicMilimeters, Milimeters},
 };
-use nalgebra::Vector3;
-use wgpu::Device;
-
 use geometry::{
     bounds::Bounds3D,
     mesh::{HalfEdgeMesh, LegacyMesh, Mesh},

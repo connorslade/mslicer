@@ -1,13 +1,13 @@
-use common::units::Micrometer;
 use egui::{Button, ComboBox, DragValue, RichText, Ui, Widget, vec2};
 use egui_phosphor::regular::INFO;
-use tools::phonograph_record::audio::{Channels, Equalization};
 
 use crate::{
     interface::{components::grid, popup::PopupApp},
     mesh_generator_tool,
     task::FileDialog,
 };
+use common::units::Micrometer;
+use tools::phonograph_record::audio::{Channels, Equalization};
 
 pub const NAME: &str = "Phonograph Record";
 pub const DESCRIPTION: &str = "Generates a phonograph record mesh from an audio file.";

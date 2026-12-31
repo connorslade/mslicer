@@ -1,6 +1,5 @@
 use std::mem;
 
-use common::progress::Progress;
 use gerber_parser::gerber_types::{
     Aperture, Command, DCode, FunctionCode, GCode, MacroDecimal, Operation,
 };
@@ -8,6 +7,7 @@ use nalgebra::Vector2;
 use tracing::warn;
 
 use crate::printed_circuit_board::{Gerber, polygons::Polygons};
+use common::progress::Progress;
 
 pub fn tessellate(gerber: &Gerber, polygons: &mut Polygons, progress: &Progress) {
     let gerber = &gerber.document;

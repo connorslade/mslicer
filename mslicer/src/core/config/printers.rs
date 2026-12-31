@@ -1,12 +1,12 @@
 use std::borrow::Cow;
 
-use asset_data::{DEFAULT_PRINTERS, PrinterPreset as PrinterPresetData};
-use common::units::{Milimeter, Milimeters};
 use nalgebra::{Vector2, Vector3};
-use raster_format::ctb;
 use serde::{Deserialize, Serialize};
 
 use crate::core::project::export::ExportConfig;
+use asset_data::{DEFAULT_PRINTERS, PrinterPreset as PrinterPresetData};
+use common::units::{Milimeter, Milimeters};
+use raster_format::ctb;
 
 #[derive(Default, Clone, PartialEq)]
 pub enum Printer {

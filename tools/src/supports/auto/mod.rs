@@ -1,5 +1,9 @@
 use std::f32::consts::TAU;
 
+use nalgebra::Vector3;
+use tracing::info;
+
+use crate::supports::mesh::SupportPreset;
 use common::{
     progress::Progress,
     units::{Milimeter, Milimeters},
@@ -8,10 +12,6 @@ use geometry::{
     mesh::{HalfEdgeMesh, LegacyMesh, orthogonal_basis},
     partitioning::Bvh,
 };
-use nalgebra::Vector3;
-use tracing::info;
-
-use crate::supports::mesh::SupportPreset;
 
 pub mod detect;
 pub mod quazirandom;

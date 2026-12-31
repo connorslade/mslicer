@@ -1,19 +1,19 @@
 use std::{fs::File, mem, path::PathBuf, sync::Arc};
 
 use clone_macro::clone;
-use common::{
-    progress::{CombinedProgress, Progress},
-    serde::DynamicSerializer,
-    slice::{Layer, SliceConfig},
-};
 use image::RgbaImage;
-use raster_format::{FileExport, LazyFormat, SlicedFile};
 
 use crate::{
     core::slice::{SliceOperation, result::SliceResultBuilder},
     interface::panels::Tab,
     task::{PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
 };
+use common::{
+    progress::{CombinedProgress, Progress},
+    serde::DynamicSerializer,
+    slice::{Layer, SliceConfig},
+};
+use raster_format::{FileExport, LazyFormat, SlicedFile};
 
 pub struct SaveSliced {
     progress: CombinedProgress<2>,

@@ -1,10 +1,10 @@
-use common::units::Milimeter;
 use egui::{Button, DragValue, Ui, Widget};
 
 use crate::{
     generator_tool,
     interface::{components::grid, popup::PopupApp},
 };
+use common::units::Milimeter;
 
 pub const NAME: &str = "Internal Exposure Test";
 pub const DESCRIPTION: &str = "Generates a rectangular prism with a gradient of voxel vales inside. Intended for use with translucent resins.";

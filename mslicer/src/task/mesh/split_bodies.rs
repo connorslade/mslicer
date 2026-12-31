@@ -1,8 +1,6 @@
 use std::{collections::HashMap, mem, sync::Arc};
 
 use clone_macro::clone;
-use common::{container::ArrayCluster, progress::Progress};
-use geometry::mesh::Mesh;
 
 use crate::{
     core::project::{
@@ -11,6 +9,8 @@ use crate::{
     },
     task::{MeshAnalysis, PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
 };
+use common::{container::ArrayCluster, progress::Progress};
+use geometry::mesh::Mesh;
 
 pub struct SplitBodies {
     parent: ModelId,

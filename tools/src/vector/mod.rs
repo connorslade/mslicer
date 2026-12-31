@@ -5,11 +5,11 @@ use std::{
 };
 
 use clone_macro::clone;
-use common::{progress::Progress, slice::SliceConfig, units::Milimeter};
 use parking_lot::Mutex;
-use slicer::{Slicer, SlicerModel, vector::VectorLayer};
 
 use crate::vector::export::grid;
+use common::{progress::Progress, slice::SliceConfig, units::Milimeter};
+use slicer::{Slicer, SlicerModel, vector::VectorLayer};
 
 mod export;
 

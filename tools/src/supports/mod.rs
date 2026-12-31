@@ -1,5 +1,6 @@
-use common::id_type;
 use nalgebra::Vector3;
+
+use common::id_type;
 
 pub mod auto;
 pub mod mesh;

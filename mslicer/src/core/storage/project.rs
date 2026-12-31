@@ -1,22 +1,20 @@
 use std::{collections::HashMap, sync::Arc};
 
-use anyhow::Result;
-use anyhow::ensure;
-use common::serde::SerdeExt;
-use common::{
-    progress::Progress,
-    serde::{Deserializer, Serializer},
-};
+use anyhow::{Result, ensure};
 use const_format::concatcp;
-use geometry::mesh::Mesh;
 use nalgebra::Vector3;
 
-use crate::core::config::printers::PrinterPreset;
 use crate::core::{
-    config::printers::Printer,
+    config::printers::{Printer, PrinterPreset},
     project::{Collection, CollectionId, Project, config::SliceParameters, export::ExportConfig},
     storage::{Serde, VERSION, model::ModelInfo},
 };
+use common::{
+    progress::Progress,
+    serde::SerdeExt,
+    serde::{Deserializer, Serializer},
+};
+use geometry::mesh::Mesh;
 
 const DESCRIPTION: &str = concatcp!(
     "Saved by mslicer v",

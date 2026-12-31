@@ -1,11 +1,12 @@
+use serde::{Deserialize, Serialize};
+use tracing::info;
+
 use common::{
     container::rle::difference,
     progress::Progress,
     slice::{Height, Layer, SliceConfig},
     units::{Milimeter, Seconds},
 };
-use serde::{Deserialize, Serialize};
-use tracing::info;
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct VariableLayerHeight {

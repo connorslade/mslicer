@@ -7,7 +7,6 @@ use std::{
 };
 
 use clone_macro::clone;
-use geometry::bounds::Bounds2D;
 use itertools::Itertools;
 use nalgebra::Vector2;
 use wgpu::{
@@ -28,6 +27,7 @@ use crate::{
     },
     util::ext::FloatExt,
 };
+use geometry::bounds::Bounds2D;
 
 const MODEL_ID_MASK: u32 = !(1 << 31);
 

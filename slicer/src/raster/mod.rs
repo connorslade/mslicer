@@ -1,3 +1,11 @@
+use itertools::Itertools;
+use nalgebra::Vector2;
+use rayon::iter::{IndexedParallelIterator, IntoParallelIterator, ParallelIterator};
+
+use crate::{
+    SEGMENT_LAYERS, Slicer,
+    raster::edge_table::{global_edge_table, update_active_edges},
+};
 use common::{
     container::{
         Run,
@@ -7,14 +15,6 @@ use common::{
     units::Milimeter,
 };
 use geometry::partitioning::Segments1D;
-use itertools::Itertools;
-use nalgebra::Vector2;
-use rayon::iter::{IndexedParallelIterator, IntoParallelIterator, ParallelIterator};
-
-use crate::{
-    SEGMENT_LAYERS, Slicer,
-    raster::edge_table::{global_edge_table, update_active_edges},
-};
 
 pub mod edge_table;
 

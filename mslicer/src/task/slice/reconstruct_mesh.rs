@@ -1,12 +1,12 @@
 use clone_macro::clone;
+
+use crate::task::{MeshLoad, PollResult, Task, TaskApp, TaskStatus, thread::TaskThread};
 use common::{
     progress::Progress,
     slice::{Layer, SliceConfig},
 };
 use geometry::mesh::Mesh;
 use tools::reconstruct_mesh;
-
-use crate::task::{MeshLoad, PollResult, Task, TaskApp, TaskStatus, thread::TaskThread};
 
 pub struct ReconstructMesh {
     progress: Progress,

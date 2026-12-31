@@ -1,17 +1,17 @@
 use std::collections::HashMap;
 
-use common::units::Milimeter;
 use const_format::concatcp;
 use egui::{Button, ComboBox, Context, DragValue, Ui, Widget};
 use egui_phosphor::regular::{LINE_SEGMENT, SELECTION_INVERSE, SPARKLE, TRASH};
-use geometry::mesh::MeshBuilder;
-use tools::supports::{auto::route_support, mesh::SupportPreset};
 
 use crate::{
     core::App,
     interface::components::grid,
     task::{BuildAccelerationStructures, GenerateSupports},
 };
+use common::units::Milimeter;
+use geometry::mesh::MeshBuilder;
+use tools::supports::{auto::route_support, mesh::SupportPreset};
 
 const IN_DEV_WARNING: &str = "Support generation and placement is still in development. For the time being consider using RuneBrace for support placement.\n\nAt the moment supports are not saved into the project file!";
 

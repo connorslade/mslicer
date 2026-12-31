@@ -6,16 +6,15 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use common::{progress::Progress, serde::ReaderDeserializer, slice::SliceConfig};
-use mesh_format::Format;
 use rayon::iter::{ParallelBridge, ParallelIterator};
-use slicer::{
-    geometry::{
-        bounds::Bounds3D,
-        mesh::{LegacyMesh, Mesh},
-    },
-    slicer::{Slicer, SlicerModel},
+
+use common::{progress::Progress, serde::ReaderDeserializer, slice::SliceConfig};
+use geometry::{
+    bounds::Bounds3D,
+    mesh::{LegacyMesh, Mesh},
 };
+use mesh_format::Format;
+use slicer::{Slicer, SlicerModel};
 
 fn main() -> Result<()> {
     let dir = (env::args().skip(1).next()).context("No directory specified.")?;

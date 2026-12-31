@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use clone_macro::clone;
+
 use common::progress::Progress;
 use geometry::{
     mesh::{HalfEdgeMesh, Mesh, MeshId},

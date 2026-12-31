@@ -1,8 +1,6 @@
 use std::sync::Arc;
 
 use clone_macro::clone;
-use common::progress::Progress;
-use tools::repair::{self, RepairResult};
 use tracing::info;
 
 use crate::{
@@ -10,6 +8,8 @@ use crate::{
     interface::{components::grid, popup::Popup},
     task::{MeshAnalysis, PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
 };
+use common::progress::Progress;
+use tools::repair::{self, RepairResult};
 
 pub struct MeshRepair {
     handle: TaskThread<RepairResult>,

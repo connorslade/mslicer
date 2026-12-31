@@ -4,6 +4,10 @@ use std::{
 };
 
 use anyhow::Result;
+use image::RgbaImage;
+use rayon::iter::{IntoParallelIterator, ParallelIterator};
+
+use crate::format::{FileExport, LazyFormat};
 use common::{
     progress::{Progress, dummy_progress},
     serde::{Serializer, SliceDeserializer},
@@ -11,11 +15,7 @@ use common::{
 };
 use ctb_format as ctb;
 use goo_format as goo;
-use image::RgbaImage;
 use nanodlp_format as nanodlp;
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
-
-use crate::format::{FileExport, LazyFormat};
 
 pub enum SlicedFile {
     Ctb(ctb::File),

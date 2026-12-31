@@ -1,5 +1,7 @@
 use std::mem;
 
+use nalgebra::Vector2;
+
 use common::{
     container::{
         Clusters,
@@ -8,7 +10,6 @@ use common::{
     progress::Progress,
     slice::Layer,
 };
-use nalgebra::Vector2;
 
 pub fn detect_islands(
     resolution: Vector2<u32>,

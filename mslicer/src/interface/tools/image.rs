@@ -1,18 +1,18 @@
 use std::{fs::File, io::BufReader, sync::Arc};
 
-use common::units::Milimeters;
 use egui::{Button, ComboBox, DragValue, RichText, Ui, Widget, vec2};
 use image::ImageFormat;
-use tools::{
-    image::{Flip, Rotation, Sizing},
-    misc::alignment::Alignment,
-};
 
 use crate::{
     generator_tool,
     interface::{components::grid, popup::PopupApp},
     task::FileDialog,
     util::IMAGE_FORMATS,
+};
+use common::units::Milimeters;
+use tools::{
+    image::{Flip, Rotation, Sizing},
+    misc::alignment::Alignment,
 };
 
 pub const NAME: &str = "Image Layer";

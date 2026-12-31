@@ -5,13 +5,6 @@ use std::{
 };
 
 use anyhow::{Result, ensure};
-use common::{
-    container::rle::downsample::RunFlattenExt,
-    progress::Progress,
-    serde::{Deserializer, DynamicSerializer, Serializer, SliceDeserializer},
-    slice::{ExposureConfig, Height, SliceConfig},
-    units::{Milimeters, MilimetersPerMinute, Second, Seconds},
-};
 use nalgebra::{Vector2, Vector3, Vector4};
 use rayon::iter::{IntoParallelIterator, IntoParallelRefIterator, ParallelIterator};
 use sha2::{Digest, Sha256};
@@ -26,6 +19,13 @@ use crate::{
         layer::{Layer, LayerRef},
         resin::ResinParameters,
     },
+};
+use common::{
+    container::rle::downsample::RunFlattenExt,
+    progress::Progress,
+    serde::{Deserializer, DynamicSerializer, Serializer, SliceDeserializer},
+    slice::{ExposureConfig, Height, SliceConfig},
+    units::{Milimeters, MilimetersPerMinute, Second, Seconds},
 };
 
 const MAGIC: u32 = 0x12FD0107;

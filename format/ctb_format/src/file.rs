@@ -1,15 +1,15 @@
 use std::borrow::Borrow;
 
 use anyhow::{Result, bail};
+use image::RgbaImage;
+use rayon::iter::{IntoParallelIterator, ParallelIterator};
+
+use crate::{Format, LazyFormat, v4, v5};
 use common::{
     progress::Progress,
     serde::{Serializer, SliceDeserializer},
     slice::SliceConfig,
 };
-use image::RgbaImage;
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
-
-use crate::{Format, LazyFormat, v4, v5};
 
 pub enum File {
     V4(v4::File),

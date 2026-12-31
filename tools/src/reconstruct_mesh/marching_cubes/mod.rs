@@ -2,6 +2,10 @@
 
 use std::collections::HashMap;
 
+use itertools::Itertools;
+use nalgebra::{Vector2, Vector3};
+use ordered_float::OrderedFloat;
+
 use common::{
     container::rle::{
         decode_into,
@@ -11,13 +15,10 @@ use common::{
     slice::{Layer, SliceConfig},
     units::Milimeter,
 };
-use itertools::Itertools;
-use nalgebra::{Vector2, Vector3};
-use ordered_float::OrderedFloat;
+use geometry::mesh::Mesh;
 
 mod table;
-use geometry::mesh::Mesh;
-use table::{EDGE_TABLE, TRIANGULATION_TABLE};
+use self::table::{EDGE_TABLE, TRIANGULATION_TABLE};
 
 #[rustfmt::skip]
 const EDGE_CONNECTIONS: [(usize, usize); 12] = [

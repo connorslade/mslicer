@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 
 use anyhow::Result;
+
 use common::serde::{Deserializer, Serializer, SliceDeserializer};
 
 mod encoding;

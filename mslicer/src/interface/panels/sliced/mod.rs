@@ -13,7 +13,6 @@ use egui_phosphor::regular::{
 };
 use image::RgbaImage;
 use nalgebra::Vector2;
-use raster_format::{FileExport, Format, SlicedFile};
 use rayon::iter::IntoParallelRefIterator;
 
 use crate::{
@@ -36,6 +35,7 @@ use common::{
     slice::{Layer, SliceConfig},
     units::Centimeter,
 };
+use raster_format::{FileExport, Format, SlicedFile};
 
 mod preview;
 mod sidebar;

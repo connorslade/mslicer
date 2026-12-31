@@ -1,15 +1,15 @@
 use std::collections::HashMap;
 
 use anyhow::Result;
-use common::{
-    progress::Progress,
-    serde::{Deserializer, Serializer},
-};
 use nalgebra::Vector3;
 
 use crate::{
     Mesh,
     util::{WHITESPACE, tokenize},
+};
+use common::{
+    progress::Progress,
+    serde::{Deserializer, Serializer},
 };
 
 pub fn parse<T: Deserializer>(des: &mut T, progress: &Progress) -> Result<Mesh> {

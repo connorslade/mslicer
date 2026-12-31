@@ -1,6 +1,5 @@
 use std::{mem, sync::Arc};
 
-use common::progress::Progress;
 use nalgebra::Vector3;
 use ordered_float::OrderedFloat;
 
@@ -12,6 +11,7 @@ use crate::{
         triangle::{closest_point, triangle_intersection},
     },
 };
+use common::progress::Progress;
 
 const LEAF_SIZE: usize = 8;
 

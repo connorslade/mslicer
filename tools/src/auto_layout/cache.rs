@@ -1,11 +1,10 @@
 use std::{collections::HashMap, f32::consts::TAU, sync::Arc};
 
-use geometry::operations::hull::convex_hull;
-use geometry::{bounds::Bounds2D, mesh::MeshId};
 use itertools::Itertools;
 use nalgebra::{Rotation2, Vector2};
 
 use crate::auto_layout::StaticTransformation;
+use geometry::{bounds::Bounds2D, mesh::MeshId, operations::hull::convex_hull};
 
 const OFFSET_PRECISION: usize = 6;
 const ROTATION_RESLUTION: f32 = 1.0_f32.to_radians();

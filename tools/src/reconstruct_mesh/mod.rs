@@ -3,16 +3,16 @@
 
 use std::time::Instant;
 
+use tracing::info;
+
 use common::{
     progress::Progress,
     slice::{Layer, SliceConfig},
 };
+use geometry::mesh::Mesh;
 
 mod marching_cubes;
 mod voxel;
-
-use geometry::mesh::Mesh;
-use tracing::info;
 
 pub fn marching_cubes(
     progress: &Progress,

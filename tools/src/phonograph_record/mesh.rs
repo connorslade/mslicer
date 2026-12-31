@@ -1,9 +1,9 @@
 use std::f32::consts::TAU;
 
-use geometry::mesh::MeshBuilder;
 use nalgebra::Vector3;
 
 use crate::misc::circle_points;
+use geometry::mesh::MeshBuilder;
 
 const QUAD: [u32; 4] = [0, 1, 2, 3];
 

@@ -3,10 +3,8 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use common::color::SRgb;
 use egui::Vec2;
 use egui_phosphor::regular::{CURSOR_CLICK, LINE_SEGMENT, TRIANGLE};
-use geometry::mesh::Mesh;
 use nalgebra::{Matrix4, Vector2, Vector3};
 use parking_lot::Mutex;
 use wgpu::Device;
@@ -21,6 +19,8 @@ use crate::{
     render::util::MeshBuffers,
     util::misc::DefaultNum,
 };
+use common::color::SRgb;
+use geometry::mesh::Mesh;
 
 // todo: organize this...
 #[derive(Default)]

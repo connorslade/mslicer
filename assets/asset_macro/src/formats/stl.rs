@@ -1,9 +1,10 @@
 use std::{fs, path::PathBuf};
 
-use common::{progress::Progress, serde::SliceDeserializer};
-use mesh_format::Format;
 use proc_macro2::TokenStream;
 use quote::quote;
+
+use common::{progress::Progress, serde::SliceDeserializer};
+use mesh_format::Format;
 
 pub fn handle(file: PathBuf) -> anyhow::Result<TokenStream> {
     let data = fs::read(file)?;

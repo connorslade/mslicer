@@ -7,17 +7,17 @@
 use std::{f32::consts::TAU, fs::File, io::BufReader, path::PathBuf};
 
 use anyhow::Result;
-use common::{
-    progress::Progress,
-    units::{Micrometers, Milimeter, Milimeters},
-};
-use geometry::mesh::{Mesh, MeshBuilder};
 use nalgebra::{Rotation3, Vector2, Vector3};
 
 use crate::phonograph_record::{
     audio::{AudioBuffer, Channels, Equalization},
     mesh::{TriangulateGap, VertexRing, add_disk},
 };
+use common::{
+    progress::Progress,
+    units::{Micrometers, Milimeter, Milimeters},
+};
+use geometry::mesh::{Mesh, MeshBuilder};
 
 pub mod audio;
 mod mesh;

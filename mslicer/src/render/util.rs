@@ -1,7 +1,6 @@
 use std::{mem, ops::Deref};
 
 use bytemuck::NoUninit;
-use geometry::mesh::Mesh;
 use nalgebra::Vector3;
 use wgpu::{
     Buffer, BufferDescriptor, BufferUsages, Device,
@@ -9,6 +8,7 @@ use wgpu::{
 };
 
 use crate::render::Gcx;
+use geometry::mesh::Mesh;
 
 #[macro_export]
 macro_rules! include_shader {

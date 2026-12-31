@@ -8,13 +8,6 @@ use std::{
 
 use anyhow::Result;
 use clone_macro::clone;
-use common::{
-    progress::Progress,
-    serde::{ReaderDeserializer, WriterSerializer},
-};
-use mesh_format::{Format, load_mesh, save_mesh};
-
-use geometry::mesh::Mesh;
 use tracing::info;
 
 use crate::{
@@ -24,6 +17,12 @@ use crate::{
     },
     task::{MeshAnalysis, PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
 };
+use common::{
+    progress::Progress,
+    serde::{ReaderDeserializer, WriterSerializer},
+};
+use geometry::mesh::Mesh;
+use mesh_format::{Format, load_mesh, save_mesh};
 
 pub struct MeshLoad {
     progress: Progress,

@@ -1,12 +1,12 @@
 use std::collections::HashSet;
 
-use common::units::Milimeter;
-use geometry::partitioning::Segments1D;
 use nalgebra::Vector2;
 use ordered_float::OrderedFloat;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
 use crate::{SEGMENT_LAYERS, Slicer};
+use common::units::Milimeter;
+use geometry::partitioning::Segments1D;
 
 /// Loop of points (endpoints are the same)
 pub type Polygon = Vec<Vector2<f32>>;

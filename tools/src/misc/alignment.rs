@@ -1,5 +1,6 @@
-use geometry::bounds::Bounds2D;
 use nalgebra::Vector2;
+
+use geometry::bounds::Bounds2D;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub enum Alignment {

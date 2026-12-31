@@ -1,8 +1,6 @@
 use std::mem;
 
-use asset_data::TEAPOT;
 use egui::{Context, ViewportCommand};
-use geometry::mesh::Mesh;
 use nalgebra::Vector3;
 
 use crate::{
@@ -10,6 +8,8 @@ use crate::{
     interface::{keybinds::Keybind, popup::confirm_unsaved},
     task::{AutoLayout, FileDialog, LoadSliced, MeshLoad, MultiFileDialog},
 };
+use asset_data::TEAPOT;
+use geometry::mesh::Mesh;
 
 pub const IMPORT_MODEL_SHORTCUT: Shortcut = Shortcut::new(Keybind::ImportModel, import_model);
 pub const IMPORT_SLICED_SHORTCUT: Shortcut = Shortcut::new(Keybind::ImportSliced, load_sliced);

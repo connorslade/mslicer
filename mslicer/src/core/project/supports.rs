@@ -1,14 +1,15 @@
 use std::{collections::HashMap, f32::consts::PI, range::Range, sync::Arc, time::Instant};
 
+use nalgebra::{Matrix4, Vector2, Vector3};
+use tracing::info;
+use wgpu::Device;
+
 use common::{color::SRgb, units::Milimeter};
 use geometry::mesh::{Mesh, MeshBuilder};
-use nalgebra::{Matrix4, Vector2, Vector3};
 use tools::supports::{
     Support, SupportId,
     mesh::{FaceMap, SupportPreset, build_raft},
 };
-use tracing::info;
-use wgpu::Device;
 
 use crate::{
     core::{project::model::transform::Transform, state::PreviewModel},

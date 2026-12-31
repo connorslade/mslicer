@@ -1,12 +1,12 @@
 use std::fmt::Debug;
 
 use anyhow::{Ok, Result};
+
+use crate::shared::{Section, read_string};
 use common::{
     serde::{Deserializer, Serializer, SliceDeserializer},
     units::{Milimeter, Milimeters, MilimetersPerMinute, Milliliters, Minute, Second, Seconds},
 };
-
-use crate::shared::{Section, read_string};
 
 #[derive(Debug)]
 pub struct PrintParameters {

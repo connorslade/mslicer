@@ -1,8 +1,6 @@
 use std::sync::Arc;
 
 use anyhow::{Result, bail};
-use common::serde::{Deserializer, SerdeExt, Serializer};
-use geometry::mesh::Mesh;
 use nalgebra::Vector3;
 
 use crate::core::{
@@ -15,6 +13,8 @@ use crate::core::{
     },
     storage::Serde,
 };
+use common::serde::{Deserializer, SerdeExt, Serializer};
+use geometry::mesh::Mesh;
 
 #[derive(Debug)]
 pub struct ModelInfo {

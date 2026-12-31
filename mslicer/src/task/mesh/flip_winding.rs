@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
 use clone_macro::clone;
-use common::progress::Progress;
-use geometry::mesh::Mesh;
 
 use crate::{
     core::project::model::{Model, ModelId},
     task::{PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
 };
+use common::progress::Progress;
+use geometry::mesh::Mesh;
 
 pub struct FlipWinding {
     progress: Progress,

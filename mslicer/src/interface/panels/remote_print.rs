@@ -9,7 +9,6 @@ use std::{
 
 use chrono::{DateTime, Utc};
 use clone_macro::clone;
-use common::{misc::human_duration, units::Miliseconds};
 use const_format::concatcp;
 use egui::{
     Align, CollapsingHeader, ComboBox, Context, DragValue, FontSelection, Label, Layout,
@@ -20,10 +19,6 @@ use egui_phosphor::regular::{
     COPY, NETWORK, PAUSE, PLAY, PLUGS, PRINTER, STOP, TRASH_SIMPLE, UPLOAD_SIMPLE,
 };
 use notify_rust::Notification;
-use remote_print::{
-    TIMEOUT_S,
-    client::{Client, PrintState, TransferState},
-};
 use rfd::FileDialog;
 use tracing::{info, warn};
 
@@ -34,6 +29,11 @@ use crate::{
         popup::{Popup, PopupIcon},
     },
     task::{PrinterConnect, PrinterScan, Webhook},
+};
+use common::{misc::human_duration, units::Miliseconds};
+use remote_print::{
+    TIMEOUT_S,
+    client::{Client, PrintState, TransferState},
 };
 
 const PRINTER_READY_TIP: &str = "Upload a file here or send directly from the sliced panel.";

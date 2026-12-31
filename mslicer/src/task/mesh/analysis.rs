@@ -1,4 +1,5 @@
 use clone_macro::clone;
+
 use common::{
     progress::{CombinedProgress, Progress},
     units::CubicMilimeters,

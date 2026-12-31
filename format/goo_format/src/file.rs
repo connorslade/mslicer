@@ -1,8 +1,11 @@
 use std::borrow::Borrow;
 
 use anyhow::{Result, ensure};
-
 use chrono::Local;
+use image::RgbaImage;
+use rayon::iter::{IntoParallelIterator, IntoParallelRefIterator, ParallelIterator};
+
+use crate::{ENDING_STRING, Header, Layer, LayerDecoder, LayerEncoder, PreviewImage};
 use common::{
     container::rle::downsample::RunFlattenExt,
     progress::Progress,
@@ -10,10 +13,6 @@ use common::{
     slice::{ExposureConfig, ExposureRemap, Height, SliceConfig},
     units::Second,
 };
-use image::RgbaImage;
-use rayon::iter::{IntoParallelIterator, IntoParallelRefIterator, ParallelIterator};
-
-use crate::{ENDING_STRING, Header, Layer, LayerDecoder, LayerEncoder, PreviewImage};
 
 /// A Goo file.
 pub struct File {

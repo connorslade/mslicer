@@ -1,18 +1,18 @@
 use std::{cmp::Reverse, iter, ops::Deref, sync::atomic::Ordering};
 
-use common::units::Milimeter;
 use egui::{
     Button, CollapsingHeader, Color32, ComboBox, DragValue, Ui, Widget, emath::OrderedFloat, vec2,
 };
 use egui_plot::{Line, Plot};
-use geometry::operations::hull::convex_hull;
 use nalgebra::{Rotation3, Scale3, Vector2};
-use tools::auto_layout::{self, Hull, LayoutCache, Objective, Placement, Rotation};
 
 use crate::{
     core::project::model::{Model, transform::Transform},
     interface::{components::grid, popup::PopupApp},
 };
+use common::units::Milimeter;
+use geometry::operations::hull::convex_hull;
+use tools::auto_layout::{self, Hull, LayoutCache, Objective, Placement, Rotation};
 
 pub const NAME: &str = "Auto Layout";
 pub const DESCRIPTION: &str = "Automatically lays out models on the print bed. Slower than the Quick Layout, but produces better results.";

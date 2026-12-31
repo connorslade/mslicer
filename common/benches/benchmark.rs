@@ -1,17 +1,21 @@
-use common::container::rle::{
-    intersperse_runs,
-    png::{
-        ColorType, PngEncoder,
-        deflate::{Adler32, huffman, lz77_compress},
-    },
-};
-use common::{
-    container::{BitVec, Run},
-    serde::DynamicSerializer,
-};
+use std::hint::black_box;
+
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use nalgebra::Vector2;
-use std::hint::black_box;
+
+use common::{
+    container::{
+        BitVec, Run,
+        rle::{
+            intersperse_runs,
+            png::{
+                ColorType, PngEncoder,
+                deflate::{Adler32, huffman, lz77_compress},
+            },
+        },
+    },
+    serde::DynamicSerializer,
+};
 
 const PLATFORM: Vector2<u32> = Vector2::new(11520, 5120);
 

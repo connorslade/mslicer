@@ -4,16 +4,7 @@ use std::{
     mem,
 };
 
-use common::{
-    color::LinearRgb,
-    slice::{ExposureConfig, ExposureRemap, Height, Supersample},
-    units::Milimeters,
-};
-use geometry::mesh::MeshId;
 use nalgebra::{Vector2, Vector3};
-use slicer::post_process::{
-    elephant_foot_fixer::ElephantFootFixer, variable_layer_height::VariableLayerHeight,
-};
 
 use crate::{
     app_ref_type,
@@ -25,6 +16,15 @@ use crate::{
             model::{Model, ModelId},
         },
     },
+};
+use common::{
+    color::LinearRgb,
+    slice::{ExposureConfig, ExposureRemap, Height, Supersample},
+    units::Milimeters,
+};
+use geometry::mesh::MeshId;
+use slicer::post_process::{
+    elephant_foot_fixer::ElephantFootFixer, variable_layer_height::VariableLayerHeight,
 };
 
 const MAX_HISTORY: usize = 0x80; // random number i picked

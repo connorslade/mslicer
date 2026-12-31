@@ -3,6 +3,11 @@ use std::{
     ops::{Deref, DerefMut},
 };
 
+use egui_dock::{DockState, Node, NodeIndex, Tree};
+
+use crate::core::config::Config;
+
+pub use self::tabs::{Tab, Tabs};
 mod logs;
 mod models;
 mod notes;
@@ -13,11 +18,6 @@ mod sliced;
 mod supports;
 mod tabs;
 mod viewport;
-
-use egui_dock::{DockState, Node, NodeIndex, Tree};
-
-use crate::core::config::Config;
-pub use tabs::{Tab, Tabs};
 
 pub struct Panels {
     pub dock_state: Option<DockState<Tab>>,

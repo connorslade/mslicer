@@ -1,5 +1,9 @@
 // why use marching cubes when the RLE already gives us adjacency information!
 
+use nalgebra::{Vector2, Vector3};
+use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
+
+use crate::reconstruct_mesh::voxel::mesh::CanonicalVerts;
 use common::{
     container::{
         Run,
@@ -13,10 +17,6 @@ use common::{
     units::Milimeter,
 };
 use geometry::mesh::Mesh;
-use nalgebra::{Vector2, Vector3};
-use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
-
-use crate::reconstruct_mesh::voxel::mesh::CanonicalVerts;
 
 mod mesh;
 

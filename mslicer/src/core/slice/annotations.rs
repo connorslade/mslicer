@@ -4,9 +4,10 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-use common::container::Run;
 use egui::Color32;
 use parking_lot::{Mutex, MutexGuard};
+
+use common::container::Run;
 
 pub const ISLAND_COLOR: Color32 = Color32::from_rgb(159, 44, 54);
 

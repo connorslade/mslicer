@@ -5,12 +5,6 @@ use std::{
 };
 
 use anyhow::Result;
-use common::{
-    container::rle::downsample::RunFlattenExt,
-    progress::Progress,
-    serde::Serializer,
-    slice::{ExposureConfig, Height, SliceConfig},
-};
 use image::{DynamicImage, RgbaImage};
 use nalgebra::{Vector2, Vector3};
 use rayon::iter::{
@@ -26,6 +20,12 @@ use crate::{
     types::{
         Color, LayerInfo, Meta, Options, Plate, Profile, SHIELD_AFTER_LAYER, SHIELD_BEFORE_LAYER,
     },
+};
+use common::{
+    container::rle::downsample::RunFlattenExt,
+    progress::Progress,
+    serde::Serializer,
+    slice::{ExposureConfig, Height, SliceConfig},
 };
 
 /// NanoDLP file.

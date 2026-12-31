@@ -1,14 +1,14 @@
 use clone_macro::clone;
-use common::{progress::Progress, units::Milimeters};
 use nalgebra::Vector3;
-use tools::supports::{
-    auto::{AutoPlacement, PlacementConfig},
-    mesh::SupportPreset,
-};
 
 use crate::{
     core::project::model::{Model, ModelId},
     task::{PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
+};
+use common::{progress::Progress, units::Milimeters};
+use tools::supports::{
+    auto::{AutoPlacement, PlacementConfig},
+    mesh::SupportPreset,
 };
 
 type RoutedSupports = Vec<[Vector3<f32>; 3]>;

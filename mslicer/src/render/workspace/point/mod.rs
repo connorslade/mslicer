@@ -1,6 +1,5 @@
 use bytemuck::{Pod, Zeroable};
 use encase::{ShaderSize, ShaderType, UniformBuffer};
-use geometry::mesh::MeshBuilder;
 use nalgebra::{Matrix4, Vector3, Vector4};
 use wgpu::{
     BindGroup, BlendState, Buffer, BufferDescriptor, BufferUsages, ColorTargetState, ColorWrites,
@@ -22,6 +21,7 @@ use crate::{
         workspace::point::target::TargetPointDispatch,
     },
 };
+use geometry::mesh::MeshBuilder;
 
 mod target;
 

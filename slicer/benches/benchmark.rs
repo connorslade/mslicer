@@ -1,11 +1,13 @@
-use common::{progress::Progress, serde::SliceDeserializer, slice::SliceConfig};
+use std::{fs, hint::black_box};
+
 use criterion::{
     BenchmarkGroup, Criterion, criterion_group, criterion_main, measurement::WallTime,
 };
+
+use common::{progress::Progress, serde::SliceDeserializer, slice::SliceConfig};
 use geometry::{bounds::Bounds3D, mesh::LegacyMesh};
 use mesh_format::Format;
 use slicer::{Slicer, SlicerModel};
-use std::{fs, hint::black_box};
 
 fn benchmark(c: &mut Criterion) {
     let g = &mut c.benchmark_group("slicer");

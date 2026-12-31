@@ -1,10 +1,11 @@
 use std::path::Path;
 
+use serde::{Deserialize, Serialize};
+
 use ctb_format as ctb;
 pub use ctb_format::ExportOptions as CtbExportOptions;
 pub use goo_format::ExportOptions as GooExportOptions;
 pub use nanodlp_format::ExportOptions as NanoDlpExportOptions;
-use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Format {

@@ -1,4 +1,6 @@
 use anyhow::{Ok, Result};
+
+use crate::core::{project::config::PostProcessing, storage::Serde};
 use common::{
     serde::{Deserializer, Serializer},
     units::{Second, Seconds},
@@ -6,8 +8,6 @@ use common::{
 use slicer::post_process::{
     elephant_foot_fixer::ElephantFootFixer, variable_layer_height::VariableLayerHeight,
 };
-
-use crate::core::{project::config::PostProcessing, storage::Serde};
 
 impl Serde for PostProcessing {
     fn serialize<T: Serializer>(&self, ser: &mut T) {

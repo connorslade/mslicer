@@ -1,15 +1,15 @@
 use anyhow::{Ok, Result, bail};
-use common::{
-    serde::{Deserializer, SerdeExt, Serializer},
-    slice::{ExposureConfig, ExposureRemap, Height, Supersample},
-    units::{CentimetersPerSecond, Milimeter, Milimeters, Seconds},
-};
 use nalgebra::{Vector2, Vector3};
 
 use crate::core::{
     config::printers::{CustomPrinter, PresetGuid, Printer, PrinterPreset, find_global_preset},
     project::config::{PostProcessing, SliceParameters},
     storage::Serde,
+};
+use common::{
+    serde::{Deserializer, SerdeExt, Serializer},
+    slice::{ExposureConfig, ExposureRemap, Height, Supersample},
+    units::{CentimetersPerSecond, Milimeter, Milimeters, Seconds},
 };
 
 impl Printer {

@@ -1,14 +1,14 @@
 use std::fs;
 
-use common::{misc::human_duration, units::Seconds};
 use egui::{Button, ComboBox, ProgressBar, Ui, Widget, vec2};
-use slicer::SlicerModel;
-use tools::vector::{ExportFormat, State};
 
 use crate::{
     interface::{components::grid, popup::PopupApp},
     task::FileDialog,
 };
+use common::{misc::human_duration, units::Seconds};
+use slicer::SlicerModel;
+use tools::vector::{ExportFormat, State};
 
 pub const NAME: &str = "Vector Slicer";
 pub const DESCRIPTION: &str = "Slices to a series of vector layers. Cut them out of paper or cardboard (by hand or with a craft cutter) and assemble into a model.";

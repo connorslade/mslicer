@@ -1,13 +1,13 @@
 use std::{collections::HashMap, mem, sync::Arc};
 
-use common::progress::Progress;
 use nalgebra::Vector3;
 use serde::{Deserialize, Serialize};
 
-pub use {
+pub use self::{
     builder::{MeshBuilder, orthogonal_basis},
     half_edge::{HalfEdge, HalfEdgeMesh},
 };
+use common::progress::Progress;
 
 mod builder;
 mod half_edge;

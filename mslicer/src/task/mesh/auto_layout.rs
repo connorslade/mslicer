@@ -1,16 +1,16 @@
 use clone_macro::clone;
-use common::{
-    progress::Progress,
-    units::{Milimeter, Milimeters},
-};
 use nalgebra::Vector3;
-use tools::auto_layout::{self, Placement};
 
 use crate::{
     core::project::model::Model,
     interface::tools::auto_layout::{apply_placement, layout_cache},
     task::{PollResult, Task, TaskApp, TaskStatus, thread::TaskThread},
 };
+use common::{
+    progress::Progress,
+    units::{Milimeter, Milimeters},
+};
+use tools::auto_layout::{self, Placement};
 
 pub struct AutoLayout {
     handle: TaskThread<Vec<Placement>>,

@@ -1,8 +1,8 @@
-use common::{color::SRgb, units::Seconds};
 use nalgebra::Vector2;
 use serde::{Deserialize, Serialize};
 
 use crate::render::camera::Camera;
+use common::{color::SRgb, units::Seconds};
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]

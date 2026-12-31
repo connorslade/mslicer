@@ -1,13 +1,13 @@
 use std::collections::HashSet;
 
+use nalgebra::Vector3;
+
+use crate::supports::auto::{AutoPlacement, quazirandom::quazirandom_rect_2d};
 use common::container::ArrayCluster;
 use geometry::{
     mesh::{HalfEdgeMesh, LegacyMesh},
     operations::{Ray, primitive, triangle::triangle_intersection},
 };
-use nalgebra::Vector3;
-
-use crate::supports::auto::{AutoPlacement, quazirandom::quazirandom_rect_2d};
 
 pub struct SupportPlacement {
     pub point: Vector3<f32>,

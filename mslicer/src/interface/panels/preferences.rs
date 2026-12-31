@@ -1,6 +1,5 @@
 use std::time::Instant;
 
-use common::units::Milimeter;
 use const_format::concatcp;
 use egui::{
     Align, CollapsingHeader, Color32, ComboBox, Context, DragValue, Layout, Response, Theme, Ui,
@@ -10,7 +9,6 @@ use egui_phosphor::regular::{
     ARROW_COUNTER_CLOCKWISE, ARROWS_CLOCKWISE, FOLDER, INFO, SELECTION_ALL,
 };
 use egui_plot::{Line, Plot};
-use geometry::bounds::Bounds3D;
 use tracing::error;
 
 use crate::{
@@ -31,6 +29,8 @@ use crate::{
     },
     system::memory::MemoryBreakdown,
 };
+use common::units::Milimeter;
+use geometry::bounds::Bounds3D;
 
 const BASIS_TIP: &str = "Set size to 0px to disable.";
 const AA_DESC: &str = "Anti-aliasing smooths jagged edges at the borders of models.";

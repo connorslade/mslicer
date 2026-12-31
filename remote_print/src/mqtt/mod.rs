@@ -10,6 +10,13 @@ use std::{
 };
 
 use anyhow::Result;
+use parking_lot::{MappedMutexGuard, Mutex, lock_api::MutexGuard};
+use soon::Soon;
+use tracing::{info, trace, warn};
+
+mod misc;
+pub mod packets;
+pub use misc::ClientId;
 use packets::{
     Packet,
     connect::ConnectPacket,
@@ -19,13 +26,6 @@ use packets::{
     subscribe::SubscribePacket,
     subscribe_ack::SubscribeAckPacket,
 };
-use parking_lot::{MappedMutexGuard, Mutex, lock_api::MutexGuard};
-use soon::Soon;
-use tracing::{info, trace, warn};
-
-mod misc;
-pub mod packets;
-pub use misc::ClientId;
 
 pub struct MqttServer<H: MqttHandler> {
     shutdown: AtomicBool,

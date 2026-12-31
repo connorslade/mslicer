@@ -1,7 +1,8 @@
 use std::net::Ipv4Addr;
 
-use remote_print::manager::RemotePrintManager;
 use tracing::trace;
+
+use remote_print::manager::RemotePrintManager;
 
 use crate::{
     core::state::RemotePrintConnectStatus,

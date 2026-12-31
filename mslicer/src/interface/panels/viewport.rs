@@ -4,7 +4,6 @@ use egui::{
 };
 use egui_phosphor::regular::{INFO, MAGNIFYING_GLASS};
 use egui_wgpu::Callback;
-use geometry::bounds::Bounds2D;
 use nalgebra::{Matrix4, Rotation3, Vector2, Vector3};
 
 use crate::{
@@ -20,6 +19,7 @@ use crate::{
     },
     task::BuildAccelerationStructures,
 };
+use geometry::bounds::Bounds2D;
 
 const CANT_SUPPORT: &str =
     "Supports can't yet be placed. Click to initialize acceleration structures.";

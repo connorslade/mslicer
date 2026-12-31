@@ -1,12 +1,13 @@
 use std::iter::{self, repeat_n};
 
+use nalgebra::{Vector2, Vector3};
+
 use common::{
     container::Image,
     progress::Progress,
     slice::{Layer, SliceConfig},
     units::Milimeter,
 };
-use nalgebra::{Vector2, Vector3};
 
 #[derive(Clone)]
 pub struct ExposureTest {

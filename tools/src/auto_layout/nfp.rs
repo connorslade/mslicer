@@ -1,7 +1,5 @@
 use std::iter;
 
-use common::progress::Progress;
-use geometry::bounds::Bounds2D;
 use itertools::Itertools;
 use nalgebra::Vector2;
 use tracing::warn;
@@ -10,6 +8,8 @@ use crate::auto_layout::{
     Model, Objective, Placement,
     cache::{CacheEntry, LayoutCache},
 };
+use common::progress::Progress;
+use geometry::bounds::Bounds2D;
 
 pub struct AutoLayoutNfp<'a> {
     objective: Objective,

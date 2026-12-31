@@ -12,13 +12,13 @@
 //!   - <https://github.com/image-rs/fdeflate/blob/c365c7e6ffa81feb2e1fb762eed7299f05c9b0ca/src/compress.rs>
 //!   - <https://gist.github.com/juliusgeo/d4965b16a3c4478bb4eca2fe210559eb>
 
+use nalgebra::Vector2;
+
+use self::deflate::{Adler32, huffman, lz77_compress};
 use crate::{
     container::{BitVec, Run, rle::intersperse_runs},
     serde::{DynamicSerializer, Serializer},
 };
-
-use deflate::{Adler32, huffman, lz77_compress};
-use nalgebra::Vector2;
 
 const MAGIC: &[u8] = &[137, 80, 78, 71, 13, 10, 26, 10];
 
