@@ -46,7 +46,6 @@ pub struct Model {
 
     // Not serialized
     pub warnings: MeshWarnings,
-    pub oob_dirty: bool,
     buffers: Option<MeshBuffers>,
     pub file: Option<PathBuf>,
 }
@@ -67,7 +66,7 @@ bitflags! {
 
 impl Model {
     pub fn new(mesh: Arc<Mesh>, transform: Transform) -> Self {
-        let transform = ModelTransform::from(transform);
+        let transform = ModelTransform::new(transform, Bounds3D::from_verts(&mesh.vertices));
         Self {
             name: String::new(),
             id: ModelId::new(),
@@ -77,7 +76,7 @@ impl Model {
             bvh: None,
             half_edge: None,
             supports: Supports::default(),
-            bounds: Bounds3D::from_verts_transformed(&mesh.vertices, transform.matrix()),
+            bounds: Bounds3D::empty(),
             mesh,
             transform,
 
@@ -87,7 +86,6 @@ impl Model {
             ui: ModelUi::default(),
 
             warnings: MeshWarnings::empty(),
-            oob_dirty: true,
             buffers: None,
             file: None,
         }
@@ -103,7 +101,6 @@ impl Model {
     }
 
     pub fn transform_mut(&mut self) -> ModelTransformGuard<'_> {
-        self.oob_dirty = true; // todo: BAD!!!
         ModelTransformGuard {
             inner: &mut self.transform,
         }
@@ -180,6 +177,8 @@ impl Model {
     }
 
     pub fn replace_mesh(&mut self, mesh: Arc<Mesh>, file: Option<PathBuf>) {
+        self.transform
+            .replace_bounds(Bounds3D::from_verts(&mesh.vertices));
         self.mesh = mesh;
 
         self.file = file;
@@ -187,7 +186,6 @@ impl Model {
         self.bvh = None;
         self.half_edge = None;
         self.buffers = None;
-        self.oob_dirty = true;
     }
 
     pub fn set_base_volume(&mut self, volume: CubicMilimeters) {
@@ -207,7 +205,11 @@ impl Model {
         self.transform_mut().position -= Vector3::z() * min.z;
     }
 
-    pub fn update_oob(&mut self, volume: &Vector3<Milimeters>) {
+    pub fn needs_bounds_update(&mut self) -> bool {
+        self.transform.take_dirty()
+    }
+
+    pub fn update_bounds(&mut self, volume: &Vector3<Milimeters>) {
         self.supports.set_transform(self.transform.deref().clone());
 
         let bounds @ Bounds3D { min, max } =
@@ -248,7 +250,6 @@ impl Clone for Model {
             exposure: self.exposure,
 
             warnings: self.warnings,
-            oob_dirty: self.oob_dirty,
             buffers: None,
             file: None,
         }

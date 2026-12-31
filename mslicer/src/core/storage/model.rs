@@ -10,7 +10,7 @@ use crate::core::{
         Collection, CollectionId, RenameState,
         model::{
             Model,
-            transform::{MeshUnit, Transform},
+            transform::{ModelOrigin, ModelUnit, Transform},
         },
     },
     storage::Serde,
@@ -22,14 +22,16 @@ pub struct ModelInfo {
     collection: Option<CollectionId>,
 
     name: String,
-    unit: MeshUnit,
     color: Vector3<f32>,
     exposure: u8,
     hidden: bool,
 
+    // todo: replace with Transform?
     position: Vector3<f32>,
     scale: Vector3<f32>,
     rotation: Vector3<f32>,
+    unit: ModelUnit,
+    origin: ModelOrigin,
 }
 
 impl ModelInfo {
@@ -38,13 +40,15 @@ impl ModelInfo {
             mesh,
             collection: model.collection,
             name: model.name.to_owned(),
-            unit: model.transform().unit,
             color: model.color.into(),
             exposure: model.exposure,
             hidden: model.hidden,
+
             position: model.transform().position,
             scale: model.transform().scale,
             rotation: model.transform().rotation,
+            unit: model.transform().unit,
+            origin: model.transform().origin,
         }
     }
 
@@ -55,6 +59,7 @@ impl ModelInfo {
             scale: self.scale,
             rotation: self.rotation,
             unit: self.unit,
+            origin: self.origin,
         };
 
         Model::new(mesh, transform)
@@ -90,6 +95,7 @@ impl Serde for ModelInfo {
         self.position.serialize(ser);
         self.scale.serialize(ser);
         self.rotation.serialize(ser);
+        self.origin.serialize(ser);
     }
 
     fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Result<Self> {
@@ -107,9 +113,9 @@ impl Serde for ModelInfo {
                 String::from_utf8_lossy(&data).into_owned()
             },
             unit: if version < 12 {
-                MeshUnit::Millimeters
+                ModelUnit::Millimeters
             } else {
-                MeshUnit::deserialize(des, version)?
+                ModelUnit::deserialize(des, version)?
             },
             color: Vector3::<f32>::deserialize(des),
             exposure: if version < 4 { 255 } else { des.read_u8() },
@@ -117,11 +123,12 @@ impl Serde for ModelInfo {
             position: Vector3::<f32>::deserialize(des),
             scale: Vector3::<f32>::deserialize(des),
             rotation: Vector3::<f32>::deserialize(des),
+            origin: ModelOrigin::deserialize(des, version)?,
         })
     }
 }
 
-impl Serde for MeshUnit {
+impl Serde for ModelUnit {
     fn serialize<T: Serializer>(&self, ser: &mut T) {
         match self {
             Self::Custom(factor) => {
@@ -142,7 +149,30 @@ impl Serde for MeshUnit {
             2 => Self::Centimeters,
             3 => Self::Meters,
             4 => Self::Inches,
-            x => bail!("Unknown MeshUnit type {x}"),
+            x => bail!("Unknown mesh unit id: {x}"),
+        })
+    }
+}
+
+impl Serde for ModelOrigin {
+    fn serialize<T: Serializer>(&self, ser: &mut T) {
+        match self {
+            ModelOrigin::Inherent => ser.write_u8(0),
+            ModelOrigin::Center2D => ser.write_u8(1),
+            ModelOrigin::Center3D => ser.write_u8(2),
+        }
+    }
+
+    fn deserialize<T: Deserializer>(des: &mut T, version: u16) -> Result<Self> {
+        if version < 20 {
+            return Ok(Self::Inherent);
+        }
+
+        Ok(match des.read_u8() {
+            0 => Self::Inherent,
+            1 => Self::Center2D,
+            2 => Self::Center3D,
+            x => bail!("Unknown model origin id: {x}"),
         })
     }
 }

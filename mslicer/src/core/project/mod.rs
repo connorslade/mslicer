@@ -1,4 +1,4 @@
-use std::{mem, path::PathBuf};
+use std::path::PathBuf;
 
 use crate::{
     core::{
@@ -79,8 +79,8 @@ impl Project {
 
         for model in self.models.iter_mut() {
             model.supports.set_resolution(resolution);
-            if mem::take(&mut model.oob_dirty) {
-                model.update_oob(&volume);
+            if model.needs_bounds_update() {
+                model.update_bounds(&volume);
             }
         }
     }
@@ -105,7 +105,7 @@ impl Project {
     pub fn refresh_bounds(&mut self) {
         let volume = self.printer.volume();
         for model in self.models.iter_mut() {
-            model.update_oob(&volume);
+            model.update_bounds(&volume);
         }
     }
 }

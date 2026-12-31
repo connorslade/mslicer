@@ -11,6 +11,7 @@ mod project;
 /// changes, even in development so anyone using the dev/prerelease versions
 /// don't ruin their projects.
 ///
+/// - v20 (???????) — Added model origin property
 /// - v19 (???????) — Separated slice and printer parameters
 /// - v18 (???????) — Removed slice mode, re-ordered printer ref, made printer
 ///   GUIDs 64 bit, and added format specific export options.
@@ -36,7 +37,7 @@ mod project;
 /// - v3 (v0.6.0) — Added the PWM value to SliceConfig -> ExposureConfig.
 /// - v2 (v0.5.0) — A complete rewrite using a custom serilizer/deserilizer
 ///   because of the bincode drama...
-const VERSION: u16 = 19;
+const VERSION: u16 = 20;
 
 // ↑ turns out that there was a point in time where the bincode serializer was
 // using version `2`. its probably fine... note that the bincode versions wrote

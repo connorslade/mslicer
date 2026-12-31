@@ -21,7 +21,10 @@ use crate::{
         history::ModelChange,
         project::{
             Collection, RenameState,
-            model::{MeshWarnings, transform::MeshUnit},
+            model::{
+                MeshWarnings,
+                transform::{ModelOrigin, ModelUnit},
+            },
         },
     },
     interface::{
@@ -340,22 +343,32 @@ pub fn model_properties(
                 ui.label("Mesh Units");
                 ui.label(INFO).on_hover_text(UNIT_TIP);
             });
+            let mut transform = model.transform_mut();
             ui.horizontal(|ui| {
-                let mut transform = model.transform_mut();
                 ComboBox::from_id_salt("units")
                     .selected_text(transform.unit.name())
                     .show_ui(ui, |ui| {
-                        for unit in MeshUnit::ALL {
+                        for unit in ModelUnit::ALL {
                             ui.selectable_value(&mut transform.unit, unit, unit.name());
                         }
                     });
 
-                if let MeshUnit::Custom(factor) = &mut transform.unit {
+                if let ModelUnit::Custom(factor) = &mut transform.unit {
                     DragValue::new(factor).speed(0.1).ui(ui);
                     ui.label(INFO).on_hover_text(CUSTOM_UNIT_TIP);
                 }
             });
+            ui.end_row();
 
+            ui.label("Origin");
+            ComboBox::from_id_salt("origin")
+                .selected_text(transform.origin.name())
+                .show_ui(ui, |ui| {
+                    for origin in ModelOrigin::ALL {
+                        ui.selectable_value(&mut transform.origin, origin, origin.name());
+                    }
+                });
+            drop(transform);
             ui.end_row();
 
             ui.label("Exposure");

@@ -48,6 +48,7 @@
 - Fix lots of decimal points causing sliced sidebar layout shifts
 - Auto set export options for known printers
 - Fix slice config set defaults ignoring post processing parameters
+- Model origin setting
 
 ## v0.10.1 &mdash; November 2nd, 2026
 

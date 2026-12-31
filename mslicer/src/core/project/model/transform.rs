@@ -1,7 +1,10 @@
-use std::ops::{Deref, DerefMut};
+use std::{
+    mem,
+    ops::{Deref, DerefMut},
+};
 
 use nalgebra::{Matrix4, Vector3};
-use slicer::geometry::mesh::LegacyMesh;
+use slicer::geometry::{bounds::Bounds3D, mesh::LegacyMesh};
 use tools::auto_layout;
 
 #[derive(Clone)]
@@ -9,12 +12,16 @@ pub struct Transform {
     pub position: Vector3<f32>,
     pub scale: Vector3<f32>,
     pub rotation: Vector3<f32>,
-    pub unit: MeshUnit,
+
+    pub unit: ModelUnit,
+    pub origin: ModelOrigin,
 }
 
 #[derive(Clone)]
 pub struct ModelTransform {
+    bounds: Bounds3D,
     transform: Transform,
+    dirty: bool, // bounds need to be recalculated
 
     // won't necessarily match the expected transformation when contained within
     // a ModelTransformGuard for mutation
@@ -28,12 +35,19 @@ pub struct ModelTransformGuard<'a> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum MeshUnit {
+pub enum ModelUnit {
     Millimeters,
     Centimeters,
     Meters,
     Inches,
     Custom(f32),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModelOrigin {
+    Inherent,
+    Center2D,
+    Center3D,
 }
 
 impl Transform {
@@ -42,7 +56,9 @@ impl Transform {
             position: Vector3::zeros(),
             scale: Vector3::repeat(1.0),
             rotation: Vector3::zeros(),
-            unit: MeshUnit::Millimeters,
+
+            unit: ModelUnit::Millimeters,
+            origin: ModelOrigin::Center2D,
         }
     }
 
@@ -51,19 +67,37 @@ impl Transform {
             position: mesh.position(),
             scale: mesh.scale(),
             rotation: mesh.rotation(),
-            unit: MeshUnit::Millimeters,
+
+            unit: ModelUnit::Millimeters,
+            origin: ModelOrigin::Center2D,
         }
     }
 
     /// Not cached!
-    pub fn matrix(&self) -> Matrix4<f32> {
-        Matrix4::new_translation(&self.position)
+    pub fn matrix(&self, bounds: &Bounds3D) -> Matrix4<f32> {
+        Matrix4::new_translation(&(self.position + self.origin.offset(bounds)))
             * Matrix4::new_nonuniform_scaling(&(self.scale * self.unit.conversion()))
             * Matrix4::from_euler_angles(self.rotation.x, self.rotation.y, self.rotation.z)
     }
 }
 
 impl ModelTransform {
+    pub fn new(transform: Transform, bounds: Bounds3D) -> Self {
+        let matrix = transform.matrix(&bounds);
+        let inv_matrix = matrix.try_inverse().unwrap_or_default();
+        let inv_t_matrix = inv_matrix.transpose();
+
+        Self {
+            transform,
+            bounds,
+            dirty: true,
+
+            matrix,
+            inv_matrix,
+            inv_t_matrix,
+        }
+    }
+
     pub fn matrix(&self) -> &Matrix4<f32> {
         &self.matrix
     }
@@ -84,14 +118,24 @@ impl ModelTransform {
         (self.inv_matrix * normal.to_homogeneous()).xyz()
     }
 
+    pub fn replace_bounds(&mut self, bounds: Bounds3D) {
+        self.bounds = bounds;
+        self.update();
+    }
+
+    pub(super) fn take_dirty(&mut self) -> bool {
+        mem::take(&mut self.dirty)
+    }
+
     fn update(&mut self) {
-        self.matrix = self.transform.matrix();
+        self.dirty = true; // todo: only on change?
+        self.matrix = self.transform.matrix(&self.bounds);
         self.inv_matrix = self.matrix.try_inverse().unwrap();
         self.inv_t_matrix = self.inv_matrix.transpose();
     }
 }
 
-impl MeshUnit {
+impl ModelUnit {
     pub const ALL: [Self; 5] = [
         Self::Millimeters,
         Self::Centimeters,
@@ -122,17 +166,22 @@ impl MeshUnit {
     }
 }
 
-impl From<Transform> for ModelTransform {
-    fn from(transform: Transform) -> Self {
-        let matrix = transform.matrix();
-        let inv_matrix = matrix.try_inverse().unwrap_or_default();
-        let inv_t_matrix = inv_matrix.transpose();
+impl ModelOrigin {
+    pub const ALL: [Self; 3] = [Self::Inherent, Self::Center2D, Self::Center3D];
 
-        Self {
-            transform,
-            matrix,
-            inv_matrix,
-            inv_t_matrix,
+    pub fn name(&self) -> &str {
+        match self {
+            ModelOrigin::Inherent => "Inherent",
+            ModelOrigin::Center2D => "Center 2D",
+            ModelOrigin::Center3D => "Center 3D",
+        }
+    }
+
+    pub fn offset(&self, bounds: &Bounds3D) -> Vector3<f32> {
+        match self {
+            ModelOrigin::Inherent => Vector3::zeros(),
+            ModelOrigin::Center2D => -bounds.center().xy().push(bounds.min.z),
+            ModelOrigin::Center3D => -bounds.center(),
         }
     }
 }

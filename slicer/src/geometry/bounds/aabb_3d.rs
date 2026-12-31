@@ -22,6 +22,13 @@ impl Bounds3D {
         }
     }
 
+    pub fn zero() -> Self {
+        Self {
+            min: Vector3::zeros(),
+            max: Vector3::zeros(),
+        }
+    }
+
     pub fn from_verts(vertices: &[Vector3<f32>]) -> Self {
         let (min, max) = vertices.iter().fold(
             (Vector3::repeat(f32::MAX), Vector3::repeat(f32::MIN)),
