@@ -38,7 +38,7 @@ pub fn vec2<Num: Numeric>(
 pub fn vec3<Num: Numeric>(
     ui: &mut Ui,
     val: &mut [Num; 3],
-    func: fn(DragValue) -> DragValue,
+    mut func: impl FnMut(DragValue) -> DragValue,
 ) -> bool {
     let mut edit = false;
     ui.horizontal(|ui| {

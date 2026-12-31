@@ -5,12 +5,15 @@ use nalgebra::{Matrix4, Vector2, Vector3};
 use slicer::geometry::mesh::{Mesh, MeshBuilder};
 use tools::supports::{
     Support, SupportId,
-    mesh::{FaceMap, SupportPreset, Transform, build_raft},
+    mesh::{FaceMap, SupportPreset, build_raft},
 };
 use tracing::info;
 use wgpu::Device;
 
-use crate::{core::state::PreviewModel, render::util::MeshBuffers};
+use crate::{
+    core::{project::model::transform::Transform, state::PreviewModel},
+    render::util::MeshBuffers,
+};
 
 #[derive(Default)]
 pub struct Supports {
@@ -147,29 +150,28 @@ impl Supports {
     }
 
     // kickin it old school rn
-    pub fn set_transform(
-        &mut self,
-        position: Vector3<f32>,
-        scale: Vector3<f32>,
-        rotation: Vector3<f32>,
-    ) {
-        if let Some((mesh, _)) = &mut self.mesh {
-            // if mesh.rotation().xy() != rotation.xy() {
-            //     self.clear();
-            //     return;
-            // }
-
-            let old = self.transform;
-            self.transform = Transform {
-                position,
-                scale,
-                _rotation: rotation.z,
-            };
-
-            if scale != old.scale || position.z != old.position.z {
-                self.invalidate_cache();
-            }
+    pub fn set_transform(&mut self, transform: Transform) {
+        let old = &self.transform;
+        if old.rotation.xy() != transform.rotation.xy() {
+            self.clear();
+            return;
         }
+
+        if transform.scale != old.scale || transform.position.z != old.position.z {
+            self.invalidate_cache();
+        }
+
+        self.transform = transform;
+    }
+
+    pub fn transform(&self) -> Matrix4<f32> {
+        Transform {
+            position: self.transform.position.xy().to_homogeneous(),
+            scale: Vector3::repeat(1.0),
+            rotation: Vector3::z() * self.transform.rotation.z,
+            ..self.transform
+        }
+        .matrix()
     }
 
     pub fn remove(&mut self, id: SupportId) {
@@ -184,7 +186,7 @@ impl Supports {
             return Some(PreviewModel {
                 mesh: buffers.clone(),
                 faces,
-                transform: Matrix4::identity(), // TODO: unfinished
+                transform: self.transform(),
                 color,
             });
         }

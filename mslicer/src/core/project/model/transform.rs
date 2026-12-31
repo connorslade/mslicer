@@ -170,3 +170,9 @@ impl Drop for ModelTransformGuard<'_> {
         self.inner.update();
     }
 }
+
+impl Default for Transform {
+    fn default() -> Self {
+        Self::identity()
+    }
+}

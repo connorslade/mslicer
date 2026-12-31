@@ -91,7 +91,10 @@ impl App {
             });
 
             if let Some((mesh, preview)) = supports {
-                let mut mesh = LegacyMesh::from_inner(mesh);
+                let mut mesh = LegacyMesh::from_inner(mesh); // todo: broken
+                mesh.set_position(model.transform().position);
+                mesh.set_scale(model.transform().scale);
+                mesh.set_rotation(Vector3::z() * model.transform().rotation.z);
                 preview_models.push(preview);
 
                 transform_mesh(&mut mesh, mm_to_px, offset);

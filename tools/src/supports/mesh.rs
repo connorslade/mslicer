@@ -19,15 +19,15 @@ pub struct SupportPreset {
 }
 
 #[derive(Clone, Copy)]
-pub struct Transform {
-    pub position: Vector3<f32>,
+pub struct SupportTransform {
+    pub position_z: f32,
     pub scale: Vector3<f32>,
     pub _rotation: f32,
 }
 
 pub fn build_supports<'a>(
     supports: impl Iterator<Item = &'a Support>,
-    transform: Transform,
+    transform: SupportTransform,
     resolution: u32,
 ) -> Option<(Mesh, FaceMap)> {
     let start = Instant::now();
@@ -46,9 +46,9 @@ pub fn build_supports<'a>(
         points[1] = points[1].component_mul(&transform.scale);
         points[2] = points[2].component_mul(&transform.scale);
 
-        points[0].z += transform.position.z;
-        points[1].z += transform.position.z;
-        points[2].z += transform.position.z;
+        points[0].z += transform.position_z;
+        points[1].z += transform.position_z;
+        points[2].z += transform.position_z;
 
         let start = builder.next_face_idx();
         builder.add_cylinder((points[0], points[1]), (support.tip_radius, r), p);
@@ -119,10 +119,10 @@ pub fn build_raft(
     }
 }
 
-impl Default for Transform {
+impl Default for SupportTransform {
     fn default() -> Self {
         Self {
-            position: Default::default(),
+            position_z: 0.0,
             scale: Vector3::repeat(1.0),
             _rotation: 0.0,
         }

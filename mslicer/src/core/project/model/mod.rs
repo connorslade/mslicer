@@ -1,4 +1,4 @@
-use std::{f32::consts::TAU, path::PathBuf, sync::Arc};
+use std::{f32::consts::TAU, ops::Deref, path::PathBuf, sync::Arc};
 
 use bitflags::bitflags;
 use common::{
@@ -212,11 +212,7 @@ impl Model {
     }
 
     pub fn update_oob(&mut self, volume: &Vector3<Milimeters>) {
-        self.supports.set_transform(
-            self.transform.position,
-            self.transform.scale,
-            self.transform.rotation,
-        );
+        self.supports.set_transform(self.transform.deref().clone());
 
         let bounds @ Bounds3D { min, max } =
             Bounds3D::from_verts_transformed(&self.mesh.vertices, self.transform.matrix());

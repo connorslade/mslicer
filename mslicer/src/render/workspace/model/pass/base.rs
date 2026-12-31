@@ -383,9 +383,8 @@ impl BaseResources {
             let mut out = vec![(base.clone(), selected.into_inner())];
 
             if model.supports.get_buffers(&gcx.device).is_some() {
-                let (mesh, support_faces) = model.supports.mesh().as_ref().unwrap();
-                // let model_transform = mesh.transformation_matrix();
-                let model_transform = Matrix4::identity(); // TODO: unfinished
+                let model_transform = model.supports.transform(); // todo: not cached
+                let (_mesh, support_faces) = model.supports.mesh().as_ref().unwrap();
 
                 let uniform = Uniforms {
                     transform: view_projection * model_transform,

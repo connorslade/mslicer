@@ -1,3 +1,4 @@
+use clone_macro::clone;
 use common::{
     misc::{separate_thousands, subscript_number},
     units::Centimeter,
@@ -298,8 +299,12 @@ pub fn model_properties(
                 {
                     let mut transform = model.transform_mut();
                     let original = transform.rotation;
-                    let editing = dragger::vec3(ui, transform.rotation.as_mut(), |x| {
-                        x.custom_formatter(|val, _| format!("{:.2}°", val.to_degrees()))
+
+                    let formatter = ui.style().number_formatter.clone();
+                    let editing = dragger::vec3(ui, transform.rotation.as_mut(), move |x| {
+                        x.custom_formatter(clone!([formatter], move |val, _| formatter
+                            .format(val.to_degrees(), 0..=2)))
+                            .speed(1_f64.to_radians())
                     });
                     history_tracked_model(
                         (editing, ui, &mut app.history),
