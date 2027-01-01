@@ -12,4 +12,5 @@ pub mod test_pattern;
 pub use exposure::{exposure_test, internal_exposure_test};
 pub mod height_map;
 pub mod image;
+pub mod mandelbrot;
 pub mod vector;

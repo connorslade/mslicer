@@ -195,6 +195,7 @@ pub fn ui(app: &mut App, ctx: &Context) {
                     tool!(app, ui, height_map);
                     ui.menu_button("Fun", |ui| {
                         tool!(app, ui, phonograph_record);
+                        tool!(app, ui, mandelbrot);
                         tool!(app, ui, graphics_3d);
                     });
 

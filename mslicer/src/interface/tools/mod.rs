@@ -1,8 +1,9 @@
 use tools::{
     auto_layout::AutoLayoutAnnealing, exposure_test::ExposureTest, graphics_3d::Graphics3D,
     height_map::HeightMap, image::Image, internal_exposure_test::InternalExposureTest,
-    phonograph_record::PhonographRecord, printed_circuit_board::PrintedCircuitBoard,
-    sliced_diff::SlicedDiff, test_pattern::TestPattern, vector::VectorSlicer,
+    mandelbrot::Mandelbrot, phonograph_record::PhonographRecord,
+    printed_circuit_board::PrintedCircuitBoard, sliced_diff::SlicedDiff, test_pattern::TestPattern,
+    vector::VectorSlicer,
 };
 
 pub mod auto_layout;
@@ -13,6 +14,7 @@ pub mod graphics_3d;
 pub mod height_map;
 pub mod image;
 pub mod internal_exposure_test;
+pub mod mandelbrot;
 pub mod phonograph_record;
 pub mod printed_circuit_board;
 #[cfg(feature = "experimental")]
@@ -23,16 +25,17 @@ pub mod vector_slicer;
 
 #[derive(Default)]
 pub struct Tools {
-    exposure_test: ExposureTest,
-    internal_exposure_test: InternalExposureTest,
-    printed_circuit_board: PrintedCircuitBoard,
     advanced_layout: AutoLayoutAnnealing,
+    exposure_test: ExposureTest,
     graphics_3d: Graphics3D,
-    pattern_generator: TestPattern,
-    phonograph_record: PhonographRecord,
-    sliced_diff: SlicedDiff,
     height_map: HeightMap,
     image: Image,
+    internal_exposure_test: InternalExposureTest,
+    mandelbrot: Mandelbrot,
+    pattern_generator: TestPattern,
+    phonograph_record: PhonographRecord,
+    printed_circuit_board: PrintedCircuitBoard,
+    sliced_diff: SlicedDiff,
     vector: VectorSlicer,
 
     #[cfg(feature = "experimental")]
